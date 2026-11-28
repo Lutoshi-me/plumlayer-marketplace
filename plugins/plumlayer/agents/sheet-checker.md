@@ -255,6 +255,24 @@ Correcting a rule-typed sheet: `search(projectId, subject: "sheet:<n>", predicat
 take the id of the current row, and write your corrected entry with `supersedesId` set to it. A
 bare entry onto an occupied slot is refused, naming the record it would have to replace.
 
+### A cover with no sheet number
+
+A page that prints no sheet number has no number of its own to write under: its entries go on its
+row in the grid, `sheet:<that row's sheetNumber>`, the page's own key, and never under a number you
+did not read off it. Where you type such a page `cover-index`, put its `hasTitle` in the same write,
+so the page goes by a name a person knows as the cover:
+
+- the sheet title the page prints, exactly as printed, where it prints one ("DRAWING LIST",
+  "COVER SHEET");
+- `Cover Sheet` where the page is the set's cover and prints no sheet title. A project name, an
+  address, a team list, a locus map or an issue date is not a sheet title.
+
+Cite it like the type, to the render or text span you read: `agent-vision-read` with `locator:
+null` for `Cover Sheet`, since no span on the page carries those words. Where `search(projectId,
+subject: "sheet:<that row's sheetNumber>", predicate: "hasTitle")` finds a live entry, name its id
+in `supersedesId`. Write no `appearsOnPage`, `locatedAt`, `discipline` or `partOfIssue` for the
+page: those file it as a sheet, and it stays a page with no number.
+
 ### The write
 
 Make one write per unit of every entry you authored, the edges carrying their `supersedesId`.
