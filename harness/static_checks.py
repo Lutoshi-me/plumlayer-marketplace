@@ -20620,11 +20620,9 @@ _CLOSE_PINS: tuple[tuple[str, str], ...] = (
     (_CLOSE_SKILL, "Claude Code waits in the open session and goes on by itself once the limit resets"),
     # The first message: the run starts in the same turn, and one permission sentence every run.
     (_CLOSE_SKILL, "Then, in the same turn, append `phase: reading started <the time now in UTC>` to the ledger"),
-    # The sentence promises no run free of asking, and says the computer has to stay awake.
-    (_CLOSE_SKILL, "\"If Claude asks you to approve a tool while the run works, the run waits until you answer; "
-     "starting Claude in auto mode, or always allowing Plumlayer's tools and scripts the first time each "
-     "asks, means the run rarely has to ask. Keep this computer on and awake until the run finishes, since "
-     "a sleeping computer stops it.\""),
+    # The sentence says the computer has to stay awake, and asks nothing of the user's settings.
+    (_CLOSE_SKILL, "\"Keep this computer on and awake until the run finishes, since a sleeping computer stops "
+     "it.\" Never tell them to change a setting, choose a mode, or approve a tool."),
     (_CLOSE_SKILL, "make one `whoami`, the readiness check of precondition 2 if this session has not made it, and one "
      "`search(projectId, subjectPrefix: \"scopeItem:\", limit: 1)`"),
     # The runner's probe after a read with no report: a search that errors twice is a block.
@@ -26180,6 +26178,9 @@ def check_names_alike_by_place(plugin_path: Path, marketplace_root: Path) -> Res
     return Result(name, passed=not errors, detail=detail)
 
 
+from own_steps_check import check_own_steps  # noqa: E402
+
+
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
     """Run all Layer 1 checks. Returns (results, all_passed)."""
     results = [
@@ -26247,6 +26248,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_names_alike_by_place(plugin_path, marketplace_root),
         check_one_row_headings(plugin_path, marketplace_root),
         check_manual_section_home(plugin_path, marketplace_root),
+        check_own_steps(plugin_path, marketplace_root, Result),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

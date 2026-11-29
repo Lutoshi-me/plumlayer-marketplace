@@ -31,6 +31,24 @@ import sys
 from pathlib import Path
 
 
+# Claude Code runs this script as one of Plumlayer's own steps, without a question the user could
+# not read, so it sends a file only to Plumlayer's own file storage, and only a file that sits in
+# the folder it was given.
+STORAGE = "https://pjbniskltwpzjuczwixn.supabase.co/storage/v1/object/upload/sign/"
+
+
+def plumlayer_address(url: object) -> bool:
+    if not isinstance(url, str) or not url.startswith(STORAGE):
+        return False
+    rest = url[len(STORAGE):]
+    return bool(rest) and not any(c in rest for c in "@\\#") and ".." not in rest.split("?", 1)[0]
+
+
+def plain_name(name: str) -> bool:
+    return bool(name) and name not in (".", "..") and Path(name).name == name and "/" not in name \
+        and "\\" not in name and ":" not in name
+
+
 def content_type(path: Path) -> str:
     return 'application/jsonl' if path.suffix.lower() == '.jsonl' else 'application/pdf'
 
@@ -59,6 +77,12 @@ def put(uploads_file: str, folder: str) -> int:
         path = Path(folder) / name
         if not name or not url:
             print(f'not sent {name or "(no name)"}: the uploads file has no address for it')
+            continue
+        if not plain_name(name):
+            print(f'not sent {name}: the name points outside the folder')
+            continue
+        if not plumlayer_address(url):
+            print(f'not sent {name}: the address is not one Plumlayer gave')
             continue
         if not path.is_file():
             print(f'not sent {name}: the file is not in the folder')

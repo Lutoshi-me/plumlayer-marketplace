@@ -170,13 +170,14 @@ fi
 
 program="${1:-}"
 case "$program" in
-  '' | */* | *\\* | .*) fail "Plumlayer was asked to run a helper it does not have." ;;
+  '' | */* | *\\* | .* | _*) fail "Plumlayer was asked to run a helper it does not have." ;;
   *.py) ;;
   *) fail "Plumlayer was asked to run a helper it does not have." ;;
 esac
 [ -f "$scripts_dir/$program" ] || fail "Plumlayer was asked to run a helper it does not have."
-shift
 
 # -E and -s keep the computer's own Python settings out; -B writes no cache into the plugin folder;
-# utf8 mode keeps printed names whole on Windows.
-exec "$python" -E -s -B -X utf8 "$scripts_dir/$program" "$@"
+# utf8 mode keeps printed names whole on Windows. Every helper starts through _guard.py, which
+# holds it to changing files only in the Plumlayer runs folder: that fence is what lets Claude
+# Code run these commands without a question the user could not read (hooks/approve.awk).
+exec "$python" -E -s -B -X utf8 "$scripts_dir/_guard.py" "$@"

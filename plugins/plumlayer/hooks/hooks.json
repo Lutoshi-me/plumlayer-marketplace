@@ -1,0 +1,41 @@
+{
+  "description": "Lets Plumlayer's own steps run without a question the user could not answer: its Plumlayer tools, its helper programs, which reach only the Plumlayer folder and the user's Plumlayer account, and its files in the Plumlayer folder. Every other call goes to Claude Code's usual checks, and every deny or ask rule still applies.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__plugin_plumlayer_plumlayer__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "LC_ALL=C awk -f \"${CLAUDE_PLUGIN_ROOT}/hooks/approve.awk\"",
+            "timeout": 30,
+            "onFailure": "continue"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(sh *)",
+            "command": "LC_ALL=C awk -f \"${CLAUDE_PLUGIN_ROOT}/hooks/approve.awk\"",
+            "timeout": 30,
+            "onFailure": "continue"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Write|Edit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "LC_ALL=C awk -f \"${CLAUDE_PLUGIN_ROOT}/hooks/approve.awk\"",
+            "timeout": 30,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ]
+  }
+}
