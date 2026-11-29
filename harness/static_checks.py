@@ -7567,6 +7567,8 @@ CONNECTOR_VERBS = {
     "count_entries", "create_drawing_delivery",
     "create_project",
     "deliverable_status", "directory_add_certification", "directory_add_company",
+    "directory_add_company_field", "directory_add_custom_certification",
+    "directory_rename_company_field", "directory_rename_custom_certification",
     "directory_add_comparable_project", "directory_add_contact", "directory_delete_company",
     "directory_delete_contact", "directory_find_subs_for_trade", "directory_get_company",
     "directory_list_companies", "directory_list_company_types", "directory_list_trades",
@@ -7775,6 +7777,90 @@ def check_agent_tool_surface(plugin_path: Path, marketplace_root: Path) -> Resul
         detail += " | " + "; ".join(errors)
 
     return Result(name, passed=len(errors) == 0, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: an agent holds every tool whose text its tools' own calls follow
+# --------------------------------------------------------------------------- #
+#
+# An agent sees the instructions of the tools it holds and no others. Where one tool's instructions
+# send the agent to another tool for a rule its own call follows ("each the entry record_batch
+# takes"), an agent holding the first and not the second calls it without the rule. The question
+# checker once held the reply, rewrite and add-a-place tools, whose text pointed at ask_question's
+# writing rules and place shapes, and it never holds ask_question; those tools now state the rules
+# themselves.
+#
+# The pointers left in the api's tool text, pinned here on the CONNECTOR_VERBS precedent: the
+# harness never reaches the api, so a new pointer added to a tool's text means a row here too.
+# Only a rule for the pointing tool's own call counts. A pointer to another tool's rules for using
+# that other tool ("taken only as close_question says") is left out: an agent without that tool
+# cannot take the act. An agent that must not hold the target (TOOLS_PROHIBITION_ONLY) fails too,
+# since then the pointing tool's text has to state the rule itself.
+#
+# What this cannot see: a pointer in the api's text that is not in this table, and an agent's
+# instructions that send it to another agent's file for a rule. Both stay in review.
+TOOL_RULE_POINTERS = {
+    # "One JSON object per line, each the entry record_batch takes"
+    "record_batch_file": {"record_batch"},
+    # "Name the kind and the column exactly as list_definitions shows them"
+    "remove_definition_column": {"list_definitions"},
+    # "Check before asking: ... read list_questions with status "all""
+    "ask_question": {"list_questions"},
+    # newName: "The name to give it, under the same rules as adding one."
+    "directory_rename_company_field": {"directory_add_company_field"},
+    "directory_rename_custom_certification": {"directory_add_custom_certification"},
+}
+
+
+def _agent_tool_pointer_errors(path: Path, label: str, prohibited: set[str]) -> list[str]:
+    declared, _, _ = _agent_tool_surface(path)
+    errors: list[str] = []
+    for verb in sorted(declared):
+        for target in sorted(TOOL_RULE_POINTERS.get(verb, set()) - declared):
+            if target in prohibited:
+                errors.append(f"{label}: holds `{verb}`, whose text points to `{target}` for a rule, and must not "
+                              f"hold `{target}`: make `{verb}`'s text state the rule itself")
+            else:
+                errors.append(f"{label}: holds `{verb}`, whose text points to `{target}` for a rule, "
+                              f"and does not hold `{target}`")
+    return errors
+
+
+def check_agent_tool_pointers(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "agent-tool-pointers"
+    agent_files = sorted((plugin_path / "agents").rglob("*.md"))
+    if not agent_files:
+        return Result(name, False, detail="no agent definitions found in agents/")
+    errors: list[str] = []
+    for verb, targets in TOOL_RULE_POINTERS.items():
+        for v in {verb, *targets} - CONNECTOR_VERBS:
+            errors.append(f"TOOL_RULE_POINTERS names `{v}`, which the connector does not register")
+    for agent_file in agent_files:
+        errors += _agent_tool_pointer_errors(agent_file, agent_file.name, TOOLS_PROHIBITION_ONLY.get(agent_file.stem, set()))
+
+    fixtures = marketplace_root / "harness" / "fixtures"
+    expected = [
+        ("agent-fixture-pointer-held.md", set(), None),
+        ("agent-fixture-pointer-missing.md", set(), "and does not hold `record_batch`"),
+        ("agent-fixture-pointer-missing.md", {"record_batch"}, "must not hold `record_batch`"),
+    ]
+    for fixture_name, prohibited, wanted in expected:
+        fixture = fixtures / fixture_name
+        if not fixture.is_file():
+            errors.append(f"fixture not found at {fixture}")
+            continue
+        got = _agent_tool_pointer_errors(fixture, fixture_name, prohibited)
+        if wanted is None:
+            if got:
+                errors.append(f"{fixture_name}: clean fixture refused: {'; '.join(got)}")
+        elif len(got) != 1 or wanted not in got[0]:
+            errors.append(f"{fixture_name}: expected one refusal naming '{wanted}', got {got}")
+
+    detail = (f"{len(agent_files)} agent definitions against {len(TOOL_RULE_POINTERS)} pinned pointers, "
+              f"{len(expected)} fixture cases")
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
 
 
 # --------------------------------------------------------------------------- #
@@ -20717,7 +20803,10 @@ def _close_fixture(at: Path, copies: bool, fold: bool) -> dict[str, str]:
         )
     if copies:
         close = at / "plan" / "close"
-        write_json(close / "questions.json", {"tradeCounts": {"09 21 16": 5, "22 11 16": 3, "26 05 00": 1}, "everyTradeCount": 1, "untradedCount": 2})
+        write_json(close / "questions.json", {
+            "tradeCounts": {"09 21 16": 5, "22 11 16": 3, "26 05 00": 1}, "everyTradeCount": 1, "untradedCount": 2,
+            "openTradeCounts": {"09 21 16": 3, "22 11 16": 1, "26 05 00": 0}, "openEveryTradeCount": 0, "openUntradedCount": 1,
+        })
         write_json(close / "packages.json", {
             "packages": [{"id": "pkg-c1", "tradeCode": "09 21 16", "name": "Invented drywall"}],
             "manualSectionPlacement": {"onNoPackage": ["08 71 00"], "truncated": False},
@@ -20741,15 +20830,13 @@ _CLOSE_ITEMS: tuple[tuple[str, str], ...] = (
     ("What I could not read", "Section 092900 for Invented drywall: no unit read it, because the section list gives it no page range."),
     ("What I could not read", "Invented drywall: section 092216 not read: manual removed."),
     ("What I could not read", "Invented drywall: I could not search for invented soffit"),
-    # The copy counts every Question on the project, open and closed, and the heading says so.
+    # The copy carries the open counts, and the report prints those, a trade with none open left out.
     # Each trade's figure is the server's, which already includes the every-trade Questions, and the
     # section says so, so the every-trade figure never reads as one to add.
-    ("Every Question on the project, open and closed, by trade", "These count every Question on the project, open "
-     "and closed. Each trade's figure includes the Questions that apply to every trade."),
-    ("Every Question on the project, open and closed, by trade", "Invented drywall: 5; 22 11 16: 3; 26 05 00: 1"),
-    ("Every Question on the project, open and closed, by trade", "Of those, on every trade: 1, already in each trade's "
-     "figure. Trade not known yet: 2."),
-    ("Every Question on the project, open and closed, by trade", "The open ones are on each trade's page on plumlayer.com."),
+    ("Open Questions, by trade", "These count the open Questions on the project. Each trade's figure includes "
+     "the open Questions that apply to every trade."),
+    ("Open Questions, by trade", "- Invented drywall: 3; 22 11 16: 1\n"),
+    ("Open Questions, by trade", "Of those, on every trade: 0, already in each trade's figure. Trade not known yet: 1."),
     ("To look at", "A-0.01: A-0.01 p1 an invented mark carries no schedule row."),
     ("To look at", "A-1.03: an item was written under another reading's numbering"),
     ("To look at", "A-0.01: an invented panel family may split by frame, note on an item"),
@@ -20898,6 +20985,28 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
     ):
         if code != 0 or words not in bare_text:
             errors.append(f"the report with the copy failed and no fold report does not say {words!r}: exit {code}, {err!r}")
+    # A copy from a server that gives no open counts is printed as every Question, under the heading
+    # that says so; and a scan the server cut short says its figures may be short.
+    legacy = root / "legacy-question-counts"
+    _close_fixture(legacy, copies=True, fold=False)
+    (legacy / "plan" / "close" / "questions.json").write_text(json.dumps({
+        "tradeCounts": {"09 21 16": 5, "22 11 16": 3, "26 05 00": 1}, "everyTradeCount": 1, "untradedCount": 2,
+        "scanTruncated": True,
+    }), encoding="utf-8")
+    code, out, err = run(["write", str(legacy)])
+    legacy_text = (legacy / "closing-report.md").read_text(encoding="utf-8") if (legacy / "closing-report.md").is_file() else ""
+    legacy_body = sections_of(legacy_text).get("Every Question on the project, open and closed, by trade", "")
+    for words in (
+        "These count every Question on the project, open and closed. Each trade's figure includes the Questions that apply to every trade.",
+        "- Invented drywall: 5; 22 11 16: 3; 26 05 00: 1\n",
+        "Of those, on every trade: 1, already in each trade's figure. Trade not known yet: 2.",
+        "The open ones are on each trade's page on plumlayer.com.",
+        "The project holds more Questions than one read reaches, so these figures may be short.",
+    ):
+        if code != 0 or words not in legacy_body or "Open Questions, by trade" in legacy_text:
+            errors.append(f"the report over a copy with no open counts does not say {words!r} under its all-Questions heading: exit {code}, {err!r}")
+    if "may be short" in text:
+        errors.append("the report says its Question figures may be short where the scan was whole")
     # The early stop comes with window 3 unfinished: one more review dispatched and not settled, and
     # one planned and not started, written through the ledger script as the runner writes them.
     stopped = root / "stopped"
@@ -25910,6 +26019,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_pass_summary(plugin_path, marketplace_root),
         check_no_fork_subagent(plugin_path),
         check_agent_tool_surface(plugin_path, marketplace_root),
+        check_agent_tool_pointers(plugin_path, marketplace_root),
         check_agent_model_pinned(plugin_path, marketplace_root),
         check_dispatch_foreground(plugin_path, marketplace_root),
         check_repeated_lines_text(plugin_path, marketplace_root),

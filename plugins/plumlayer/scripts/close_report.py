@@ -119,7 +119,8 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     |                                     | TRADES_NOT_KNOWN_RE's shape, by unit and read                   |
     | what the index left uncited         | every kind on the last `phase: index built` line                |
     | Questions by trade                  | `plan/close/questions.json` (`list_questions`, `status: "all"`, |
-    |                                     | `limit: 0`): every Question on the project, open and closed     |
+    |                                     | `limit: 0`): the open counts (`openTradeCounts` and the two     |
+    |                                     | beside it), or every Question where the copy has none           |
     | trade names                         | `plan/close/packages.json`, else `plan/packages.json`           |
     | to look at                          | `anomaly` notes that landed on no Question or reply, `grain`,   |
     |                                     | `door` and `overlap` notes, `created subjects` deviations,      |
@@ -180,6 +181,7 @@ SHORT_CAP = 3000
 SHORT_NAMED = 5
 GENERAL_REQUIREMENTS_CODE = "01 11 13"
 QUESTIONS_TITLE = "Every Question on the project, open and closed, by trade"
+OPEN_QUESTIONS_TITLE = "Open Questions, by trade"
 FINISHED_MARK_RE = re.compile(r"^<!-- finished (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) -->$")
 STARTED_RE = re.compile(r"^phase: reading started (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$")
 
@@ -1497,20 +1499,32 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
     lines += _guarded("What I could not read", could_not_read)
 
     def questions() -> list[str]:
-        # The copy counts every Question on the project, open and closed (`status: "all"`), and
-        # the server gives no count of the open ones by trade, so none is called open here.
-        out = [f"## {QUESTIONS_TITLE}", ""]
+        # The copy is `list_questions` over the whole project. It gives the open counts beside the
+        # counts of every Question; a copy from a server that gives no open counts is printed as
+        # every Question, under the heading that says so, so no figure is called open that is not.
         counts = _json(facts.folder.joinpath(*CLOSE_FOLDER, "questions.json"))
         trade_names = _trade_names(facts.folder)
-        every = counts.get("everyTradeCount") if isinstance(counts, dict) else None
-        untraded = counts.get("untradedCount") if isinstance(counts, dict) else None
-        trades = counts.get("tradeCounts") if isinstance(counts, dict) else None
+
+        def field(name: str):
+            return counts.get(name) if isinstance(counts, dict) else None
+
+        open_shape = (isinstance(field("openTradeCounts"), dict) and isinstance(field("openEveryTradeCount"), int)
+                      and isinstance(field("openUntradedCount"), int))
+        names = (("openTradeCounts", "openEveryTradeCount", "openUntradedCount") if open_shape
+                 else ("tradeCounts", "everyTradeCount", "untradedCount"))
+        trades, every, untraded = (field(name) for name in names)
+        title = OPEN_QUESTIONS_TITLE if open_shape else QUESTIONS_TITLE
+        out = [f"## {title}", ""]
         if isinstance(trades, dict) and isinstance(every, int) and isinstance(untraded, int):
             # Each trade's count, as the server gives it, already includes the every-trade
             # Questions. It is printed as it stands, the figure the trade's page holds, and said so,
             # so the every-trade figure beside it never reads as one to add.
-            out.append("- These count every Question on the project, open and closed. Each trade's figure "
-                       "includes the Questions that apply to every trade.")
+            if open_shape:
+                out.append("- These count the open Questions on the project. Each trade's figure includes the open "
+                           "Questions that apply to every trade.")
+            else:
+                out.append("- These count every Question on the project, open and closed. Each trade's figure "
+                           "includes the Questions that apply to every trade.")
             per = [
                 f"{trade_names.get(code, code)}: {n}"
                 for code, n in sorted(((c, n) for c, n in trades.items() if isinstance(n, int)), key=lambda pair: (-pair[1], pair[0]))
@@ -1518,11 +1532,14 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             ]
             out.append("- " + ("; ".join(per) if per else "no trade has a figure of its own"))
             out.append(f"- Of those, on every trade: {every}, already in each trade's figure. Trade not known yet: {untraded}.")
+            if field("scanTruncated") is True:
+                out.append("- The project holds more Questions than one read reaches, so these figures may be short.")
         elif counts is None:
             out.append("- The Questions by trade are not available: the copy of the project's Question counts is not on file.")
         else:
             out.append("- The Questions by trade are not available: the copy of the project's Question counts is not in its shape.")
-        out.append("- The open ones are on each trade's page on plumlayer.com.")
+        if not open_shape:
+            out.append("- The open ones are on each trade's page on plumlayer.com.")
         out.append(f"- {raised} raised by this run, and replies on {replied}.")
         out.append("")
         return out

@@ -1881,8 +1881,12 @@ What I could not read
 - Section <code>, or its pages <a> to <b>, for <package>: no unit read it, because <reason>.
 - <package>: I could not search for <words>. Search them in the drawings on plumlayer.com.
 
-Questions, by trade
-- <trade>: <n>; ... Every trade: <n>. Trade not known yet: <n>. <q> raised by this run.
+Open Questions, by trade
+- These count the open Questions on the project. Each trade's figure includes the open Questions
+  that apply to every trade.
+- <trade>: <n>; ...
+- Of those, on every trade: <n>, already in each trade's figure. Trade not known yet: <n>.
+- <q> raised by this run, and replies on <r>.
 
 To look at
 - <sheet or package>: <note>.
@@ -1914,8 +1918,9 @@ defined, and the items added by trade.
 
 The report's figures each come off the run folder, as the table in `close_report.py` names: items
 added off the trades files, each unit once, never off a `pass:` line's `created`, which counts
-entries; the time off `phase: reading started`; the Questions by trade off the copy of
-`list_questions` with `limit: 0`; the manual sections and pages no unit read off the window 3 read
+entries; the time off `phase: reading started`; the open Questions by trade off the copy of
+`list_questions` with `limit: 0`, every Question under a heading that says so where the copy
+carries no open counts, and a line that the figures may be short where its scan was cut short; the manual sections and pages no unit read off the window 3 read
 plan's `## Manual sections not read`, each package's standard lines not written where its standard
 lines unit was skipped, its headings and row order not settled where its review was skipped, and
 each package that took a row from another package's review after its own review finished, off the
