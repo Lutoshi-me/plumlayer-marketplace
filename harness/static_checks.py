@@ -14934,8 +14934,6 @@ _STANDARD_LINES_PINS: tuple[tuple[str, str], ...] = (
                  "home row sits under one of the seven headings reader mandate 5 names for it, "
                  "written exactly so, each heading only where a home row goes under it, and "
                  "`Miscellaneous` only for a row that fits none of the other six."),
-    ("reviewer", "None of this applies to the general requirements package: each of its seven "
-                 "headings holds whatever rows go under it, one row included."),
     ("reviewer", "On the general requirements package, the order is the seven's own, as reader "
                  "mandate 5 lists them, and the build order below does not apply."),
     ("skill", "For a row whose home is the general requirements package's trade, `01 11 13`, it is "
@@ -17715,7 +17713,8 @@ _ROWS_SKILL = "skills/scope-run/SKILL.md"
 _ROWS_FIXTURE = "harness/fixtures/reviewer-report-fixture.md"
 _ROWS_SHAPE = (
     "rows ordered: <each heading on the first line of `headings written:`, in that order + its "
-    "count of home rows + `changed`, `as it stood`, `one row`, `over 500 rows` or `refused`, one "
+    "count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), "
+    "`over 500 rows` or `refused`, one "
     "per line, or \"none\">"
 )
 _ROWS_PINS: tuple[tuple[str, str], ...] = (
@@ -17732,7 +17731,8 @@ _ROWS_PINS: tuple[tuple[str, str], ...] = (
     (_ROWS_REVIEWER, "Either answer is a heading done."),
     (_ROWS_REVIEWER, "a heading refused twice is named `refused`"),
     (_ROWS_REVIEWER, "a heading that holds more stays as it stands and is named `over 500 rows`."),
-    (_ROWS_REVIEWER, "A heading with one home row is named `one row`."),
+    (_ROWS_REVIEWER, "The one heading of a package that holds one home row in all is named `one "
+     "row`;"),
     (_ROWS_REVIEWER, _ROWS_SHAPE),
     # A manual part settles nothing: it gives each row its heading at the create, and the review
     # settles every heading and the rows' order once, at its end, off a fresh read.
@@ -17756,7 +17756,8 @@ _ROWS_PINS: tuple[tuple[str, str], ...] = (
     (_ROWS_RUNNER, "A mismatch the record names on that subject is named `rows ordered`, never "
      "`field updates`."),
     (_ROWS_RUNNER, "`field updates`, `headings`, `rows ordered`)"),
-    (_ROWS_RUNNER, "This check proves that the review reported every heading it wrote, and that the "
+    (_ROWS_RUNNER, "This check proves that the review reported every heading it wrote, that it "
+     "reports no heading of one row on a package of more, and that the "
      "package's saved row order was written at or after this read was dispatched where the review "
      "says one changed."),
     (_ROWS_FIXTURE, "rows ordered: none"),
@@ -25948,6 +25949,74 @@ def check_exclusion_carried(plugin_path: Path, marketplace_root: Path) -> Result
 
 
 # --------------------------------------------------------------------------- #
+# Check: no heading of one row
+# --------------------------------------------------------------------------- #
+#
+# On a measured run about forty headings held one row each, three on one finish package alone,
+# since the review could keep a one-row heading that named an area, a system of its own, or a
+# phase or building, and its runner took `one row` on `rows ordered:` as a normal outcome. So the
+# review leaves every heading with two home rows or more, a package of one home row in all
+# excepted, folding a one-row heading into the one that names its kind of work or its area, a room
+# into its area on a finish package, until none is left; on the general requirements package a
+# lone row moves to the nearest of the seven that holds rows. The runner holds the `rows ordered:`
+# counts to it and sends back a review that names a heading of one row on a package of more. Each
+# pin taken out and each retired let-out put back is refused. Honest bound: text only; the counts
+# the runner reads are the review's own.
+_ONE_ROW_PINS: tuple[tuple[str, str], ...] = (
+    ("agents/scope-reviewer.md", "How many: every heading you leave holds at least two home rows. "
+     "The one exception is a package that holds one home row in all, whose one heading holds that "
+     "row."),
+    ("agents/scope-reviewer.md", "Then fold every heading that holds one home row, whatever it "
+     "names: an area, a room, a system of its own, or a phase or building is no reason to keep "
+     "it."),
+    ("agents/scope-reviewer.md", "Its row joins the heading that names its kind of work or its "
+     "area."),
+    ("agents/scope-reviewer.md", "On a finish package, a room or space inside an area joins that "
+     "area's heading"),
+    ("agents/scope-reviewer.md", "Read the list again after each fold, and keep folding until no "
+     "heading holds one home row."),
+    ("agents/scope-reviewer.md", "a heading of the seven that would hold one home row gives that "
+     "row to the heading of the seven nearest its work among the others that hold rows, until none "
+     "of the seven holds one home row."),
+    ("agents/scope-reviewer.md", "A row the next bullet moves to another of the seven is the one "
+     "exception."),
+    ("agents/scope-reviewer.md", "your runner sends back a review that names any other heading "
+     "with one home row."),
+    ("agents/scope-round-runner.md", "where the counts on `rows ordered:` add up to more than one, "
+     "each heading there whose count is 1 or that reads `one row` is a mismatch named `headings`, "
+     "its value the heading, and the review is read again as any mismatch sends it."),
+    ("agents/scope-round-runner.md", "Only a package of one home row in all keeps a heading of one "
+     "row."),
+    ("agents/scope-reviewer.md", "even where reader mandate 5 would keep the two kinds of work "
+     "apart: the rule of two home rows wins over that one."),
+    ("agents/scope-reviewer.md", "That move wins over the heading reader mandate 5 maps the row's "
+     "cost to, and the seven names stay written exactly so."),
+    ("agents/scope-reviewer.md", "your mandate 15 alone moves a row off it, as its How many bullet "
+     "says."),
+    ("skills/scope-run/SKILL.md", "settles its package's headings, two rows or more under each "
+     "unless the package holds one row in all,"),
+)
+_ONE_ROW_RETIRED: tuple[tuple[str, str], ...] = (
+    ("agents/scope-reviewer.md", "None of this applies to the general requirements package: each "
+     "of its seven headings holds whatever rows go under it, one row included."),
+    ("agents/scope-reviewer.md", "otherwise keep it, as with a system of its own"),
+    ("agents/scope-reviewer.md", "on a finished checklist a heading with one row is rare"),
+    ("agents/scope-reviewer.md", "stop when no further fold fits those rules"),
+    ("agents/scope-reviewer.md", "A heading with one home row is named `one row`."),
+)
+
+
+def check_one_row_headings(plugin_path: Path, marketplace_root: Path) -> Result:
+    return _pinned_text_check(
+        "one-row-headings", plugin_path, _ONE_ROW_PINS, _ONE_ROW_RETIRED,
+        "the review leaves every heading with two home rows or more, a package of one home row "
+        "excepted, folding a one-row heading into its kind of work or its area with no let-out for "
+        "an area, a system or a phase, and a lone general requirements row into the nearest of the "
+        "seven; the runner sends back a review naming a heading of one row on a package of more",
+    )
+
+
+# --------------------------------------------------------------------------- #
 # Check: names alike by place
 # --------------------------------------------------------------------------- #
 #
@@ -26084,6 +26153,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_alternates_once(plugin_path, marketplace_root),
         check_exclusion_carried(plugin_path, marketplace_root),
         check_names_alike_by_place(plugin_path, marketplace_root),
+        check_one_row_headings(plugin_path, marketplace_root),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

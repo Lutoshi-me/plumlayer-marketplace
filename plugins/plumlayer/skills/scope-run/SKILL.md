@@ -1707,9 +1707,10 @@ that was skipped has none, and a window 3 that planned no review has none:
    to read one outside the plan. Each manual part records what its pages put in scope and says
    what it left on its section lines; each standard lines unit writes the lines whose condition it
    finds on this job's own drawings or manual, each cited to where it found it; each review takes
-   what the parts left through a script, settles its package's headings in the order the work is
-   built, or on the general requirements package in the order of its seven headings, and puts the
-   rows under every heading in the order the estimator reads the work.
+   what the parts left through a script, settles its package's headings, two rows or more under
+   each unless the package holds one row in all, in the order the work is built, or on the general requirements package in the order of
+   its seven headings, and puts the rows under every heading in the order the estimator reads the
+   work.
 3. **Keep the rest for the closing report.** Between passes you say only each pass's one line.
    The manual pages each manual part read, each pair of rows a review found carrying the same
    work, combined or left, and each section the read plan lists under Manual sections not read go
@@ -2207,7 +2208,7 @@ sections not checked: <one per line, the section code + the reason: "not read" o
 families not checked: <row family + the reason, one per line, or "none">
 standard lines found later: <each line as `<the line's row name> | <sheet and page, or section and page> | <what you found>`, one per line, or "none">
 headings written: <the headings in their order on the first line, then each row whose heading was written + its subject + the heading, one per line, or "none">
-rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row`, `over 500 rows` or `refused`, one per line, or "none">
+rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade created or written onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
 bounds reached: <each read whose limit was reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
 door-owned suggestions: <one line each, or "none">

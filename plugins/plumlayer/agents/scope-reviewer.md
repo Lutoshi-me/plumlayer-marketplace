@@ -808,22 +808,36 @@ them is ever trimmed.
     - The general requirements package, the one whose `tradeCode` is `01 11 13`: every home row
       sits under one of the seven headings reader mandate 5 names for it, written exactly so, each
       heading only where a home row goes under it, and `Miscellaneous` only for a row
-      that fits none of the other six. No heading, package name or row says General Conditions.
-    - How many: a package of ten home rows or fewer takes one heading, its work in a few words
-      ("Signage"). Otherwise, once every row has its heading, read the headings alone, top to
-      bottom, as the estimator reads down the checklist, and look for a heading far narrower
-      than the ones beside it ("Slab Edge Embeds" beside "Structural Steel"). Such a heading
-      joins the heading that names its kind of work ("Embeds"), or joins a heading as narrow as
-      itself under one name that covers both ("Brick Support" and "Lintels" as "Masonry
-      Supports"), and two headings that name one kind of work are one, under the plainer name.
-      A heading that holds one or two rows is the sign to check: on a finished checklist a
-      heading with one row is rare, and it usually means the heading is too narrow. Fold it only
-      where a broader heading names the combined work truly under the category rules above, and
-      otherwise keep it, as with a system of its own (a generator, a fire pump), an area off
-      the finish schedule, or a phase or building the paper separates. Read the list again
-      after each fold, and stop when no further fold fits those rules. None of this applies
-      to the general requirements package: each of its seven headings holds whatever rows go
-      under it, one row included.
+      that fits none of the other six. A row the next bullet moves to another of the seven is
+      the one exception. No heading, package name or row says General Conditions.
+    - How many: every heading you leave holds at least two home rows. The one exception is a
+      package that holds one home row in all, whose one heading holds that row. A package of
+      ten home rows or fewer takes one heading, its work in a few words ("Signage").
+      Otherwise, once every row has its heading, read the headings alone, top to bottom, as the
+      estimator reads down the checklist, and look for a heading far narrower than the ones
+      beside it ("Slab Edge Embeds" beside "Structural Steel"). Such a heading joins the
+      heading that names its kind of work ("Embeds"), or joins a heading as narrow as itself
+      under one name that covers both ("Brick Support" and "Lintels" as "Masonry Supports"),
+      and two headings that name one kind of work are one, under the plainer name. Then fold
+      every heading that holds one home row, whatever it names: an area, a room, a system of
+      its own, or a phase or building is no reason to keep it. Its row joins the heading that
+      names its kind of work or its area. On a finish package, a room or space inside an area
+      joins that area's heading (a fitness room under the amenity spaces, a corridor under the
+      common areas), and a lone kind of work joins the kind-of-work heading nearest it
+      ("Transition Strips" under "Resilient Flooring"). Where no heading names its work or its
+      area, it and another heading of one home row, or else the heading nearest it in the build
+      order below, join under one name that covers both ("Generators" and "Transfer Switches" as
+      "Standby Power"), the plainest name for the system or the part of the building both
+      belong to ("Electrical Equipment"), even where reader mandate 5 would keep the two kinds
+      of work apart: the rule of two home rows wins over that one. On a finish package, a room
+      that sits in no area heading joins the area nearest it in the finish schedule's order,
+      under that area's name. Read the list again after each fold, and keep folding
+      until no heading holds one home row. On the general requirements package, the seven
+      headings are never renamed or joined under a new name, and the ten-row rule does not
+      apply: a heading of the seven that would hold one home row gives that row to the heading
+      of the seven nearest its work among the others that hold rows, until none of the seven
+      holds one home row. That move wins over the heading reader mandate 5 maps the row's cost
+      to, and the seven names stay written exactly so.
     - The order: the way the work is built, never alphabetical. On the general requirements
       package, the order is the seven's own, as reader mandate 5 lists them, and the build order
       below does not apply. On a structure, envelope, site or
@@ -865,7 +879,9 @@ them is ever trimmed.
       row is a row that left the heading since you read it: read the heading again and send it
       once more, and no further; a heading refused twice is named `refused`. The call takes at
       most 500 rows: a heading that holds more stays as it stands and is named `over 500 rows`.
-      A heading with one home row is named `one row`. Never order the Exclusions section, and
+      The one heading of a package that holds one home row in all is named `one row`; every
+      other heading holds two or more, as How many says, and your runner sends back a review
+      that names any other heading with one home row. Never order the Exclusions section, and
       never the rows of another package.
     A read whose Owed file names only a failed `headings` or `rows ordered` check runs this
     mandate alone: the package's rows read whole, `list_scope_items(subjectPrefix: <a row's
@@ -894,7 +910,9 @@ written from.
 - **Mandate 3**, store resolution.
 - **Mandate 4**, the trade on the row, the one trade where another could carry it, and the
   exclusion row.
-- **Mandate 5**, the row's fields and their bounds, a quantity the set states among them.
+- **Mandate 5**, the row's fields and their bounds, a quantity the set states among them. Its
+  `category` rules give each row its first heading; your mandate 15 alone moves a row off it, as
+  its How many bullet says.
 - **Mandate 7**, record and verify. Your own mandate 8 above adds only the prefix your rows sit
   under.
 - **Mandate 9**, the sheet's own reading, for any sheet you open that carries none.
@@ -1017,7 +1035,7 @@ sections not checked: <one per line, the section code + the reason: "not read" o
 families not checked: <row family + the reason, one per line, or "none">
 standard lines found later: <each line as `<the line's row name> | <sheet and page, or section and page> | <what you found>`, one per line, or "none">
 headings written: <the headings in their order on the first line, then each row whose heading you wrote + its subject + the heading, one per line, or "none">
-rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row`, `over 500 rows` or `refused`, one per line, or "none">
+rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade you created or wrote onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
 bounds reached: <each read whose limit you reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
 door-owned suggestions: <one line each, or "none">

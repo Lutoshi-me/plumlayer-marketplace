@@ -810,7 +810,11 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   count of home rows and one of `changed`, `as it stood`, `one row`, `over 500 rows` or
   `refused`. A heading of that first line that `rows ordered:` lacks, names twice, or names with
   no count or with another word, and no `rows ordered:` line at all where that first line names
-  headings, is a mismatch named `rows ordered`, its value the heading. Where any heading reads
+  headings, is a mismatch named `rows ordered`, its value the heading. The same line holds every
+  heading the review left to two or more home rows: where the counts on `rows ordered:` add up to
+  more than one, each heading there whose count is 1 or that reads `one row` is a mismatch named
+  `headings`, its value the heading, and the review is read again as any mismatch sends it. Only
+  a package of one home row in all keeps a heading of one row. Where any heading reads
   `changed`, the claims call above carries one more `fieldUpdates` entry,
   `{ "subject": "scopeOrder:<the package's own tradeCode>", "predicate": "scopeItemOrder", "since" }`,
   with `since` off this read's `.dispatched` file as for a `field updates:` line and no `fileId`
@@ -820,7 +824,8 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   read with no `.dispatched` file sends no such entry, and a heading of its `rows ordered:` line
   reading `changed` is then a mismatch named `rows ordered`. A mismatch the record names on that
   subject is named `rows ordered`, never `field updates`. This check proves that the review
-  reported every heading it wrote, and that the package's saved row order was written at or after
+  reported every heading it wrote, that it reports no heading of one row on a package of more,
+  and that the package's saved row order was written at or after
   this read was dispatched where the review says one changed. The counts and the outcomes are the
   review's own, and nothing more of the rows' order is checked.
   A created subject with no `belongsToTrade` is a mismatch. A reviewer puts every Question
