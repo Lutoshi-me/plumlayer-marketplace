@@ -315,9 +315,13 @@ A newly created scope item is a full row, not a name. Every new item writes:
   package's names top to bottom takes each in at a glance: the work, the way a sub would say it,
   and at most one qualifier, the kind, the material or the place, only where it tells the row
   apart from the row beside it or changes the price, read off a page the row cites ("Repoint
-  brick masonry at facade", "Install lintels above CMU openings", "Moisture resistant gypsum
+  brick masonry at facade", "Lintels above CMU openings", "Moisture resistant gypsum
   board ceilings at unit baths"). About six words is usual and ten the most, never past
-  the door's 80 characters. Sizes, capacities, makers, model numbers and lists of
+  the door's 80 characters. A plain noun phrase, never opened with "Supply", "Furnish",
+  "Install" or "Provide" for work its own package supplies and installs; a verb opens it only
+  where another package supplies or installs the thing, named in parentheses at the end, where
+  the row is an action, or where the trade's own word is the work, as the reader's mandate 5
+  says. Sizes, capacities, makers, model numbers and lists of
   tags go in the description, and bar sizes are left to the citation; a size or a tag is in the
   name only where it alone tells two rows
   apart, and the title of the sheet the work was read on is never a place.
@@ -391,8 +395,10 @@ A newly created scope item is a full row, not a name. Every new item writes:
   has any: the tags or codes the row covers, the sizes, thicknesses or capacities that tell its
   types apart, the maker and model where the set names one, the product or method, the extent or
   limits, a rated or special condition, each with a page the row cites showing where it comes
-  from. Short phrases an estimator would write, sizes as the drawing prints them, about thirty
-  words the most, not counting the codes the row names. A row whose name says all a bidder prices
+  from. Written as the reader's DESCRIPTION WRITING rule says: an instruction for the row's own
+  work and a plain fact for anything else, one point to a sentence, the sentences as one short
+  paragraph, then a line for each type that differs, then each list on a labeled line with its
+  items in parentheses. A row whose name says all a bidder prices
   has none, and so does an exclusion row, whose name ends with who carries the work, as the
   reader's mandate 4 says. Never a detail the name already shows, except for a finish's
   whole extent that the name cannot hold, the reader's mandate 1's two products in a disagreement,
@@ -416,8 +422,8 @@ A newly created scope item is a full row, not a name. Every new item writes:
   tile PT-1, unit kitchens and baths"); where the schedule lists more rooms than the name holds,
   the name names the finish alone and the description carries the whole extent, never cut short.
   The reader's mandate 1 names the two products of a disagreement in the description, and a
-  fixed-name row carries its whole list there; both run past the sentence and word limits, within
-  the field's 400 characters. The citation
+  fixed-name row carries its whole list there; both run as long as they need within the field's
+  600 characters. The citation
   points at the sheet, and the doctrine is cite, don't rewrite: never transcribe a schedule's
   columns, the detail, or the bar sizes into the row. How a schedule becomes rows is
   non-negotiable 6.
@@ -460,7 +466,7 @@ a fresh CREATE for each half, never a tag written into the description.
 
 Recorded text is what the bidder reads: plain sentences, no em dashes, no bolding, never a
 sheet-by-sheet narration. The door refuses text over its bound (`name` 80 characters, `mark` 24,
-`category` 60, `description` 400); a row shaped by these rules
+`category` 60, `description` 600); a row shaped by these rules
 never comes near them. A verbose row is a defect, not diligence.
 
 ## The Question bar

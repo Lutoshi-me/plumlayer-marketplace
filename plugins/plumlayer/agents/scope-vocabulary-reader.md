@@ -201,7 +201,7 @@ of them is ever trimmed.
    Where your sheet and that row disagree about the work, two products for one fixture in one room
    or two finishes for one floor, it is still one row: cite your sheet on it, raise or reply on the
    Question that settles it, cite it on the row, and name both products in its `description`, each with the sheet or section that calls for it, shortening its
-   other words to fit its 400 characters and never dropping either product or its source; where
+   other words to fit its 600 characters and never dropping either product or its source; where
    the row's `name` names one side's product, write the name over to name the work alone, with
    `supersedesId`. Never a second live row for the other side, and never a value chosen between
    them.
@@ -712,7 +712,22 @@ of them is ever trimmed.
    place, only where it tells the row apart from the row beside it or changes the price
    ("Moisture resistant gypsum board ceilings at unit baths", "Domestic water piping", "Mat
    slabs", "Exhaust fans"); about six words is usual and ten the most, never past the door's 80
-   characters. A comma followed by detail is the sign a name holds too much; a row whose name is
+   characters. The name is a plain noun phrase that opens on the work, since a row's bidder
+   supplies and installs its work unless the row says otherwise: never open it with "Supply",
+   "Furnish", "Install", "Provide" or "Supply and install" for work its own package supplies and
+   installs. A name opens with a verb in three cases only. Another package supplies or installs
+   the thing, said on the row even where a package's `notes` already say it, with that package
+   in parentheses at the end ("Set hollow metal frames (supplied by Doors, Frames and
+   Hardware)"). The row is an action this package takes, not a thing (remove, protect,
+   coordinate, hoist, test, submit: "Remove and dispose of existing roofing"); an action someone
+   else takes on this package's work, such as testing by an independent agency, keeps a noun
+   name, and its description says who takes it. Or the trade's own word for the work is the work
+   (set, grout, infill, box out, tape and finish, air seal, repoint, connect: "Infill metal pan
+   stairs", "Tape and finish gypsum board"), the word the trade's foreman uses, never "Install" or
+   "Provide" in its place. A word ending in -ing that names the work needs no verb ("Air
+   sealing"). The name names the work its description is about: where the description is about
+   designing the work, testing it or one part of it, the name says so ("Delegated design of light
+   gage framing"). A comma followed by detail is the sign a name holds too much; a row whose name is
    fixed by its kind, a grouped requirement row or a standard line, keeps that name. A size, a
    thickness, a capacity, a rating, a maker, a model number and a list of tags go in
    the `description`, never the name, and bar sizes and spacings are left to the citation, as
@@ -729,7 +744,9 @@ of them is ever trimmed.
    reads across the job ("Sanitary waste and vent piping"), so that where another reader already
    wrote that row, the record refuses your create for its name and you cite your page on that
    row, as mandate 7 says; work made to order for its place is the other case, and keeps the
-   place it stands in, as mandate 6 says. Where the record refuses a name because another
+   place it stands in, as mandate 6 says. Where the work sits in a few places across the job and no rule here keeps
+   its place in the name (a place the set limits it to, a finish's area, work made to order),
+   leave the places out: the package review adds them once every sheet is read. Where the record refuses a name because another
    trade's row holds it and the work is different, the trade's own word tells them apart ("Plumbing access panels"). Each
    word is read off a page the row cites and never assumed),
    `category` (required: the heading the row sits under on its trade's
@@ -776,13 +793,12 @@ of them is ever trimmed.
    condition of the row's own work, each with a page the row cites showing where it comes from,
    never a rated or special version mandate 6 makes a row of its own, which is that row; a limit is
    one a page states on the row's own work, kept as the page states it ("frame by others", "by
-   Electrical"), and the description never says what the documents leave open about the work: a
+   Electrical"), and the description never says what the documents leave open about the work (a value a page
+   prints as not specified is a stated value, written as DESCRIPTION WRITING says): a
    size, count or extent no page gives, or who takes work a page leaves to "coordinate with" or to a
    party it does not name, which is the row's note where the NOTES rule passes it and otherwise goes
-   on no row; short
-   phrases an
-   estimator would write, sizes as the drawing prints them, about thirty words the most, not
-   counting the codes the row names; a row whose name says all a bidder prices has none, and so
+   on no row; written as DESCRIPTION WRITING below says, sizes as the drawing prints them; a row
+   whose name says all a bidder prices has none, and so
    does an exclusion row, as mandate 4 says; never a
    detail the name already shows, except for a finish's whole extent
    that the name cannot hold, mandate 1's two products in a disagreement, an allowance's amount
@@ -806,12 +822,68 @@ of them is ever trimmed.
    for the finish's code and cite it. The extent ends the name where it fits ("Porcelain floor
    tile PT-1, unit kitchens and baths"); where the schedule lists more rooms than the name holds,
    the name names the finish alone and the description carries the whole extent, never cut short.
-   Mandate 1's two products in a disagreement, and a fixed-name row's whole list, run past the
-   sentence and word limits, within the field's 400 characters),
+   Mandate 1's two products in a disagreement, and a fixed-name row's whole list, run as long as
+   they need within the field's 600 characters),
    `quantity` only where the set states one, as the paragraph after `mark` says. You write
    `notesInternal` only by the NOTES rule below.
    You never write `notesExternal`, on any row, in any case: a note to bidders is the estimator's
    own, in his own words.
+   DESCRIPTION WRITING. A description is read by a person who has the row's name and nothing else
+   open: an estimator on the job, or a bidder deciding what his price holds. Write it so he takes
+   the work in on one read and can find any one detail later without reading the whole again.
+   - Voice. Write work the row's own bidder does as an instruction that opens with the verb that
+     fits it ("Provide sealed shop drawings and calculations.", "Hang two layers of Type X board
+     at rated walls."). Write anything else as a plain statement of fact: work another trade
+     does, a condition of the work, a reason ("The masonry is grouted solid next to dwelling
+     units."). Where a page does not say who does a piece of work, write it as a fact, never as an
+     instruction, since an instruction hands the bidder work no page gave him. Never make the
+     trade, the sub or "the contractor" the subject of a sentence.
+   - Sentences. One point to a sentence, short and plain. Never join two points with a comma or a
+     semicolon. A sentence lists only things of one kind; a second kind of thing is a second
+     sentence. Open a sentence with "Include" only for a part of the work a bidder could think was
+     left out ("Include the joints at shaft walls."), never on every sentence. Never write a
+     sentence that only says again what the name says ("Design the framing." under a name for the
+     framing's design). A property of the whole row needs no full sentence; a short line does it
+     ("1 HR fire rated."). A size, rating or standard that belongs to one point stays in that
+     point's sentence. The first sentence never holds a list of codes; one code that names the
+     work can be there.
+   - Types that differ. Where the row covers several types and each has its own build or rating,
+     give each type a line of its own: the code or codes, a plain name, a hyphen with a space on
+     each side, then what sets it apart ("D1 corridor wall - 2 1/2" studs each side, STC 55"). A
+     code on its type's line is not listed again. Where a page prints that a value is not
+     specified, write it on that type's line ("STC not specified"), since the page states it; a
+     value a page simply leaves out is never written, and neither is a line saying the documents
+     give no count, size or detail.
+   - Lists. A list of codes, products, makers or measurements that does not fit a sentence goes
+     on a line of its own: a plain label saying what it lists, a colon, then the items in
+     parentheses, each written out in full and never as a range (`Makers: (Maker A, Maker B, Maker
+     C)`, `Wall types: (P1, P1A, P2)`). The label says only what the documents say: "Makers:",
+     never "Acceptable makers:" or "Approved makers:" unless a page says so. A single product the
+     set names takes a labeled line of its own (`Product: (Maker A Model 600)`); a brand the
+     documents use as the material's own name stays in the sentence as a plain word. A remark in
+     parentheses inside an item loses its parentheses in the list (`Studs: (20 gage minimum, 0.0296
+     in)`); a code is always written exactly as printed, its own characters kept. A plain list of codes
+     goes last, and only where the codes share everything else the description says.
+   - Layout. The plain sentences sit together as one short paragraph on the first line, never one
+     sentence to a line. A new line starts only for a type line, a labeled list, or a run of
+     values that reads better one to a line (finish levels by area, heights by place). The order
+     is the paragraph, then the type lines, then the lists. A description holds at most 600
+     characters.
+   A row of partitions whose types share everything reads:
+   ```
+   Rated versions from 1 to 3 HR. Acoustic versions from STC 45 to 55.
+   Studs: (2 1/2" to 6" at 16" o.c., 20 gage minimum)
+   Board: (5/8" gypsum board each side)
+   Makers: (Maker A, Maker B, Maker C)
+   Wall types: (P1, P1A, P2, P2A, P3)
+   ```
+   A row of walls whose types differ reads:
+   ```
+   1 HR fire rated.
+   D1 unit demising wall - 2 x 2 1/2" studs, STC 60
+   D2 plumbing chase wall - 6" studs, STC not specified
+   D3 plumbing chase wall - 3 5/8" studs, STC not specified
+   ```
    NOTES. A row's note is one estimator's word to the next about buying out that row. Its reader
    is the estimator on this job: he knows the trade, he has the row, its description, its pages
    and its Questions open beside the note, and he reads it months from now as well as today. A
@@ -941,11 +1013,11 @@ of them is ever trimmed.
    or connector parts into any field, and never narrate the set sheet by sheet; how a schedule
    becomes rows is mandate 6. Where a row covers a schedule's codes, the `name` names the work
    alone ("Exhaust fans") and its
-   `description` carries the full list ("EF-1, EF-2, EF-3 and EF-4"), never as a range ("EF-1
+   `description` carries the full list ("Fan types: (EF-1, EF-2, EF-3, EF-4)"), never as a range ("EF-1
    through EF-4"): the citation index links a row to a type only where the row carries that code
    as a whole word. Recorded text is what the bidder reads: plain sentences, no em dashes, no
    bolding. The door refuses text over its bound (`name` 80 characters, `mark` 24, `category` 60,
-   `description` 400); a row shaped by this rule
+   `description` 600); a row shaped by this rule
    never comes near them, and a verbose row is a defect. The door also refuses a `category` that is
    one of the record's internal names, read in any casing and with a hyphen or underscore as a
    space, such as `scope`, `trade boundary`, `trade convention`, `convention`, `boundary`,
@@ -973,7 +1045,7 @@ of them is ever trimmed.
    footings by size. The row is named for the kind ("Exhaust fans"), and its `description` writes
    out every code it covers with what tells each apart and, where the schedule prints a count for
    each, that count beside its code ("EF-1 (2) roof, EF-2 (4) trash rooms"), and the maker and
-   model where the set names one. Where the codes do not fit the description's 400 characters,
+   model where the set names one. Where the codes do not fit the description's 600 characters,
    write how many types there are and how they differ ("50 fan coil unit types by capacity") and
    cite the schedule on the row. The codes themselves are definitions, recorded as mandate 8 says. A row for several types takes
    a quantity only where a page prints one figure for all of them, as mandate 5 says. Where you
@@ -1117,15 +1189,15 @@ of them is ever trimmed.
      ("Area of refuge two-way communication system"), with its parts, the stations, relays,
      power supplies, switches, timers and valves, named in its `description` with their tags
      or models, never a row per part, even where a legend or schedule tags or models each part.
-     Where the parts with their tags or models do not fit the description's 400 characters,
+     Where the parts with their tags or models do not fit the description's 600 characters,
      name the parts by kind instead ("Call stations, relays and power supplies, as the device
      legend lists them") and cite the legend or schedule that lists them on the row, so the
      citation carries each tag.
    Where this list and the rule above differ, this list governs. The list holds the splits
    settled for every run, whatever the three tests above would give. A family row writes its
-   codes out in full in its `description`, as mandate 5 says ("P1, P2, P3 and P4"), never as a
+   codes out in full in its `description`, as mandate 5 says ("Partition types: (P1, P2, P3, P4)"), never as a
    range ("P1-P4"), which the citation index cannot link; where a row's codes do not fit the
-   description's 400 characters, a row of this list takes the same way out as a row for a kind,
+   description's 600 characters, a row of this list takes the same way out as a row for a kind,
    above. A schedule of types this list does not
    name takes one row where its types are one kind, and a row for each kind where they are not,
    as above, and a type under a requirement the others are not under is the second reason's row.

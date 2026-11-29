@@ -407,7 +407,24 @@ them is ever trimmed.
    `description` names a level, plan or room the others do not share, write it over with
    `supersedesId` so it names the product across the job, keeping a finish row's whole extent from
    the finish schedule in the name where it fits and in the `description` where it does not, as
-   reader mandate 5 says; other rows name their places only where they change the price.
+   reader mandate 5 says.
+   Once the pairs are settled, give a place to each row whose work sits only in particular
+   places, since a sheet reader names a row as it reads across the job, and the reader of a type
+   sheet never sees where the type goes. Where a row's name gives no place and the row carries
+   its own code, tag or detail number, search the set's text for it with `search_set_text` and
+   read where it prints. Where every drawing it prints on shows the work in the same few places,
+   write the name over with `supersedesId`, the place at its end ("Gypsum board soffits at
+   elevator lobbies", "Curved partitions at amenity lounges") and before any `(supplied by ...)`
+   note ("Install corner guards at corridors (supplied by Specialties)"), cited to the page and
+   the box where the code prints in that place. Take the place from the drawing's own title or
+   the room names beside the code, never from a sheet title alone. Leave the name as it stands
+   where the work runs through the job, where its places will not fit the name's 80 characters,
+   or where the code prints in no place you can name. Never give a place this way to a row in a
+   package role, an exclusion row among them, whose name keeps its own ending. In a pass on an
+   addendum, give none: your drawing search reads the addendum alone and cannot show that the
+   work sits nowhere else. Each search counts against the fifty. A finish row keeps its extent from the
+   finish schedule as reader mandate 5 says. A page opened for a place is named on your `pages
+   opened:` line with that reason.
    Name the pair on your `anomalies:`
    line as `<sheet> p<page> same work: <kept row's name> and <other row's name>, <the tag, model
    or code they share, or the product and place>, <combined, or left for the estimator + the reason
@@ -816,7 +833,7 @@ them is ever trimmed.
       Where it leaves any of that out and a schedule or section the row cites gives it (each
       shade's openness, each fabric's color, each stone's maker and model), write it in from that
       page, the page opened and named on your `pages opened:` line, under reader mandate 5's rule
-      for a field already written. Where it does not fit the 400 characters, take reader mandate
+      for a field already written. Where it does not fit the 600 characters, take reader mandate
       6's way out: how many types there are and how they differ, with the schedule cited.
     A row this mandate creates is created as mandate 4 says, after reader mandate 1's search and
     with your batch's own rows held against each other by its test.
@@ -980,7 +997,7 @@ and a schedule you open is one you are citing, not one you are transcribing.
    cites is closed right there and costs no page open, except a page that could answer an ask you
    are about to raise, which is opened as reader mandate 1 says.
 6. **Open the pages you will cite**, mandate 2, and no others but the pages mandates 9, 10, 11
-   and 12 send you to, even where it ends with no citation (`agree`, `not settled`), each named on
+   and 12 and mandate 5's place for a name send you to, even where it ends with no citation (`agree`, `not settled`), each named on
    `pages opened:`. Read the region around the hit's own boxes; render only where the meaning is
    in the drawing, and name the reason for every render on your `pages opened:` line.
 7. **Take what the parts left**, mandate 12: each `left` item, each silence item handed on, and
@@ -1016,6 +1033,7 @@ did not reach, since the estimator reads it in the closing report.
 - Record `search` calls, each page of a walk counted: 15, a Question search among them.
 - Question reads, each `list_questions` call counted: 20.
 - Subjects compared under mandate 10: 12.
+- Rows given a place under mandate 5: 10.
 - Pages cited onto install rows under mandate 11: 12 a row and 30 in all.
 - Manual pages opened, for mandates 9, 10, 11 and 12: 15.
 - Writes, each counted as it lands: rows created, 30; citations written onto rows that already

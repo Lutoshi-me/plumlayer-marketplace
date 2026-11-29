@@ -289,8 +289,9 @@ number alone, the rule above says whose.
       experience, one source for the whole system, a listing or approval the product must carry,
       is a qualification, and so is the list of makers a section accepts for a product ("provide
       products by one of the following"). Write each on the row that carries the work it governs,
-      in that row's `description` after what is already there, as short as the section allows
-      ("Makers: Maker A, Maker B or Maker C"; "Installer with five years on similar work";
+      in that row's `description` as short as the section allows, a sentence joining the row's
+      paragraph and a list on a labeled line of its own before any plain list of codes, as reader
+      mandate 5's DESCRIPTION WRITING says ("Makers: (Maker A, Maker B, Maker C)"; "Installer with five years on similar work";
       "One source, FM 4991 approved"), cited to its article. Where it governs every row
       the section covers, write it once, on the row that carries the section's main product.
       Where it governs only some rows of the section, write it on those rows. Where it governs
