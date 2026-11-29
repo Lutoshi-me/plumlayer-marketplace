@@ -238,8 +238,14 @@ number alone, the rule above says whose.
       trade outright; a package's `notes` give that package the work; it is a layer of an
       assembly its trade builds, or a carry the package folder gives its trade, as reader mandate
       4 and the folder place them; it is a finish laid or applied on top of your section's work;
-      its package lists your section too; it carries work of its own beside your section's; or it
-      is an exclusion row, an alternate's row or a row in a package role.
+      its package lists your section too; or it is an exclusion row, an alternate's row or a row
+      in a package role. Each of these is the row's right place. A row that carries work of its
+      own beside your section's is not moved either, since the move would take its other work
+      with it: write nothing on it, create no second row, and name it on your `door-owned
+      suggestions:` line as `<the row's full subject>, home is <this package's tradeCode> for
+      section <code>, which specifies part of it: it also carries <its other work, in a few
+      words>, section <code> p<page> of <fileId>`, so the closing report puts the split to the
+      estimator.
     - A requirement a section puts on work this package's rows carry is scope wherever no sheet
       draws the requirement itself, in whichever Part states it: each piping system an insulation
       article lists (domestic cold water, hot water and hot water return, where it lists all three

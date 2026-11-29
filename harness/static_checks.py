@@ -26074,6 +26074,9 @@ _SECTION_HOME_PINS: tuple[tuple[str, str], ...] = (
     ("agents/scope-manual-reader.md", "and this package alone lists it, or the package `notes` give this "
      "package that work where several list it, the row's home is this package."),
     ("agents/scope-manual-reader.md", "this is no doubt, and the move below is yours alone:"),
+    ("agents/scope-manual-reader.md", "A row that carries work of its own beside your section's is not "
+     "moved either, since the move would take its other work with it"),
+    ("agents/scope-manual-reader.md", "so the closing report puts the split to the estimator."),
     ("agents/scope-reviewer.md", "One case is no doubt: where the manual specifies the row's work in a "
      "section this package alone lists"),
     ("agents/scope-reviewer.md", "home is <this package's tradeCode>: section <code> p<page> of "
@@ -26089,6 +26092,8 @@ _SECTION_HOME_RETIRED: tuple[tuple[str, str], ...] = (
     ("skills/scope-run/SKILL.md", "the work in a numbered section, use the catalog trade for that "
      "section."),
     ("agents/scope-package-folder.md", "so re-home the row to that package's `tradeCode`"),
+    ("agents/scope-manual-reader.md", "it carries work of its own beside your section's; or it is an "
+     "exclusion row"),
 )
 
 
