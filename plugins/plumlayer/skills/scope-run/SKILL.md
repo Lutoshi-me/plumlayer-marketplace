@@ -431,8 +431,10 @@ A newly created scope item is a full row, not a name. Every new item writes:
   row, read in the Notes column. An agent of the run writes `notesInternal` only by the NOTES
   rule of the reader's mandate 5: the note rests on what this job's documents show or leave
   out, tells the estimator what the row does not, and is one he would act on. Most rows take none. A
-  find of the rule's three kinds that passes goes on the row, never only on a report line, and a
-  review or a manual part writes the second kind on another package's row too.
+  find of the rule's four kinds that passes goes on the row, never only on a report line, and a
+  review or a manual part writes the second or fourth kind on another package's row too. Work
+  that sits between two trades where no page of this job gives it to one of them takes a note
+  naming both trades, the fourth kind.
 - **notesExternal**: the estimator's own note to bidders. No agent of the run writes
   `notesExternal`, on any row, in any case. A note already on a row, in either field, is never
   written over, added to or moved to another row. Work the paper gives to a named party outside

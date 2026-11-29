@@ -602,8 +602,9 @@ of them is ever trimmed.
    window section gives the window installer), write the one trade most likely to carry it as the
    row's trade, the row under the heading it takes on that trade's package, and nothing on the row
    about the other trade unless mandate 5's NOTES rule passes it: a doubt that comes from a page
-   of this job may be a note, and one that comes from the usual practice of a trade's bidders
-   alone never is. The row goes on that one trade alone. That a trade's material is involved, that its sheet shows the work, or
+   of this job may be a note, and so may work that sits between two trades where no page of
+   this job gives it to one of them, the fourth kind of that rule. Where a page of this job gives
+   the work to one trade, the usual practice of another trade's bidders is never a note. The row goes on that one trade alone. That a trade's material is involved, that its sheet shows the work, or
    that a note asks for a coating or finish on another trade's own product does not make it the
    trade most likely to carry the work. Keep moving; never hold a row back for its trade and
    never raise a Question for it. The trade rides in the same `record_batch` as the name. Work the
@@ -884,7 +885,8 @@ of them is ever trimmed.
    carries the work or leaves it out, ask a bidder what his price holds, or carry a cost in his
    own number. A note passes the NOTES rule only where all three of these hold:
    - it rests on this job's documents: something a page the row cites shows, says or leaves out,
-     which the note states. What bidders on a trade usually do is never enough by itself;
+     which the note states. What bidders on a trade usually do is never enough by itself, and it serves only to name the
+     trades the fourth kind below leaves the work between;
    - the row does not already say it. Never the description's words again, though a description that
      states a limit leaves room for a note on what the documents leave open about that work and what
      he should do about it (who carries it, what to ask); never where the words are printed, never a
@@ -895,7 +897,7 @@ of them is ever trimmed.
      it. The description says what the work is, and what the documents leave open about it is the
      note's, as the description rule says;
    - he would do something because of it. Where he would read it and go on, there is no note.
-   Only three kinds pass: work a page calls for and hands to no one it names ("by others", "under
+   Only four kinds pass: work a page calls for and hands to no one it names ("by others", "under
    other divisions", "coordinate with"), which is never an exclusion row: it is an ordinary row on
    the trade mandate 4 gives it, and the note says the documents name no one for it, so that trade's
    bidders may leave it out; work two places in the documents each have a
@@ -905,16 +907,36 @@ of them is ever trimmed.
    Question, since which trade carries work is the contractor's call; and work called for with no
    size, count or extent, where the
    bidder or the contractor carries whatever it turns out to be ("as required", "where
-   indicated" with nothing indicated). These never pass: that bids for the trade carry the
-   line; another trade that could carry the row with nothing on the page behind it; where
-   another row sits, or how rows were grouped, combined or corrected; what a package's `notes`
+   indicated" with nothing indicated); and work that sits between two trades, one that bidders
+   on those two trades divide differently from job to job (equipment supports and dunnage,
+   condensate drains, curbs, control wiring, access doors, blocking, a window install), where
+   neither the row's pages nor two `search_set_text` calls for the work's own words, one over the
+   drawings and one with `kind: document` over the manual, both over the whole current set as
+   the corpus bullet says, find a page of this job that gives it to one trade. The row sits on the trade mandate 4 gives it, and the
+   note names both trades, so the estimator makes sure one bid holds it and the other does not
+   carry it twice. Work that is plainly one trade's own is never the fourth kind, though another
+   trade's material or sheet touches it. These never pass: that bids for the trade carry the
+   line; another trade that could carry work a page of this job gives to one trade, or work
+   plainly the row's own trade's; where another row sits, or how rows were grouped, combined or corrected; what a package's `notes`
    hold; how a page was read; a misprint; a list of makers.
    Word it as he would across a desk: one or two short plain sentences, first what the documents
    show or leave out, then what follows for him ("The detail gives the dunnage no size or
    location. Plumbing or mechanical could carry it."). Call a trade by its name, never its code;
    give no sheet, detail or section number, since the row's citation carries it; and nothing
-   about the run, its rows or its rules. Most rows take no note, and a find that passes all three
-   tests always takes one: the estimator reads the note on the row, and he does not read a report
+   about the run, its rows or its rules. Made-up notes that pass:
+   - "The details do not say who sets the equipment supports. Mechanical or miscellaneous
+     metals could carry them."
+   - "The schedule lists a disposal at each sink and does not say who furnishes it. Plumbing or
+     the appliance supplier could carry it."
+   - "The section does not say who pays the testing agency. Confirm the owner pays before
+     pricing it."
+   - "The access doors have no count. Drywall bidders may carry an allowance or leave them out."
+   Made-up notes that never pass: "A line most painting bids carry."; "See the open Question on
+   roof blocking."; "One row for this level; other plans may add to it."; "The section
+   requires this labeling and no sheet draws it."; "Read from a scanned sheet."; "Could be
+   placed by the concrete trade." on concrete work. On a package of thirty rows a handful of
+   notes is usual, and that is never a count to reach. Most rows take no note, and a find that passes all three tests always takes
+   one: the estimator reads the note on the row, and he does not read a report
    line. The note goes on a row you
    create, in its batch, or on a live row that has none in that field where your page is what
    shows it, with the evidence of the page that shows it. A note on a row that already stands goes
@@ -1481,6 +1503,9 @@ render only what text cannot give.
   search for the same count a riser or one-line diagram prints, run over the whole current set, with no `deliveryId`, and keep every hit, since a pass on an addendum
   holds only its own sheets and the footings, slabs, details and schedules its sheet is held
   against are most often on the set's. A search of the manual, `kind: document`, takes no `deliveryId`.
+  The two searches mandate 5's fourth kind of note needs run over the whole current set too: the
+  drawing search with no `deliveryId`, keeping every hit, and the manual search, since in a pass
+  on an addendum the page that gives the work to one trade is most often on the set's sheets.
 - **Render only what text cannot give.** `render_page` for a detail whose meaning is in its
   drawing (a section, an assembly, a symbol), for a region the text came back `bounded` or
   `textSource: none` on, for a region whose lines are unreadable as text (a rotated table, a
@@ -1605,8 +1630,8 @@ else raised. Name every one.
 
 An unread page is named, never silently skipped. Your reading is your word: it lands as the row's
 current value the moment you write it. Raise a Question wherever a find clears the bar in mandate 1.
-Write a note wherever a find about work the documents hand to no one, give to two trades, or call
-for with no size, count or extent passes mandate 5's NOTES rule, and name it on no `anomalies:` or
+Write a note wherever a find about work the documents hand to no one, give to two trades, leave
+between two trades, or call for with no size, count or extent passes mandate 5's NOTES rule, and name it on no `anomalies:` or
 `door-owned suggestions:` line. Name what else you are unsure of on your report's lines, never in a
 note on a row: a note is for what the documents leave open and mandate 5's NOTES rule passes, never
 for what you are unsure you read.

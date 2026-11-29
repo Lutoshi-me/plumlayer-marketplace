@@ -18204,10 +18204,30 @@ _NOTE_READER_PHRASES = (
     "Its reader is the estimator on this job",
     "A note passes the NOTES rule only where all three of these hold:",
     "it rests on this job's documents",
-    "What bidders on a trade usually do is never enough by itself;",
+    "What bidders on a trade usually do is never enough by itself, and it serves only to name the "
+    "trades the fourth kind below leaves the work between;",
     "the row does not already say it.",
     "he would do something because of it. Where he would read it and go on, there is no note.",
-    "Only three kinds pass: work a page calls for and hands to no one it names",
+    "Only four kinds pass: work a page calls for and hands to no one it names",
+    "and work that sits between two trades, one that bidders on those two trades divide differently "
+    "from job to job",
+    "where neither the row's pages nor two `search_set_text` calls for the work's own words, one over "
+    "the drawings and one with `kind: document` over the manual, both over the whole current set as "
+    "the corpus bullet says, find a page of this job that gives it to one trade.",
+    "The two searches mandate 5's fourth kind of note needs run over the whole current set too: the "
+    "drawing search with no `deliveryId`, keeping every hit, and the manual search,",
+    "and that is never a count to reach.",
+    "the note names both trades, so the estimator makes sure one bid holds it and the other does not "
+    "carry it twice.",
+    "Work that is plainly one trade's own is never the fourth kind, though another trade's material or "
+    "sheet touches it.",
+    "Made-up notes that pass:",
+    "Made-up notes that never pass: \"A line most painting bids carry.\";",
+    "On a package of thirty rows a handful of notes is usual,",
+    "and so may work that sits between two trades where no page of this job gives it to one of them, "
+    "the fourth kind of that rule.",
+    "Where a page of this job gives the work to one trade, the usual practice of another trade's "
+    "bidders is never a note.",
     "which is never an exclusion row: it is an ordinary row on the trade mandate 4 gives it, and the "
     "note says the documents name no one for it, so that trade's bidders may leave it out;",
     'Work a page hands to "others", "other divisions" or "others as required", or to no one it names, '
@@ -18224,8 +18244,8 @@ _NOTE_READER_PHRASES = (
     "never work the documents give one named party, which is an exclusion row under mandate 4 (two "
     "places that each give the work to a different trade are the second kind below)",
     "which two disciplines' sheets showing the same work never is;",
-    "These never pass: that bids for the trade carry the line; another trade that could carry the "
-    "row with nothing on the page behind it;",
+    "These never pass: that bids for the trade carry the line; another trade that could carry work a "
+    "page of this job gives to one trade, or work plainly the row's own trade's;",
     "Word it as he would across a desk: one or two short plain sentences",
     "Call a trade by its name, never its code;",
     "Most rows take no note, and a find that passes all three tests always takes one",
@@ -18235,8 +18255,8 @@ _NOTE_READER_PHRASES = (
     "and the description never says what the documents leave open about the work",
     "the two places may be two pages, or a page and a manual section that sits on another package, "
     "and the note then names that package; it is never a disagreement for a Question",
-    "Write a note wherever a find about work the documents hand to no one, give to two trades, or "
-    "call for with no size, count or extent passes mandate 5's NOTES rule",
+    "Write a note wherever a find about work the documents hand to no one, give to two trades, leave "
+    "between two trades, or call for with no size, count or extent passes mandate 5's NOTES rule",
     "A note already on a row, whoever wrote it, is never written over, added to or moved to another "
     "row.",
     "about the other trade unless mandate 5's NOTES rule passes it",
@@ -18247,8 +18267,17 @@ _NOTE_PINS: tuple[tuple[str, str], ...] = (
     + (
         ("agents/scope-reviewer.md", "You write `notesInternal` only by the NOTES rule of reader "
          "mandate 5: on a row you create; on a row of this package that has none in that field; and "
-         "on a row of another package that has none, of the rule's second kind alone, as mandate 4 "
-         "says."),
+         "on a row of another package that has none, of the rule's second or fourth kind alone, as "
+         "mandate 4 says."),
+        ("agents/scope-reviewer.md", "Where the usual practice of this trade's bidders is what puts "
+         "this package on it, and neither the row's pages nor the two searches of the whole current set "
+         "that the reader's NOTES rule names find a page of this job that gives it to one trade, the "
+         "work sits between two trades: that is the fourth kind of the NOTES rule."),
+        ("agents/scope-reviewer.md", "So do the two searches the fourth kind of the reader's NOTES rule "
+         "needs, the drawing search with no `deliveryId` and the manual search"),
+        ("agents/scope-manual-reader.md", "Besides those four, a note of the NOTES rule's fourth kind "
+         "takes the two searches of the whole current set that rule names, for at most three such "
+         "notes in one read;"),
         ("agents/scope-reviewer.md", "Never on a standard line's row, which carries none, and never "
          "on either row of a pair you leave for the estimator. You never write `notesExternal`."),
         ("agents/scope-reviewer.md", "So does a note."),
@@ -18265,11 +18294,11 @@ _NOTE_PINS: tuple[tuple[str, str], ...] = (
         ("agents/scope-reviewer.md", "which may be the estimator's own"),
         ("agents/scope-manual-reader.md", "you write `notesInternal` only by the NOTES rule of reader "
          "mandate 5. You write it on a row you create in this read, and on a row of this package that "
-         "already stands and has none in that field, of any of the rule's three kinds."),
+         "already stands and has none in that field, of any of the rule's four kinds."),
         ("agents/scope-manual-reader.md", "On a row of another package that has none, you write it only "
          "of the rule's second kind, as the review's mandate 4 says: a page you read has this package's "
          "trade provide the row's work, and a page the row itself cites gives that work to the row's own "
-         "trade."),
+         "trade; or of its fourth kind,"),
         ("agents/scope-manual-reader.md", "A note on a standing row goes in a `record_batch` of its own"),
         ("agents/scope-manual-reader.md", "where the record refuses it, you leave the row's note as it "
          "stands."),
@@ -18288,7 +18317,7 @@ _NOTE_PINS: tuple[tuple[str, str], ...] = (
          "case."),
         ("skills/scope-run/SKILL.md", "that is a note on the row where the reader's mandate 5 NOTES "
          "rule passes it, and otherwise a report line;"),
-        ("skills/scope-run/SKILL.md", "A find of the rule's three kinds that passes goes on the row, "
+        ("skills/scope-run/SKILL.md", "A find of the rule's four kinds that passes goes on the row, "
          "never only on a report line"),
         ("skills/scope-run/SKILL.md", "work it hands to others or to no one it names is an ordinary row "
          "whose note says the documents name no one for it"),
@@ -18305,7 +18334,13 @@ _NOTE_RETIRED: tuple[tuple[str, str], ...] = (
         "and where the paper names no one, the paper's own words (` - by Others`",
         "Work the paper gives to the owner, a tenant or no one has no such row.",
         "which sits on this row's trade by your judgment",
+        "Only three kinds pass:",
+        "and one that comes from the usual practice of a trade's bidders alone never is.",
+        "another trade that could carry the row with nothing on the page behind it;",
     )),
+    ("agents/scope-reviewer.md", "of the rule's second kind alone"),
+    ("agents/scope-manual-reader.md", "rule's three kinds."),
+    ("skills/scope-run/SKILL.md", "A find of the rule's three kinds"),
     ("agents/scope-reviewer.md", "You write no note on any row"),
     ("agents/scope-reviewer.md", "which is the estimator's own, the exclusion row"),
     ("agents/scope-reviewer.md", "you write no record on it for this doubt"),
@@ -18327,7 +18362,7 @@ _NOTE_RETIRED: tuple[tuple[str, str], ...] = (
 # pass, then how a note is worded.
 _NOTE_ORDER: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
     (reader, ("NOTES. A row's note is one estimator's word", "A note passes the NOTES rule only where",
-              "Only three kinds pass:", "Word it as he would across a desk", "`mark` only where a drawing tags"))
+              "Only four kinds pass:", "Word it as he would across a desk", "Made-up notes that pass:", "`mark` only where a drawing tags"))
     for reader in _NOTE_READERS
 )
 
@@ -18336,7 +18371,7 @@ def check_note_rule(plugin_path: Path, marketplace_root: Path) -> Result:
     return _pinned_text_check(
         "note-rule", plugin_path, _NOTE_PINS, _NOTE_RETIRED,
         "both readers carry the NOTES rule in mandate 5, its reader and purpose, its three tests, "
-        "the three kinds that pass and how a note is worded, in that order; the review, the manual "
+        "the four kinds that pass and how a note is worded, in that order; the review, the manual "
         "reader and the skill write the internal note only by it and never the note to bidders; "
         "the sentences that forbade every note gone",
         orders=_NOTE_ORDER,

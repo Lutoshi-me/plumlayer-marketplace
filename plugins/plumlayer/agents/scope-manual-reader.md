@@ -104,9 +104,11 @@ those two numbers, the standard lines definition's for 14, and the review's own 
 number for every other; "reader mandate <n>" is the reader's. Under all of them, you write
 `notesInternal` only by the NOTES rule of reader mandate 5. You write it on a row you create in this
 read, and on a row of this package that already stands and has none in that field, of any of the
-rule's three kinds. On a row of another package that has none, you write it only of the rule's
+rule's four kinds. On a row of another package that has none, you write it only of the rule's
 second kind, as the review's mandate 4 says: a page you read has this package's trade provide the
-row's work, and a page the row itself cites gives that work to the row's own trade. Never on a
+row's work, and a page the row itself cites gives that work to the row's own trade; or of its
+fourth kind, where a section you read leaves the row's work between this package's trade and the
+row's own and no page of this job gives it to one of them. Never on a
 standard line's row. A note on a standing row goes in a `record_batch` of its own and on your
 `field updates:` line, and where the record refuses it, you leave the row's note as it stands.
 Where the review's mandate 4 names a `rows on other packages:` line, you have none: name a write
@@ -132,7 +134,10 @@ are the whole of the difference:
    that a bidder locates and counts on the sheets, which the review's mandate 9 first case judges,
    or a sheet a page names. Run at most four `search_set_text` calls in all, each with
    `limit: 10`, under the review's mandate 3 rules for a drawing search, and open a page a hit
-   names as its mandate 2 says.
+   names as its mandate 2 says. Besides those four, a note of the NOTES rule's fourth kind takes
+   the two searches of the whole current set that rule names, for at most three such notes in
+   one read; past three, write the note of no further one, since the package's review reads the
+   same rows.
 4. A row you create takes the heading reader mandate 5's category rules give it, at the create,
    chosen among the package's headings in `categoryOrder` on `solicitation_get_package` where one
    names its kind of work, and keep every read you make so you create no row twice.

@@ -168,7 +168,9 @@ them is ever trimmed.
    discipline's detail of a condition both detail, and the search for where a typical detail
    occurs, run over the whole current set with no `deliveryId` and keep every hit,
    since in a pass on an addendum the drawing that would show it is most often on the set's
-   sheets. Each of those searches counts against the fifty. A `kind: document` search takes no
+   sheets. So do the two searches the fourth kind of the reader's NOTES rule needs, the drawing
+   search with no `deliveryId` and the manual search with `kind: document` and `limit: 5`. Each of
+   those searches counts against the fifty. A `kind: document` search takes no
    `deliveryId`. Hold back enough for mandates 9 and 12, and at least ten for mandate 10's, which
    may use more where the fifty has room. The `document` count in an
    answer's
@@ -233,11 +235,17 @@ them is ever trimmed.
      the note as it stands. Name the row on your `door-owned suggestions:` line only where no note
      of yours went on it, as `<the row's full subject>, could be by <this package's
      tradeCode>: <what puts the work here>, <the page's sheet number, or section <code> on a manual
-     page> p<page> of <fileId>`, one line per row, so the closing report puts it to the estimator. Where
-     nothing but a guess, a package's `notes` or the usual practice of this trade's bidders puts
-     this package on it, you write no note, and you still name the row on that
-     `door-owned suggestions:` line where a package's `notes` or that usual practice is what puts it
-     here; where only a guess does, the hit is that row's work and you name nothing.
+     page> p<page> of <fileId>`, one line per row, so the closing report puts it to the estimator.
+     Where the usual practice of this trade's bidders is what puts this package on it, and neither
+     the row's pages nor the two searches of the whole current set that the reader's NOTES rule
+     names find a page of this job that gives it to one trade, the work sits between two trades: that is the fourth kind of the
+     NOTES rule. Write it on the row where it has none, naming the row's trade and this package's
+     trade (made-up example: "The plumbing and mechanical plans do not say who runs the condensate
+     drains to the floor drains. Plumbing or mechanical could carry them."), in a `record_batch` of its own, and name it on
+     both lines as above. Where nothing but a guess or a package's `notes` puts this package on
+     it, you write no note, and you still name the row on that `door-owned suggestions:` line
+     where a package's `notes` is what puts it here; where only a guess does, the hit is that
+     row's work and you name nothing.
      It is not a create. One case is no doubt: where the manual specifies the row's work in a
      section this package alone lists, and reader mandate 4 puts nothing ahead of that section on
      the row (a page naming a trade outright, a package's `notes`, a layer or carry of an
@@ -469,7 +477,7 @@ them is ever trimmed.
    `grain questions:` line. Recall never drops to an unanswered question about how finely to
    split. You write `notesInternal` only by the NOTES rule of reader mandate 5: on a row you create;
    on a row of this package that has none in that field; and on a row of another package that has
-   none, of the rule's second kind alone, as mandate 4 says. Each carries the evidence of the page
+   none, of the rule's second or fourth kind alone, as mandate 4 says. Each carries the evidence of the page
    that shows it, and the write goes on your `field updates:` line like any other field's, and on
    `rows on other packages:` for a row of another package. Never on a standard line's row, which
    carries none, and never on either row of a pair you leave for the estimator. You never write
