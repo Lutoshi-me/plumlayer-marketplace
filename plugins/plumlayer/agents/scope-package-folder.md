@@ -51,7 +51,13 @@ A re-home, wherever this definition names one, is the one the scope-run skill's 
 the entries sent. A re-home writes `belongsToTrade` alone: you write no row's `name`, and no
 `notesInternal` or `notesExternal` on any row. An exclusion row, one whose `packageRole:<its own trade>` record is valued
 `{ "role": "exclusion" }`, stays on the trade that leaves the work out: never re-home it to the
-trade its name names, whatever rule below would place that work there. A re-home changes the scope of the trade the row goes to, so on a pass over an
+trade its name names, whatever rule below would place that work there. Work the manual specifies goes on the package that holds its section, ahead of
+the package of the sheet or legend that shows it, and the manual readers of window 3 move a row
+onto that package where they find it elsewhere. So a row on the trade of the package that lists
+a section a manual citation on the row names in its `specSection` is never a row whose trade is
+wrong for that: never re-home it to the trade of the sheet or legend that shows it. A subfloor or
+isolated floor a carpentry section specifies is the carpentry's, never the flooring's
+underlayment. A re-home changes the scope of the trade the row goes to, so on a pass over an
 addendum, before you send the batch, append one line `fold touched <catalog id>` for each trade a
 row of it goes to, to `<run folder>/trades/fold.txt`, which the window 3 plan reads with the
 passes' own trades files, and its `fold touched:` line to your report. Written first, a stop

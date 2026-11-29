@@ -552,9 +552,22 @@ of them is ever trimmed.
    carries its trade, right
    then: `belongsToTrade` is the catalog trade that names the work as the firm that installs it,
    the finest such trade the catalog carries. Where the manual specifies the work in a numbered
-   section, use the catalog trade for that section, `directory_list_trades(code: <the section
+   section, the work goes on the package that holds that section, ahead of the package of the
+   sheet, legend or schedule that shows it: you know the section where a page you read names it for
+   the work (a keynote, a legend's or schedule's section column, a note citing the section) or a
+   manual page you read specifies it. Its trade is the `tradeCode` of the one package whose
+   `manualSections` lists that section, read off the package list as the exclusion rule below reads
+   it. Where no package lists it, or several do and no package's `notes` give the work to one of
+   them, use the catalog trade for that section, `directory_list_trades(code: <the section
    number>)` with the number spaced the way the catalog spaces it; where the catalog does not carry
-   that number, take the trade the section's title names, found as the next sentence says.
+   that number, take the trade the section's title names, found as the next sentence says. A finish
+   laid or applied on top of that work stays with its own trade: the floor finish over an isolated
+   or sleeper subfloor a carpentry section specifies goes to the flooring, and the subfloor to the
+   package that holds the carpentry section, never to the flooring as its underlayment, and a clear
+   sealer the painting section schedules for a sealed concrete floor goes to the package that holds
+   the painting section, whatever finish legend shows it. Three things go ahead of the section: a
+   drawing note that names the trade outright, the exception for work a package's `notes` say it
+   carries, below, and the layers of an assembly one sub builds, below.
    Otherwise use the trade whose catalog name, not an alias, says what the item is, found with
    `directory_list_trades(query: <the item's own noun>)`: a fire extinguisher cabinet drawn on a
    partition plan goes to the catalog's fire protection specialties trade, never to the partitions

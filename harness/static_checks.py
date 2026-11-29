@@ -26017,6 +26017,93 @@ def check_one_row_headings(plugin_path: Path, marketplace_root: Path) -> Result:
 
 
 # --------------------------------------------------------------------------- #
+# Check: work the manual specifies sits on the package that holds its section
+# --------------------------------------------------------------------------- #
+#
+# On a measured run a floor the carpentry section specified sat on the flooring package, read off a
+# detail sheet, and again on the framing package, written off the manual with a description saying
+# the flooring carried it too; a sealer the painting section scheduled sat on the flooring package
+# alone. So both readers put work the manual specifies on the package whose `manualSections` lists
+# its section, ahead of the sheet or legend that shows it, behind a drawing note naming the trade, a
+# package's notes and an assembly's layers, a finish on top keeping its own trade. The manual reader
+# moves a row it finds on a package that does not list its section onto its own, creates no second
+# row, and leaves an exclusion naming who carries it; the review keeps the row on the package that
+# lists the section in a pair across two packages and retires the other with an exclusion; the
+# folder never re-homes such a row back to the sheet's trade. Each pin taken out is refused. Honest bound: text only.
+_SECTION_HOME_READER_PINS = (
+    "Where the manual specifies the work in a numbered section, the work goes on the package that "
+    "holds that section, ahead of the package of the sheet, legend or schedule that shows it",
+    "Its trade is the `tradeCode` of the one package whose `manualSections` lists that section",
+    "A finish laid or applied on top of that work stays with its own trade",
+    "Three things go ahead of the section: a drawing note that names the trade outright, the "
+    "exception for work a package's `notes` say it carries, below, and the layers of an assembly "
+    "one sub builds, below.",
+)
+_SECTION_HOME_PINS: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS for phrase in _SECTION_HOME_READER_PINS),
+    ("agents/scope-manual-reader.md", "create no second row of the work, and no row whose "
+     "`description` says the other package carries it too."),
+    ("agents/scope-manual-reader.md", "move it here in one `record_batch` that holds its "
+     "`belongsToTrade` written over to this package's `tradeCode`"),
+    ("agents/scope-manual-reader.md", "and the exclusion row reader mandate 4 writes on the trade the "
+     "row left: named for the work in the moved row's words, then ` - by ` and this package's name"),
+    ("agents/scope-manual-reader.md", "Name the trade write on your `field updates:` line."),
+    ("agents/scope-manual-reader.md", "it is a finish laid or applied on top of your section's work; "
+     "its package lists your section too;"),
+    ("agents/scope-reviewer.md", "the row on the package that lists the section keeps the work "
+     "whichever was created first"),
+    ("agents/scope-reviewer.md", "Then combine the two, where the other row sits on this package, or "
+     "where it is the other row of a cross-package pair: retire the other row"),
+    ("agents/scope-reviewer.md", "Once you retire the other row of a cross-package pair, the trade it "
+     "sat on leaves that work out: create on that trade the exclusion row reader mandate 4 writes"),
+    ("agents/scope-reviewer.md", "These cases retire nothing: the other row sits on another package, "
+     "the other row of a cross-package pair aside;"),
+    ("agents/scope-reviewer.md", "The other row of a cross-package pair counts as the other row of a "
+     "pair on this package for that ask, wherever it sits."),
+    ("agents/scope-package-folder.md", "is never a row whose trade is wrong for that: never re-home it "
+     "to the trade of the sheet or legend that shows it."),
+    ("agents/scope-package-folder.md", "A subfloor or isolated floor a carpentry section specifies is "
+     "the carpentry's, never the flooring's underlayment."),
+    ("skills/scope-run/SKILL.md", "Work the manual specifies in a numbered section goes on the package "
+     "that holds that section, ahead of the package of the sheet or legend that shows it"),
+    ("skills/scope-run/SKILL.md", "the work goes on the package that holds that section, ahead of the "
+     "package of the sheet or legend that shows it: the `tradeCode` of the one package whose "
+     "`manualSections` lists it"),
+    ("skills/scope-run/SKILL.md", "or of two rows on two packages where one package holds the manual "
+     "section that specifies it,"),
+    ("agents/scope-manual-reader.md", "and this package alone lists it, or the package `notes` give this "
+     "package that work where several list it, the row's home is this package."),
+    ("agents/scope-manual-reader.md", "this is no doubt, and the move below is yours alone:"),
+    ("agents/scope-reviewer.md", "One case is no doubt: where the manual specifies the row's work in a "
+     "section this package alone lists"),
+    ("agents/scope-reviewer.md", "home is <this package's tradeCode>: section <code> p<page> of "
+     "<fileId> specifies it`"),
+    ("agents/scope-reviewer.md", "and neither the other nor any third package lists, or one the "
+     "package `notes` give that package alone, is the one exception:"),
+    ("agents/scope-reviewer.md", "retire it and add <the work> - by <the kept row's package's name> "
+     "to <the other row's package's name>`"),
+)
+_SECTION_HOME_RETIRED: tuple[tuple[str, str], ...] = (
+    *((reader, "Where the manual specifies the work in a numbered section, use the catalog trade for "
+       "that section") for reader in _NOTE_READERS),
+    ("skills/scope-run/SKILL.md", "the work in a numbered section, use the catalog trade for that "
+     "section."),
+    ("agents/scope-package-folder.md", "so re-home the row to that package's `tradeCode`"),
+)
+
+
+def check_manual_section_home(plugin_path: Path, marketplace_root: Path) -> Result:
+    return _pinned_text_check(
+        "manual-section-home", plugin_path, _SECTION_HOME_PINS, _SECTION_HOME_RETIRED,
+        "both readers put work the manual specifies on the package that lists its section, behind a "
+        "drawing note, a package's notes and an assembly's layers, a finish on top keeping its own "
+        "trade; the manual reader moves a row on the wrong package to its own with an exclusion and "
+        "no second row; the review keeps the section's row in a pair across packages; the folder "
+        "never re-homes such a row back",
+    )
+
+
+# --------------------------------------------------------------------------- #
 # Check: names alike by place
 # --------------------------------------------------------------------------- #
 #
@@ -26154,6 +26241,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_exclusion_carried(plugin_path, marketplace_root),
         check_names_alike_by_place(plugin_path, marketplace_root),
         check_one_row_headings(plugin_path, marketplace_root),
+        check_manual_section_home(plugin_path, marketplace_root),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

@@ -215,6 +215,31 @@ number alone, the rule above says whose.
       packages share, the package `notes` and this package's trade limit what you record: only the
       products or the part of the work this package carries, its installation or its own joints,
       never another package's share.
+    - Work your section specifies whose row sits on another package. Reader mandate 4 puts work
+      the manual specifies on the package that holds its section, ahead of the package of the
+      sheet or legend that shows it. Where reader mandate 1's search before a create finds the
+      live row that carries the work on a trade of a package whose `manualSections` does not list
+      your section, read off `solicitation_list_packages(projectId, brief: true)`, and this
+      package alone lists it, or the package `notes` give this package that work where several
+      list it, the row's home is this package. The review's mandate 4 keeps a row of another
+      package on its own trade for a doubt; this is no doubt, and the move below is yours alone: create no second row of the work, and no
+      row whose `description` says the other package carries it too. Cite your page on that row,
+      read it with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`,
+      and move it here in one `record_batch` that holds its `belongsToTrade` written over to this
+      package's `tradeCode`, with `supersedesId` naming the trade record that read shows and your
+      page as the evidence, and the exclusion row reader mandate 4 writes on the trade the row
+      left: named for the work in the moved row's words, then ` - by ` and this package's name,
+      its `category` the moved row's, cited to your page in reader mandate 2's shape for a new
+      row, after reader mandate 4's search for an exclusion row already on that package that
+      leaves out the same work, which you cite on instead of creating one. Name the trade write
+      on your `field updates:` line. Leave the row on its package where any of these holds, and
+      name it on your `anomalies:` line as `section <code> p<page> home elsewhere: <the row's
+      name> on <its package's name>, <what keeps it>, run only`: a page the row cites names a
+      trade outright; a package's `notes` give that package the work; it is a layer of an
+      assembly its trade builds, or a carry the package folder gives its trade, as reader mandate
+      4 and the folder place them; it is a finish laid or applied on top of your section's work;
+      its package lists your section too; it carries work of its own beside your section's; or it
+      is an exclusion row, an alternate's row or a row in a package role.
     - A requirement a section puts on work this package's rows carry is scope wherever no sheet
       draws the requirement itself, in whichever Part states it: each piping system an insulation
       article lists (domestic cold water, hot water and hot water return, where it lists all three

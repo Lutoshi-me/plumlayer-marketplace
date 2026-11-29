@@ -176,7 +176,12 @@ that relaxes any one of them reproduces a measured, named failure.
    into the one shared list, whatever trade it belongs to. The reader that writes the row sets its
    trade right then, the catalog trade that names the work (the row's trade, below), and moves on;
    a wrong trade is moved later by a person or a later read, never held
-   back. Where the reader cannot tell which of two or more trades owns the work, it puts the row on
+   back. Work the manual specifies in a numbered section goes on the package that holds that
+   section, ahead of the package of the sheet or legend that shows it; a drawing note naming the
+   trade, a package's notes, and the layers of an assembly one sub builds go ahead of the section,
+   and a finish on top of that work stays with its own trade. The manual reader moves a row it
+   finds on the wrong package onto its own and leaves an exclusion naming who carries it, and a
+   review keeps one of two rows of that work, on the package that holds the section. Where the reader cannot tell which of two or more trades owns the work, it puts the row on
    the one trade most likely to carry it and keeps moving; the row names the other trade only in a
    note the reader's mandate 5 NOTES rule passes, where a page of the job gives that trade the same
    work. The record door refuses a new scope item with no trade, and refuses a trade the catalog
@@ -292,7 +297,8 @@ their words, one item per call; a row you merely suspect is wrong goes in the re
 recheck plan, which retires the rows the new delivery removed, is that ask: the recheck's retire
 step puts the words the user approved the plan with in `basis`, and nothing else it retires.
 Starting the scope run is that ask for one more act, as the first message tells the user: a
-package review retires the other row of two rows on its package that carry the same work, once
+package review retires the other row of two rows on its package that carry the same work, or of
+two rows on two packages where one package holds the manual section that specifies it, once
 the kept row cites every page the other did that is not marked `shownOnly`, and every manual page,
 with `The scope run you started has each package review combine rows that carry the same work.`
 in `basis`, and names the pair for the closing report. It retires the same way a row named for
@@ -348,7 +354,10 @@ A newly created scope item is a full row, not a name. Every new item writes:
   with spaces. The review surface groups by this: an uncategorized list renders as a wall.
 - **trade** (required), recorded as `belongsToTrade`: the catalog trade that names the work as
   the firm that installs it, the finest such trade the catalog carries. Where the manual specifies
-  the work in a numbered section, use the catalog trade for that section. Otherwise use the trade
+  the work in a numbered section, the work goes on the package that holds that section, ahead of
+  the package of the sheet or legend that shows it: the `tradeCode` of the one package whose
+  `manualSections` lists it, and the catalog trade for that section where none does or several
+  do. Otherwise use the trade
   whose catalog name, not an alias, says what the item is, found with
   `directory_list_trades(query: <the item's own noun>)`. A trade whose name names only a supplier,
   a material supply or a rep holds only an item bought furnish-only, and a trade whose name names

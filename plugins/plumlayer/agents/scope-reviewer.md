@@ -238,7 +238,14 @@ them is ever trimmed.
      this package on it, you write no note, and you still name the row on that
      `door-owned suggestions:` line where a package's `notes` or that usual practice is what puts it
      here; where only a guess does, the hit is that row's work and you name nothing.
-     It is not a create.
+     It is not a create. One case is no doubt: where the manual specifies the row's work in a
+     section this package alone lists, and reader mandate 4 puts nothing ahead of that section on
+     the row (a page naming a trade outright, a package's `notes`, a layer or carry of an
+     assembly, a finish on top), its home is this package. The manual reader's mandate 12 moves
+     such a row; in your review, create no second row and write nothing on it, and name it on your
+     `door-owned suggestions:` line as `<the row's full subject>, home is <this package's
+     tradeCode>: section <code> p<page> of <fileId> specifies it`, so the closing report puts the
+     move to the estimator.
    - The hit is work no row carries. Create it by reader mandate 6's test, at the grain of your own
      mandate 5, its `name` and
      `description` written as reader mandate 5 says, after reader mandate 1's search for the row
@@ -281,7 +288,20 @@ them is ever trimmed.
    product's supply from its install, or a finish across the areas mandate 15 heads by, where reader
    mandate 1 lets them split, are not a pair. An exclusion row and the row on another package that
    carries its work are never a pair: reader mandate 4 writes both. The row created first, by the earliest `assertedAt`
-   among its entries, keeps the work, and a system's row keeps it over its parts, as above. Where
+   among its entries, keeps the work, and a system's row keeps it over its parts, as above. A
+   pair across two packages, one row on this package and one on another, where the manual
+   specifies the work in a section that one of the two packages lists in its `manualSections`
+   and neither the other nor any third package lists, or one the package `notes` give that
+   package alone, is the one exception: the row on the package that lists the section
+   keeps the work whichever was created first, as reader mandate 4 puts work the manual
+   specifies on the package that holds its section. Judge it off the `specSection` of each
+   manual citation the two rows carry, on the same full read of each, against the
+   `manualSections` of `solicitation_list_packages(projectId, brief: true)`, read once, paged
+   with `offset` until `truncated` comes back false. It is no such pair where reader mandate 4
+   puts the work ahead of the section on another trade: a page either row cites names a trade
+   outright, a package's `notes` give it the work, or it is a layer or a carry of
+   that trade's assembly; and the floor finish on top of the section's work is never the same
+   work as it. Call it a cross-package pair below. Where
    the kept row already holds every page the guard below names, as after a review before yours
    named the pair, add nothing, and name the pair again on the same two lines below. Cite on the
    kept row each page the other row's `drawingRefs` lists that is not marked `shownOnly`
@@ -300,7 +320,7 @@ them is ever trimmed.
    the other row cites, read off the `entries` of the same full read, as a manual citation in
    reader mandate 2's shape for a spec section, the box around the paragraph as mandate 2 says.
    Then combine the two, where the other row
-   sits on this package: retire the other row with `retire_scope_item(projectId, subject, basis, reason)`, one call a
+   sits on this package, or where it is the other row of a cross-package pair: retire the other row with `retire_scope_item(projectId, subject, basis, reason)`, one call a
    row, its `basis` these words, `The scope run you started has each package review combine rows
    that carry the same work.`, and its `reason` naming the kept row and what
    the two share, in the estimator's words ("Same work as the row named Lavatory L-1: both are
@@ -308,7 +328,14 @@ them is ever trimmed.
    row leaves the list with everything on it, so retire it only once the kept row carries all of
    it: every page it cites that is not marked `shownOnly` is cited on the kept row, not marked
    `shownOnly` there either, every manual page it cites is cited on the kept row, and every tag,
-   code or size its `description` names is in the kept row's. Where the test above shows that an
+   code or size its `description` names is in the kept row's. Once you retire the other row of a
+   cross-package pair, the trade it sat on leaves that work out: create on that trade the
+   exclusion row reader mandate 4 writes, named for the work in the kept row's words, then
+      ` - by ` and the name of the kept row's package, its `category` the retired row's, cited to
+   the kept row's page of the section that placed it as a manual citation in reader mandate 2's
+   shape for a spec section, after the search reader mandate 4 makes for an exclusion row
+   already on that package that leaves out the same work, which you cite on instead of creating
+   one. Where the test above shows that an
    exclusion row on this package and a row outside its Exclusions section carry the same work, and
    never on their names alone, the exclusion row is the one retired. Two exclusion rows on this
    package that leave out the same work to the same party are a pair whatever their names, judged
@@ -362,17 +389,20 @@ them is ever trimmed.
    above retires it. Combine a pair and check these endings before you write any
    heading under mandate 15, and name a row you retired on no report line but `anomalies:`,
    since the runner's check reads every other line against the list and the row has left it.
-   These cases retire nothing: the other row sits on another package; the other row carries a
+   These cases retire nothing: the other row sits on another package, the other row of a
+   cross-package pair aside; the other row carries a
    quantity or a `mark`; the other row holds a note in `notesInternal` or `notesExternal`, which may be
    the estimator's own, the exclusion row a fold left aside included; it cites a Question, or holds
    a role or an assumption, that the kept row does not, an exclusion row a fold left aside apart
    for its exclusion role; it is one this review created or wrote a field or a heading on; or the
    pages the pair rule above would cite on the kept row, the copies and the pages cited again as
    defining together, come to more than twelve, which would crowd out your review. In those,
-   write nothing on either row: name the pair on your `anomalies:` line as
+   a cross-package pair among them, write nothing on either row: name the pair on your `anomalies:` line as
    below, left for the estimator, and on your `door-owned suggestions:` line as `<the other row's
    full subject>, same work as <the kept row's full subject>: retire it`, so the closing report puts
-   it to the estimator. Where the
+   it to the estimator, and for a cross-package pair `<the other row's full subject>, same work as
+   <the kept row's full subject>: retire it and add <the work> - by <the kept row's package's
+   name> to <the other row's package's name>`. Where the
    kept row's `name` or
    `description` names a level, plan or room the others do not share, write it over with
    `supersedesId` so it names the product across the job, keeping a finish row's whole extent from
@@ -388,8 +418,10 @@ them is ever trimmed.
    ends `run only`, and a pair named again by a later review is named the same way. `retire_scope_item` is the door for a row the user
    asked removed: the scope run the user started is that ask for the other row of a pair on
    this package and for a row named for its heading whose work the rows for its pieces carry, as
-   below, and for no other row. A split you judged, a row you think is wrong and a row on
-   another package are never retired by you. Correcting a value that is wrong on
+   below, and for no other row. The other row of a cross-package pair counts as the other row of
+   a pair on this package for that ask, wherever it sits. A split you judged,
+   a row you think is wrong and a row on another package outside a cross-package pair are never
+   retired by you. Correcting a value that is wrong on
    a row, a quantity or a size the sheet you opened shows otherwise, is a different act and is
    required: it goes onto that field as reader mandate 5 says, as when a silence in mandate 9 exists
    only because a row is wrong. You never split or re-home a row, never retire one but the other
