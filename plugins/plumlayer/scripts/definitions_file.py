@@ -8,31 +8,39 @@ definitions_file.py: turn one code list a schedule or legend prints into the bat
     file <fileId>
     page <pageInPdf>
     columns <column>	<column>	...
+    headers	<header>	<header>	...
     <code>	<cell>	<cell>	...	<x0,y0,x1,y1 or ->
     EOF
 
-The first four lines name the list's kind (the same kind as the argument), the sheet and page it
-is printed on and the drawing file of that page. The `columns` line names each column the list
-prints, in order, each one word in camel case as the reader writes a definition's column, a tab
-between each. Then one line per code: the code, its cells in the columns' order, and last the box
-of the schedule row or legend line it was read from, its four page points as the page text gave
-them, or `-` where no line of the page's text carries it. Tabs separate the fields. A blank cell is
-not written, and a row may stop short of the last columns where those cells are blank. A code
-whose every cell is blank or unreadable has nothing to write: the reader leaves it out of the table
-and names it on the kind's `code lists:` entry as `<n> not readable: <codes>`.
+The first four lines name the list's kind (the same kind as the argument), the sheet and page it is
+printed on and the drawing file of that page. The `columns` line names each column the list prints,
+in order, each one word in camel case as the reader writes a definition's column, a tab between
+each. The `headers` line follows it: each column's header as the list prints it, in the columns'
+order, a tab before each and one place for each column, written as the reader mandate says (`BOD
+Model Number`). A place is left empty where the list prints no header over that column, as a legend
+often prints none; the line itself is never left out. A header's letters and digits, read without
+case, are its column's letters and digits, except over `name`, which carries the description column
+whatever it is headed. Then one line per code: the code, its cells in the columns' order, and last
+the box of the schedule row or legend line it was read from, its four page points as the page text
+gave them, or `-` where no line of the page's text carries it. Tabs separate the fields. A blank
+cell is not written, and a row may stop short of the last columns where those cells are blank. A
+code whose every cell is blank or unreadable has nothing to write: the reader leaves it out of the
+table and names it on the kind's `code lists:` entry as `<n> not readable: <codes>`.
 
 Writes `<run folder>/batches/<unit id>-<kind>.jsonl`, or `<unit id>-<kind>-<part>.jsonl` for one
 part of a list too long for one file, replaced whole: one entry per cell that is not blank, its
 subject `<kind>:<code>`, its column as written, the cell's text, the reader's instrument, and the
-page as evidence, with the box where the line gave one. A kind's declaration and its trade stay
-in the reader's own batch. Prints one line, `entries <n> codes <m> file <path>`.
+page as evidence, with the box where the line gave one and the column's header where the headers
+line gave one. A kind's declaration and its trade stay in the reader's own batch. Prints one line,
+`entries <n> codes <m> file <path>`.
 
 Refuses, in one line on stderr and with nothing written: a header line missing or given twice, a
-kind other than the argument's, a page that is not a whole number above 0, a column that is not
-one word in camel case or is named twice, a code given twice, a row with more cells than columns,
-a code with no cell to write (its refusal says to leave it out and name it as not readable), a box
-that is not four numbers or `-`, and a file of more than 20,000 entries, the most one
-`record_batch_file` call takes.
+kind other than the argument's, a page that is not a whole number above 0, a column that is not one
+word in camel case or is named twice, a headers line missing after the columns line, holding a
+place count other than the columns' or a header that does not spell its column, a code given twice, a row
+with more cells than columns, a code with no cell to write (its refusal says to leave it out and
+name it as not readable), a box that is not four numbers or `-`, and a file of more than 20,000
+entries, the most one `record_batch_file` call takes.
 
 Exit codes: 0 written; 1 a refusal, one line on stderr; 2 the call itself was malformed.
 
@@ -56,6 +64,12 @@ HEADERS = ("kind", "sheet", "file", "page")
 BATCHES_FOLDER = "batches"
 _CAMEL_RE = re.compile(r"^[a-z][A-Za-z0-9]*$")
 _NUMBER_RE = re.compile(r"^-?[0-9]+(?:\.[0-9]+)?$")
+HEADER_EVIDENCE_KEY = "columnHeader"
+MAX_HEADER_CHARS = 120
+# The description column rides under `name`, so its header need not spell it.
+NAME_COLUMN = "name"
+NO_HEADERS_LINE = ("the columns line is not followed by a headers line; give one, with an empty "
+                   "place for each column the list prints no header over")
 
 
 class DefinitionsError(Exception):
@@ -79,10 +93,42 @@ def _box(text: str, code: str) -> list[int | float] | None:
     return box
 
 
+def _headers(line: str, columns: list[str]) -> list[str]:
+    """The headers line's header for each column, empty where the list prints none."""
+    if not re.match(r"headers(?:[ \t]|$)", line):
+        raise DefinitionsError(NO_HEADERS_LINE)
+    rest = line[len("headers"):]
+    # One place per column, each after its own tab, so a header typed with spaces between,
+    # or an empty place left out, never lands on the column beside it.
+    if not rest.startswith("\t"):
+        raise DefinitionsError("the headers line puts a tab before each header, one place for each column")
+    headers = [" ".join(h.split()) for h in rest.split("\t")[1:]]
+    if len(headers) != len(columns):
+        raise DefinitionsError(
+            f"the headers line has {len(headers)} places and the list {len(columns)} columns; give each column "
+            "one place after its own tab, an empty one where the list prints no header")
+    for column, header in zip(columns, headers):
+        if not header:
+            continue
+        if len(header) > MAX_HEADER_CHARS:
+            raise DefinitionsError(f"the header over {column} is longer than {MAX_HEADER_CHARS} characters")
+        worded = [w for w in header.split() if re.search(r"[A-Za-z]", w)]
+        if len(worded) > 1 and all(w == w.upper() for w in worded):
+            raise DefinitionsError(
+                f"the header {header!r} is in the schedule's capitals; write its words in Title Case, "
+                "each acronym in capitals and each unit as printed")
+        if column != NAME_COLUMN and re.sub(r"[^A-Za-z0-9]", "", header).lower() != column.lower():
+            raise DefinitionsError(
+                f"the header {header!r} does not spell its column {column}; check the column's name "
+                "against the header the list prints")
+    return headers
+
+
 def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
     """The entries the list on stdin writes, and how many codes it holds."""
     header: dict[str, str] = {}
     columns: list[str] | None = None
+    headers: list[str] | None = None
     page = 0
     entries: list[dict] = []
     codes: set[str] = set()
@@ -119,6 +165,9 @@ def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
                 raise DefinitionsError(f"the {key} line is empty")
             header[key] = value
             continue
+        if headers is None:
+            headers = _headers(line.lstrip(" "), columns)
+            continue
         fields = line.split("\t")
         code = fields[0].strip()
         if not code:
@@ -136,12 +185,15 @@ def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
         if box is not None:
             evidence["locator"] = {"pageInPdf": page, "frame": "page-points", "bboxPts": box}
         written = 0
-        for column, cell in zip(columns, cells):
+        for column, column_header, cell in zip(columns, headers, cells):
             if not cell:
                 continue
+            cell_evidence = dict(evidence)
+            if column_header:
+                cell_evidence[HEADER_EVIDENCE_KEY] = column_header
             entries.append({
                 "subject": f"{kind}:{code}", "predicate": column, "value": cell,
-                "sourceInstrument": INSTRUMENT, "evidence": evidence,
+                "sourceInstrument": INSTRUMENT, "evidence": cell_evidence,
             })
             written += 1
         if not written:
@@ -154,6 +206,8 @@ def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
                 "split its codes across parts and run once per part")
     if columns is None:
         raise DefinitionsError("the list has no columns line")
+    if headers is None:
+        raise DefinitionsError(NO_HEADERS_LINE)
     if not codes:
         raise DefinitionsError("the list names no code")
     return entries, len(codes)

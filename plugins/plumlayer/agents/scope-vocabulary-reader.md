@@ -464,7 +464,8 @@ of them is ever trimmed.
    sheet, `evidence.pageInPdf` (a positive 1-based integer) for the page you actually read, and
    `evidence.fileId`, the drawing file your dispatch names for that page. Two drawing issues often
    print one sheet at the same page number, and the file says which issue's page you read, so send
-   it every time. Never a sheet without a page; never a fabricated page. Where the door refuses a
+   it every time. A schedule cell's evidence adds its column's printed header, as mandate 8 says.
+   Never a sheet without a page; never a fabricated page. Where the door refuses a
    citation, fix it to what you actually read, and never game the shape. An item already cites the
    pages the index found it on; cite what the index did not, and never re-cite a page the item
    carries, except a row the context read gives `citesThisPage: true` with `thisPageShownOnly:
@@ -1199,7 +1200,9 @@ of them is ever trimmed.
      codes in a file of their own. Write them with the Write tool as a table to
      `<run folder>/batches/<unit id>-<kind>.txt`: the lines `kind <kind>`, `sheet <sheet number>`,
      `file <fileId>` and `page <pageInPdf>`, then `columns` and each column's name as this mandate
-     spells it below, then one line per code, its code, its cells in the columns' order and last
+     spells it below, then `headers` and each column's header as this mandate says to write it
+     below, in the columns' order, an empty place where the list prints none, then one line per
+     code, its code, its cells in the columns' order and last
      the box of its schedule row or legend line as `x0,y0,x1,y1`, built as mandate 2 says, or `-`
      where no line of the page's text carries it, a tab between each and a blank cell left empty.
      Run, with the Bash tool and the scripts path your dispatch names,
@@ -1290,6 +1293,14 @@ of them is ever trimmed.
    `name`. Never record the whole row as one data object in one field: the door refuses it, and it
    makes the definition unreadable as columns. The sheet and page live in the citation every entry
    already carries, so they get no column of their own.
+   Each cell's evidence also carries `columnHeader`, the header its column prints, in the words the
+   schedule prints, written in Title Case: an acronym, read letter by letter, stays in capitals, a
+   unit stays as printed, and a shortened word is a word, so the header "BOD MODEL NUMBER" is `BOD
+   Model Number`, "MAX. kVA" is `Max. kVA` and "QTY" is `Qty`. The estimator reads it as the
+   field's name, and it is the one place a header's acronyms survive. Its letters and digits are
+   the predicate's, except over `name`, where it is the header of the column you put there
+   ("Description"), never the code column's. Leave it off where the list prints no header over
+   the column, as a legend often prints none.
    Spell each predicate off the header the schedule prints, letter by letter, before you write
    it: a misspelled header lands as a second column beside the right one. Where you find a column
    you wrote under a misspelling, write the cell again under the printed header, then take the

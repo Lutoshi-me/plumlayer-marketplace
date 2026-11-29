@@ -23535,7 +23535,7 @@ def _cut_x4(plugin_path: Path, texts: dict[str, str], root: Path) -> list[str]:
 # into NOTES, mandate 6's tests and lists, and mandate 9, so no part of them is left out.
 _CUT_SL_READS = _CUT_REVIEWER_READS
 _CUT_SL_LEFT = {
-    "reader mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "a79460971071c687"),
+    "reader mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "055fa031505bd71f"),
     "reader mandate 10": (r"^10\. [A-Z]", r"^## How you read", "62c7507958efa65c"),
 }
 # The headings of the reader's mandates the standard lines unit leaves out on purpose, by the words
@@ -24658,9 +24658,10 @@ def _codes_run(script: Path, args: list[str], stdin: str) -> tuple[int, str, str
     return done.returncode, done.stdout.decode("utf-8").strip(), done.stderr.decode("utf-8").strip()
 
 
-def _codes_table(rows: list[str], kind: str = "doorType", columns: str = "name\tmaterial\tfireRating") -> str:
+def _codes_table(rows: list[str], kind: str = "doorType", columns: str = "name\tmaterial\tfireRating",
+                 headers: str | None = "Description\tMaterial\tFire Rating") -> str:
     head = [f"kind {kind}", "sheet A-601", "file file-00000000-0000-0000-0000-00000000a601", "page 12",
-            f"columns\t{columns}"]
+            f"columns\t{columns}"] + ([] if headers is None else [f"headers\t{headers}"])
     return "".join(f"{line}\n" for line in head + rows)
 
 
@@ -24688,12 +24689,22 @@ def _codes_definitions_arm(scripts: Path, root: Path) -> list[str]:
         if first != {"subject": "doorType:A", "predicate": "name", "value": "Flush door",
                      "sourceInstrument": "scope-vocabulary-reader",
                      "evidence": {"sheet": "A-601", "pageInPdf": 12, "fileId": "file-00000000-0000-0000-0000-00000000a601",
-                                  "locator": {"pageInPdf": 12, "frame": "page-points", "bboxPts": [100, 200, 400, 212]}}}:
+                                  "locator": {"pageInPdf": 12, "frame": "page-points", "bboxPts": [100, 200, 400, 212]},
+                                  "columnHeader": "Description"}}:
             errors.append(f"the first entry is not in the record's definition shape: {first}")
+        rating = next((e for e in lines if e["subject"] == "doorType:A" and e["predicate"] == "fireRating"), {})
+        if rating.get("evidence", {}).get("columnHeader") != "Fire Rating":
+            errors.append(f"a cell does not carry its own column's header: {rating}")
         if "locator" in boxless.get("evidence", {"locator": 1}):
             errors.append("a code with no box carries a box")
         if any(e["subject"] == "doorType:B" and e["predicate"] == "fireRating" for e in lines):
             errors.append("a blank cell was written")
+    legend = folder / "batches" / "i1-L1-1-doorType.jsonl"
+    code, out, err = _codes_run(script, [str(folder), "i1-L1-1", "doorType"],
+                                _codes_table(["A\tFlush door\t-"], columns="name", headers=""))
+    legend_lines = [json.loads(line) for line in legend.read_text(encoding="utf-8").splitlines()] if legend.is_file() else []
+    if code != 0 or len(legend_lines) != 1 or "columnHeader" in legend_lines[0]["evidence"]:
+        errors.append(f"a list with no printed headers did not write its cells without one: exit {code}, {out!r}, {err!r}")
     part_code, part_out, _ = _codes_run(script, [str(folder), "i1-A6-1", "doorType", "2"], _codes_table(_CODES_FIVE))
     if part_code != 0 or not part_out.endswith("i1-A6-1-doorType-2.jsonl"):
         errors.append(f"a part's file is not named for its part: {part_out!r}")
@@ -24707,8 +24718,20 @@ def _codes_definitions_arm(scripts: Path, root: Path) -> list[str]:
         ("a code with no cell", _codes_table(["G\t\t\t-"]),
          "no cell to write; leave it out of the table and name it on the kind's `code lists:` entry as not readable"),
         ("a box that is not four numbers", _codes_table(["H\tDoor\t1,2,3"]), "not four numbers"),
-        ("a file over 20,000 entries", _codes_table(big, columns="name"), "more than 20000 entries"),
+        ("a file over 20,000 entries", _codes_table(big, columns="name", headers="Description"), "more than 20000 entries"),
         ("a list with no header", "columns\tname\nA\tDoor\t-\n", "no kind, sheet, file, page line"),
+        ("a list with no headers line", _codes_table(_CODES_FIVE, headers=None), "not followed by a headers line"),
+        ("a header that does not spell its column", _codes_table(_CODES_FIVE, headers="Description\tFinish\tFire Rating"),
+         "does not spell its column material"),
+        ("more headers than columns", _codes_table(_CODES_FIVE, headers="Description\tMaterial\tFire Rating\tHardware"),
+         "4 places and the list 3 columns"),
+        ("an empty place left out", _codes_table(_CODES_FIVE, headers="Material\tFire Rating"),
+         "2 places and the list 3 columns"),
+        ("a header in the schedule's capitals", _codes_table(_CODES_FIVE, headers="Description\tMaterial\tFIRE RATING"),
+         "is in the schedule's capitals"),
+        ("headers typed with spaces", _codes_table(_CODES_FIVE, headers=None).replace(
+            "columns\tname\tmaterial\tfireRating\n", "columns\tname\tmaterial\tfireRating\nheaders Description Material Fire Rating\n"),
+         "puts a tab before each header"),
     )
     for label, table, said in refusals:
         target = folder / "batches" / "i1-A6-9-doorType.jsonl"
