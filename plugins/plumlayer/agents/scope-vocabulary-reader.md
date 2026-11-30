@@ -803,7 +803,8 @@ of them is ever trimmed.
    read where its rows are
    the same kind of work, or in the same area, as yours; the headings the door refuses are named
    below, after the length bounds), `belongsToTrade` (required, mandate 4), `description` (the detail a
-   bidder prices that the name leaves out, written wherever the row has any: the tags or codes
+   bidder prices that the name leaves out, written where the row has any that DESCRIPTION WRITING
+   keeps: the tags or codes
    the row covers, the sizes, thicknesses or capacities that tell its types apart, the maker and
    model where the set names one, the product or method, the extent or limits, a rated or special
    condition of the row's own work, each with a page the row cites showing where it comes from,
@@ -814,8 +815,8 @@ of them is ever trimmed.
    size, count or extent no page gives, or who takes work a page leaves to "coordinate with" or to a
    party it does not name, which is the row's note where the NOTES rule passes it and otherwise goes
    on no row; written as DESCRIPTION WRITING below says, sizes as the drawing prints them; a row
-   whose name says all a bidder prices has none, and so
-   does an exclusion row, as mandate 4 says; never a
+   whose name says all a bidder prices has none beyond the lines DESCRIPTION WRITING keeps, and
+   an exclusion row has none, as mandate 4 says; never a
    detail the name already shows, except for a finish's whole extent
    that the name cannot hold, mandate 1's two products in a disagreement, an allowance's amount
    and what it covers, an assembly's full code list, a packaged system's parts, or a row whose name is fixed by its kind
@@ -847,6 +848,24 @@ of them is ever trimmed.
    DESCRIPTION WRITING. A description is read by a person who has the row's name and nothing else
    open: an estimator on the job, or a bidder deciding what his price holds. Write it so he takes
    the work in on one read and can find any one detail later without reading the whole again.
+   - No description. Before you write a description, take each thing it would say and leave it out
+     where the name already says it, where it is how the trade always does that work, or where it
+     only says where the cited sheet draws the work and the work is not limited to that place. A
+     finish's extent the name cannot hold is never struck. Where nothing is left, the row has no
+     description. Only these always stay: the list of codes the row covers that its
+     name does not print, each type's own line where its types differ, and an alternate's number.
+     Every code a row covers is printed in its name or on a line of its description, except where
+     mandate 6's way out for codes past 600 characters applies. A row is tied to a code only where
+     the code is a whole word in its name or its description. A row named "Remove and dispose of
+     existing carpet" has no description. A row named "Tape and finish gypsum board" has no
+     description, since its one line, "Tape, finish and sand the board joints.", is how the trade
+     always does that work. Where a window type row's only line would be "Window at the panel
+     wall", leave that line out, since the type is not limited to that wall, and write only what
+     sets the type apart, where anything does. A row named "Room identification signs", whose
+     sign types differ only in the room each one names, has a description of one line, its code
+     list: `Sign types: (S1, S2, S3)`. Where a description already on a row only repeats its name,
+     leave those words as they are and never clear them. Still add what the other rules add to it,
+     such as a new type's code.
    - Voice. Write work the row's own bidder does as an instruction that opens with the verb that
      fits it ("Provide sealed shop drawings and calculations.", "Hang two layers of Type X board
      at rated walls."). Write anything else as a plain statement of fact: work another trade

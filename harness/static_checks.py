@@ -26143,6 +26143,81 @@ def check_manual_section_home(plugin_path: Path, marketplace_root: Path) -> Resu
 
 
 # --------------------------------------------------------------------------- #
+# Check: a row whose name says it all has no description
+# --------------------------------------------------------------------------- #
+#
+# On a measured run 1,354 of 1,571 rows had a description, a median of 191 characters, and window
+# type rows carried one short line that said little their name and mark did not. The readers' rule
+# that a row whose name says all a bidder prices has none sat in a field paragraph that asked for a
+# description wherever the row had any detail. So DESCRIPTION WRITING in both readers opens with a
+# bullet: before writing a description the reader strikes each thing it would say that the name
+# already says, that is how the trade always does that work, or that is only the place the cited
+# sheet draws where the work is not limited to that place (a finish's extent the name cannot hold
+# is never struck); where nothing is left there is none; only the code
+# list for codes the name does not print, each type's own line and an alternate's number always
+# stay; every code is printed in the name or the description, except under mandate 6's way out for
+# codes past 600 characters, since a row is tied to a code only where the code is a whole word in
+# one of the two; two near misses show the strike; and the words of a description already on a row
+# are never cleared, while the other rules still add to it. The lead-in and the bullet's head are one pin, so a bullet put ahead of
+# it fails. The field paragraph and the skill's restatement ask only for what that rule keeps. Each
+# phrase taken out and each old sentence put back is refused. Honest bound: text only; whether a
+# running reader leaves a description out rightly is the measured run's.
+_NO_DESCRIPTION_READER_PINS = (
+    "DESCRIPTION WRITING. A description is read by a person who has the row's name and nothing "
+    "else open: an estimator on the job, or a bidder deciding what his price holds. Write it so he "
+    "takes the work in on one read and can find any one detail later without reading the whole "
+    "again. - No description.",
+    "Before you write a description, take each thing it would say and leave it out where the name "
+    "already says it, where it is how the trade always does that work, or where it only says where "
+    "the cited sheet draws the work and the work is not limited to that place.",
+    "A finish's extent the name cannot hold is never struck.",
+    "Where nothing is left, the row has no description.",
+    "Only these always stay: the list of codes the row covers that its name does not print, each "
+    "type's own line where its types differ, and an alternate's number.",
+    "Every code a row covers is printed in its name or on a line of its description, except where "
+    "mandate 6's way out for codes past 600 characters applies.",
+    "A row is tied to a code only where the code is a whole word in its name or its description.",
+    "A row named \"Tape and finish gypsum board\" has no description, since its one line, \"Tape, "
+    "finish and sand the board joints.\", is how the trade always does that work.",
+    "Where a window type row's only line would be \"Window at the panel wall\", leave that line "
+    "out, since the type is not limited to that wall, and write only what sets the type apart, "
+    "where anything does.",
+    "Where a description already on a row only repeats its name, leave those words as they are and "
+    "never clear them. Still add what the other rules add to it, such as a new type's code.",
+    "written where the row has any that DESCRIPTION WRITING keeps:",
+    "whose name says all a bidder prices has none beyond the lines DESCRIPTION WRITING keeps",
+)
+_NO_DESCRIPTION_PINS: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS for phrase in _NO_DESCRIPTION_READER_PINS),
+    ("skills/scope-run/SKILL.md", "written where the row has any that the reader's DESCRIPTION "
+     "WRITING rule keeps:"),
+    ("skills/scope-run/SKILL.md", "A row whose name says all a bidder prices has none beyond the "
+     "lines that rule keeps"),
+)
+_NO_DESCRIPTION_RETIRED: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS for phrase in (
+        "whose name says all a bidder prices has none, and so does an exclusion row",
+        "written wherever the row has any",
+        "any fact that changes the price",
+        "Leave a description already on a row as it is",
+    )),
+    ("skills/scope-run/SKILL.md", "written wherever the row has any"),
+)
+
+
+def check_no_description(plugin_path: Path, marketplace_root: Path) -> Result:
+    return _pinned_text_check(
+        "no-description", plugin_path, _NO_DESCRIPTION_PINS, _NO_DESCRIPTION_RETIRED,
+        "both readers open DESCRIPTION WRITING by leaving out of a description what the name says, "
+        "how the trade always does the work and the place the cited sheet shows, with no "
+        "description where nothing is left, keeping always only the code list for codes the name "
+        "does not print, each type's own line and an alternate's number, every code in the name or "
+        "the description except under mandate 6's way out, and never clear a description that "
+        "repeats the name; the field paragraph and the skill ask only for what the rule keeps",
+    )
+
+
+# --------------------------------------------------------------------------- #
 # Check: names alike by place
 # --------------------------------------------------------------------------- #
 #
@@ -26284,6 +26359,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_names_alike_by_place(plugin_path, marketplace_root),
         check_one_row_headings(plugin_path, marketplace_root),
         check_manual_section_home(plugin_path, marketplace_root),
+        check_no_description(plugin_path, marketplace_root),
         check_own_steps(plugin_path, marketplace_root, Result),
     ]
     all_passed = all(r.passed for r in results)

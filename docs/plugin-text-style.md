@@ -924,3 +924,17 @@ invisible.
     retiring it. The check holds each sentence and refuses each one taken out. This cannot
     judge whether a running review finds the row that carries the work; that is the measured
     run's.
+54. A row whose name says all a bidder prices has no description. A run once gave 1,354 of
+    1,571 rows a description, and window type rows carried a line that said little their name
+    and mark did not. Both readers open DESCRIPTION WRITING with a strike test: before writing a
+    description, the reader leaves out each thing it would say that the name already says, that
+    is how the trade always does that work, or that only says where the cited sheet draws work
+    not limited to that place, never a finish's extent the name cannot hold, and where nothing is
+    left the row has none. Only the code list
+    for codes the name does not print, each type's own line and an alternate's number always
+    stay, and every code a row covers is printed in its name or its description except under the
+    way out for codes past 600 characters. A description already on a row whose words only repeat
+    its name is never cleared, and the other rules still add to it. The field paragraph and the skill's restatement ask only for what the test
+    keeps. The check holds each sentence and the bullet's place, in both readers and the skill,
+    and refuses each one taken out and each old phrase put back. This cannot judge whether a
+    running reader leaves a description out rightly; that is the measured run's.

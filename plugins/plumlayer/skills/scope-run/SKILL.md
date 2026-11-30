@@ -392,16 +392,16 @@ A newly created scope item is a full row, not a name. Every new item writes:
   bare word is refused and the batch is atomic,
   so it costs every entry in the batch.
   The `<trade>` in that predicate is the same catalog code, and the door reads it there too.
-- **description**: the detail a bidder prices that the name leaves out, written wherever the row
-  has any: the tags or codes the row covers, the sizes, thicknesses or capacities that tell its
-  types apart, the maker and model where the set names one, the product or method, the extent or
-  limits, a rated or special condition, each with a page the row cites showing where it comes
-  from. Written as the reader's DESCRIPTION WRITING rule says: an instruction for the row's own
-  work and a plain fact for anything else, one point to a sentence, the sentences as one short
-  paragraph, then a line for each type that differs, then each list on a labeled line with its
-  items in parentheses. A row whose name says all a bidder prices
-  has none, and so does an exclusion row, whose name ends with who carries the work, as the
-  reader's mandate 4 says. Never a detail the name already shows, except for a finish's
+- **description**: the detail a bidder prices that the name leaves out, written where the row has
+  any that the reader's DESCRIPTION WRITING rule keeps: the tags or codes the row covers, the
+  sizes, thicknesses or capacities that tell its types apart, the maker and model where the set
+  names one, the product or method, the extent or limits, a rated or special condition, each with
+  a page the row cites showing where it comes from. Written as that rule says: an instruction for
+  the row's own work and a plain fact for anything else, one point to a sentence, the sentences as
+  one short paragraph, then a line for each type that differs, then each list on a labeled line
+  with its items in parentheses. A row whose name says all a bidder prices has none beyond the
+  lines that rule keeps, and an exclusion row, whose name ends with who carries the work, has
+  none, as the reader's mandate 4 says. Never a detail the name already shows, except for a finish's
   whole extent that the name cannot hold, the reader's mandate 1's two products in a disagreement,
   an allowance's amount and what it covers, an assembly's full code list, or a row whose name is
   fixed by its kind (a grouped requirement row or a standard line), which carries in its description
