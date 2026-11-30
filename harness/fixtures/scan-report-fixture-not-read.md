@@ -17,6 +17,7 @@ trades touched: none
 definitions kinds added: none
 schedules under rows: none
 sheet readings written: none
+standards: none
 anomalies: E-1.01 p5 not read from the picture: the whole sheet, the render came back blank, run only
 grain questions: none
 door-owned suggestions: none

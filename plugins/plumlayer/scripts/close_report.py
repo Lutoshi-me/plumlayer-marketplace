@@ -54,7 +54,13 @@ not known (its report written from the record, or no report of its last read on 
 whose trades are not known, every deviation note of a window boundary, and every other deviation
 note with no `, read <k>` ending except the runner's three that report no failure (a check split
 over several calls, a read again granted or taken back, a go on given) and a boundary's names taken off the record
-so its scan could run, which the detail part names. Each entry is told apart by what it is about,
+so its scan could run, which the detail part names. It holds too, once for the run, each way the
+general notes that state only a standard reached no row, off `general_notes.findings`: the sheets
+whose reading was not confirmed, the notes written down in no usable form, the sheets read by a version
+before the readers named them, the notes on pages with no sheet number and the notes that match
+no package's trade, each by sheet number and standard. To look at names each note a standard lines
+unit left off rows and each one a manual part did not reach, off the unit's own verified report,
+by its package, sheet and standard. Each entry is told apart by what it is about,
 its unit, read, file, section and pages, never by the sentence it prints, except that a manual
 section's sentence, which names its pages, is printed once however many entries read it.
 
@@ -178,6 +184,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fold_report  # noqa: E402
+import general_notes  # noqa: E402
 import ledger as ledger_script  # noqa: E402
 import pass_summary  # noqa: E402
 import plan_inventory  # noqa: E402
@@ -1055,6 +1062,98 @@ def anomaly_gap(note: dict) -> bool:
 # What the run could not do: one collection
 # --------------------------------------------------------------------------- #
 
+def _general_notes_found(facts: Facts) -> dict | None:
+    """The run's general notes findings off `general_notes.findings`, once; None where they cannot be read."""
+    if not hasattr(facts, "_general_notes"):
+        facts._general_notes = facts._guard("the general notes I listed while reading the sheets",
+                                            lambda: general_notes.findings(facts.folder), None)
+    return facts._general_notes
+
+
+def _listed(names: list[str]) -> str:
+    return ", ".join(dict.fromkeys(names))
+
+
+def general_note_gaps(facts: Facts) -> list[tuple[tuple, str, str]]:
+    """
+    Each way the run's general notes reached no row, said once for the run in the report's first
+    person and the estimator's words: by sheet number and standard, never by a file, a box, a unit
+    or a note's number. A skipped sheet is named among the skipped units already.
+    """
+    found = _general_notes_found(facts)
+    if not found:
+        return []
+    out: list[tuple[tuple, str, str]] = []
+    not_known = list(dict.fromkeys(facts.unit_name(window, unit) for window, unit, _why in found["not_known"]))
+    if not_known:
+        one = len(not_known) == 1
+        out.append((("general notes", "not known"), "general notes on sheets I could not confirm",
+                    f"I could not confirm my reading of {'that sheet' if one else 'those sheets'}, so any standards "
+                    f"in {'its' if one else 'their'} general notes reached no row: {_listed(not_known)}."))
+    not_read = []
+    for window, unit, entry in found["not_read"]:
+        sheet = re.match(r"^([^|\s](?:[^|]*?[^|\s])?) p[1-9][0-9]*(?: |$)", entry)
+        not_read.append(sheet.group(1) if sheet else facts.unit_name(window, unit))
+    if not_read:
+        n = len(not_read)
+        out.append((("general notes", "not read"), "general notes I could not read back",
+                    f"I could not read back {_plural(n, 'general note')} I wrote down, so "
+                    f"{'its standard' if n == 1 else 'their standards'} reached no row: {_listed(not_read)}."))
+    if found["earlier"]:
+        n = len(found["earlier"])
+        out.append((("general notes", "earlier"), "general notes on sheets read with an earlier version",
+                    f"I read {_plural(n, 'sheet')} with an earlier version of Plumlayer that did not list general "
+                    f"notes, so the standards in {'its' if n == 1 else 'their'} general notes reached only the rows "
+                    f"that stood when {'the' if n == 1 else 'each'} sheet was read."))
+    if found["no_sheet"]:
+        n = len(found["no_sheet"])
+        out.append((("general notes", "no sheet"), "general notes on pages with no sheet number",
+                    f"{_cap(_plural(n, 'general note'))} {'appears' if n == 1 else 'appear'} only on drawing pages "
+                    f"with no sheet number, so {'its standard' if n == 1 else 'their standards'} reached only the "
+                    f"rows that stood when I read {'it' if n == 1 else 'them'}."))
+    if found["unplaced"]:
+        n = len(found["unplaced"])
+        said = [f"{note['sheet']} ({note['standard']})" for note in found["unplaced"]]
+        out.append((("general notes", "unplaced"), "general notes that match no package's trade",
+                    f"{_cap(_plural(n, 'general note'))} {'matches' if n == 1 else 'match'} no package's trade, "
+                    f"so {'its standard' if n == 1 else 'their standards'} reached no row: {_listed(said)}."))
+    return out
+
+
+def general_note_looks(facts: Facts) -> tuple[list[str], list[str]]:
+    """
+    Off each standard lines unit's and manual part's own report, where its latest read verified ok
+    and the report is on file and whole: each note it left off rows, and each note it did not
+    reach to compare, by the package, the note's sheet and its standard.
+    """
+    left: list[str] = []
+    not_reached: list[str] = []
+    for unit, planned in facts.plan3["units"].items():
+        if planned["kind"] not in ("standard", "manual") or unit not in facts.ok["3"]:
+            continue
+        state, path = facts.report_state(unit, planned["kind"])
+        if state != "reader" or path is None:
+            continue
+        try:
+            text = unit_report.report_text(path.read_bytes()) or ""
+        except OSError:
+            continue
+        found = unit_report.sections(text, unit_report.LABELS[planned["kind"]])
+        if planned["kind"] == "standard":
+            for entry in unit_report._report_items(found.get("general notes", [])):
+                shaped = unit_report.GENERAL_NOTE_RE.match(entry)
+                if shaped and not unit_report._is_none([shaped.group(6)]):
+                    left.append(f"{planned['package']}: the general note on {shaped.group(2)} that names "
+                                f"{shaped.group(3)} was left off {shaped.group(6).strip().rstrip('.')}")
+            continue
+        for entry in unit_report._report_items(found.get("general notes compared", [])):
+            shaped = unit_report.COMPARED_NOTE_RE.match(entry)
+            if shaped and shaped.group(6).strip() == unit_report.NOT_REACHED:
+                not_reached.append(f"{planned['package']}: the general note on {shaped.group(2)} that names "
+                                   f"{shaped.group(4)} was not compared with the manual")
+    return left, not_reached
+
+
 def gaps(facts: Facts) -> list[dict]:
     """
     Everything the run could not read, match, search or check, each once, with the few words the
@@ -1099,6 +1198,9 @@ def gaps(facts: Facts) -> list[dict]:
             if unit in facts.withdrawn[window]:
                 line += " You asked for it to be read again, and it could not be read again in this run."
             add(("skipped", window, unit), name, line)
+    # The general notes whose standards reached no row, said once for the run.
+    for key, name, line in general_note_gaps(facts):
+        add(key, name, line)
     # A sheet the recheck skipped: nothing on it was retired, and its rows are named under the
     # recheck. A retire unit skipped: its items are named there for him to check.
     for unit, clause in facts.skipped["r"].items():
@@ -1653,6 +1755,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                     look.setdefault(group, []).append(
                         f"{facts.say(subject.group(0), group)} was written under another reading's numbering; check which sheet it belongs to"
                     )
+        notes_left, notes_not_reached = facts._guard("the general notes the standard lines and the manual parts left",
+                                                     lambda: general_note_looks(facts), ([], [])) or ([], [])
         out = ["## To look at", ""]
         count_look = 0
         for group, entries in look.items():
@@ -1666,6 +1770,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             ("Items that carry the same work", pairs),
             ("Requirements read and not written", not_written),
             ("Writes a read said it made that its check did not find, which the next read said were not needed", not_needed),
+            ("General notes left off rows they may govern", notes_left),
+            ("General notes not compared with the manual", notes_not_reached),
             ("Packages that took an item after their own review, so their headings and order may need a look",
              facts.reviewed_then_written()),
         ):

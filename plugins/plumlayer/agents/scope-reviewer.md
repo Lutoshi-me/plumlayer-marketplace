@@ -767,7 +767,9 @@ them is ever trimmed.
       cites both sheets and the manual is read the same way. A row a manual part named on its
       `compared:` line, with `agree` or a Question as how it ended, is spared this one comparison,
       the manual's requirement against the row's pages; every other comparison of this mandate
-      still runs on it.
+      still runs on it. The box a general note was cited on for the standard its work meets is
+      not read for this comparison, since the manual parts compare that note with the manual; the
+      page's other notes are read as any page's are.
     Name each subject you compared on your `compared:` line, with the sources, what you found, and
     how it ended: the Question id where you raised or replied, `agree` where the sources ask
     for the same work or a case reader mandate 1 names under NOTHING settles it, `closed Question

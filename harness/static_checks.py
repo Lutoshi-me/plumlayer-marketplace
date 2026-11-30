@@ -2656,12 +2656,14 @@ def _whole_review_report(unit_id: str) -> str:
             *counts, "created subjects: none", "updated subjects: none", "manual updates: none",
             "field updates: none", "questions raised ids: none", "questions replied ids: none",
             "sent: 0   landed: 0   conflicts: none", "trades: none", "anomalies: none",
-            "standard lines: none", "door-owned suggestions: none", "not written: none", "owed: none",
+            "standard lines: none", "general notes: none", "door-owned suggestions: none",
+            "not written: none", "owed: none",
         ))
     manual = re.search(r"c-[1-9][0-9]*$", unit_id) is not None
     tail = (
         ("sheet readings written", "anomalies", "grain questions", "silent sections",
-         "unspecified work", "compared", "spans read", "section lines", "context pages", "carried",
+         "unspecified work", "compared", "general notes compared", "spans read", "section lines",
+         "context pages", "carried",
          "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed")
         if manual else
         ("sheet readings written", "anomalies", "grain questions", "silent sections",
@@ -22088,6 +22090,11 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         append(clean, "phase: reading started 2026-01-31T22:10:00Z", "dispatch 1 A1 A1-1 sheets A-0.01 purpose the vocabulary",
                f"verified 1 A1 A1-1 {ok_fields} result ok", "dispatch 2 A2 A2-1 sheets A-1.01 purpose the sheet",
                f"verified 2 A2 A2-1 {ok_fields} result ok", "phase: window 3 complete")
+        # Each read's own report on file, as a clean run leaves it, so the general notes it named are known.
+        (clean / "reports").mkdir(exist_ok=True)
+        for kind, unit in (("vocabulary", "A1-1"), ("sheet", "A2-1")):
+            (clean / "reports" / f"{unit}.md").write_text(
+                _filled_report(kind, unit, close_mod.unit_report.LABELS[kind]), encoding="utf-8")
         code, out, err = run(close_mod, ["write", str(clean)])
         text = (clean / "closing-report.md").read_text(encoding="utf-8") if (clean / "closing-report.md").is_file() else ""
         expect("U2", "a run whose every planned unit verified ok with nothing it could not do does not say so",
@@ -22445,8 +22452,8 @@ def _slim_manual_report(unit: str, spans: list[str], section_lines: list[str] | 
         "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
         "questions replied ids", "questions linked", "questions alone", "sent", "trades",
         "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
-        "compared", "spans read", "section lines", "context pages", "carried", "sections not checked",
-        "families not checked", "door-owned suggestions", "not written", "owed",
+        "compared", "general notes compared", "spans read", "section lines", "context pages", "carried",
+        "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed",
     )
     lines = section_lines if section_lines is not None else [
         f"{span} | puts: invented board and its finish | rows: none | left: none | silence: none" for span in spans
@@ -24456,7 +24463,7 @@ _THREE_SL_READ = (
     "the `## The mandates` heading to the line before mandate 8, and mandate 9 to the line before mandate 10."
 )
 _THREE_SL_OWN = (
-    "1. You raise no Question and reply to none: the mandate below says why. Where the review's mandates 2 and 4 or "
+    "1. You raise no Question and reply to none: mandate 14 below says why. Where the review's mandates 2 and 4 or "
     "the reader's mandates name a Question, you write nothing for it."
 )
 # The bounds X5 had, any of which back in the text is a passage of the reader left unread again.
@@ -26357,6 +26364,499 @@ def check_names_alike_by_place(plugin_path: Path, marketplace_root: Path) -> Res
 
 
 # --------------------------------------------------------------------------- #
+# Check: general notes' standards
+# --------------------------------------------------------------------------- #
+#
+# A general note that states only the standards a trade's work meets (a design code, a referenced
+# standard, a tolerance) makes no row, and a measured run left five general notes pages cited by no
+# row: a note read before any row of its work stood reached no row, and nothing compared it with the
+# manual. The window 1 and 2 readers now name each such note on a `standards:` report line, and only
+# they do: the window 3 units read the same mandate 6, so the sentence is worded for a report shape
+# that carries the line. `general_notes.py` gathers the notes from the reports whose latest read
+# verified ok, or from the runner's confirmed file where the report is not whole, numbers each once
+# over the run, prints one note once with every other place that carries it, and prints a
+# standard lines unit the notes of its package's trades and a manual part the notes of its
+# sections' divisions, Division 01 left out, so a note filed under one trade meets a section on
+# another package. The standard lines unit cites each note on the rows it governs, by four gates
+# and two limits, and the manual part compares it with the section for its work, an edition alone
+# never a Question. `unit_report.py check` holds each note printed for a unit to one entry on its
+# report, each cited row to `updated subjects:`, each Question to its id lists, and a note left or
+# not reached to `anomalies:`. Honest bound: invented run folders and the definitions' text; whether
+# a running unit judges a row governed, or a section's standard different, is the measured run's.
+
+def _gn_entry(sheet: str, page: int, trades: str, standard: str, governs: str, file_id: str = "file-s1",
+              box: str = "36 700 300 760") -> str:
+    return (f"{sheet} p{page} of {file_id} | box {box} | trades {trades} | standard: {standard} | "
+            f"governs: {governs} | cited on: none")
+
+
+# The sheet each invented unit reads, on its dispatch line, which the closing report names it by.
+_GN_SHEETS = {"S1-1": "S-001", "P1-1": "S-002", "P1-2": "S-009", "P1-3": "S-010", "P1-4": "S-003",
+              "P1-5": "S-011", "P1-6": "S-012", "P1-7": "S-013", "P1-8": "S-004"}
+_GN_OK = "created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok"
+
+
+def _gn_run(report_mod, where: Path, notes: dict[str, list[str]] | None = None) -> Path:
+    """An invented run folder: windows 1 and 2 ledgers and reports, a window 3 plan of four packages."""
+    run = where
+    for folder in ("reports", "plan", "confirmed"):
+        (run / folder).mkdir(parents=True, exist_ok=True)
+    ok = _GN_OK
+    bad = "created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result mismatch"
+    lines: list[str] = []
+
+    def dispatch(window: str, unit: str) -> str:
+        return f"dispatch {window} {unit.split('-')[0]} {unit} sheets {_GN_SHEETS.get(unit, 'none')} purpose read"
+
+    written = notes if notes is not None else {
+        "RS1-1": [_gn_entry("S-001", 1, "05 12 00", "AISC 360-16", "structural steel")],
+        "RS1-2": ["no sheet number p9 of file-s1 | standard: AWS D1.4 | governs: reinforcing steel welding"],
+        "S1-1": [_gn_entry("S-001", 1, "03 30 00", "ACI 301-20", "cast-in-place concrete"),
+                 "S-001 p1 | standard: ACI 117"],
+        "P1-1": [_gn_entry("S-002", 2, "05 12 00", "AISC 360-16", "Structural  steel", box="36 700 300 760"),
+                 _gn_entry("S-002", 2, "05 00 00", "AWS D1.1", "welding")],
+    }
+    for unit, entries in written.items():
+        window = "1" if unit.startswith(("RS", "S1")) else "2"
+        kind = "vocabulary" if window == "1" else "sheet"
+        lines += [dispatch(window, unit), f"verified {window} {unit.split('-')[0]} {unit} {ok}"]
+        (run / "reports" / f"{unit}.md").write_text(_filled_report(kind, unit, report_mod.LABELS[kind], **{
+            "standards": "\n".join(entries) if entries else "none"}), encoding="utf-8")
+    if notes is None:
+        lines += [dispatch("2", "P1-2"), f"verified 2 P1 P1-2 {bad}",
+                  dispatch("2", "P1-2"), f"verified 2 P1 P1-2 {bad}",
+                  "note 2 P1 P1-2 unread S-009 read 2 times, not read again",
+                  dispatch("2", "P1-3"), f"verified 2 P1 P1-3 {bad}",
+                  dispatch("2", "P1-4"), f"verified 2 P1 P1-4 {ok}",
+                  dispatch("2", "P1-5"), f"verified 2 P1 P1-5 {ok}",
+                  dispatch("2", "P1-6"), f"verified 2 P1 P1-6 {ok}"]
+        report_mod.write_confirmed(run, "2", "P1-4", 1, "updated subjects: none\nquestions raised ids: none\n"
+                                   "questions replied ids: none\ntrades touched: 03 30 00\nstandards:\n"
+                                   + _gn_entry("S-003", 3, "03 30 00", "ACI 117-10", "slab flatness") + "\n")
+        # Read by a version before the line: whole in every way but its `standards:` line.
+        earlier = _filled_report("sheet", "P1-6", report_mod.LABELS["sheet"])
+        (run / "reports" / "P1-6.md").write_text(
+            "".join(l + "\n" for l in earlier.splitlines() if not l.startswith("standards:")), encoding="utf-8")
+        for unit, entry in (
+            ("P1-7", _gn_entry("S-013", 13, "03 11 00", "ACI 347", "formwork")),
+            ("P1-8", _gn_entry("S-004", 4, "05 12 00", "AISC 360-16", "structural steel", box="40 100 280 180")),
+        ):
+            lines += [dispatch("2", unit), f"verified 2 P1 {unit} {ok}"]
+            (run / "reports" / f"{unit}.md").write_text(_filled_report("sheet", unit, report_mod.LABELS["sheet"], **{
+                "standards": entry}), encoding="utf-8")
+    (run / "ledger.md").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    packages = [
+        {"id": "pkg-steel", "name": "Invented steel", "tradeCode": "05 12 00", "codes": []},
+        {"id": "pkg-conc", "name": "Invented concrete", "tradeCode": "03 30 00", "codes": []},
+        {"id": "pkg-metals", "name": "Invented metals", "tradeCode": "05 50 00", "codes": []},
+        {"id": "pkg-gr", "name": "Invented general requirements", "tradeCode": "01 11 13", "codes": []},
+    ]
+    (run / "plan" / "packages.json").write_text(json.dumps({"packages": packages}), encoding="utf-8")
+    chains = [
+        {"review": "rev-051200-1", "packageId": "pkg-steel", "units": [{"id": "rev-051200-1s-1", "kind": "standard lines"}]},
+        {"review": "rev-033000-1", "packageId": "pkg-conc", "units": [{"id": "rev-033000-1s-1", "kind": "standard lines"}]},
+        {"review": "rev-055000-1", "packageId": "pkg-metals", "units": [
+            {"id": "rev-055000-1c-1", "kind": "manual", "sections": [{"code": "055000"}, {"code": "014533"}]},
+            {"id": "rev-055000-1s-1", "kind": "standard lines"}]},
+        {"review": "rev-011113-1", "packageId": "pkg-gr", "units": [
+            {"id": "rev-011113-1c-1", "kind": "manual", "sections": [{"code": "014533"}]}]},
+    ]
+    (run / "plan" / "window-3.json").write_text(json.dumps({"chains": chains}), encoding="utf-8")
+    (run / "inventory.json").write_text(json.dumps({"sheets": [
+        {"sheetNumber": "S-001", "discipline": "Structural"}, {"sheetNumber": "S-002", "discipline": "Structural"},
+        {"sheetNumber": "A-101", "discipline": "Architectural"}]}), encoding="utf-8")
+    return run
+
+
+_GN_PINS: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS for phrase in (
+        "cite it on a live row whose work it governs, and where no row stands for that work yet, write "
+        "nothing for it, since the page that shows the work makes the row. Where your report shape "
+        "carries a `standards:` line, as a sheet reader's of window 1 or 2 does, also name each such "
+        "note there, whether or not you cited it, since the package's standard lines unit cites it on "
+        "the rows of that work once every sheet is read; a unit whose report shape has no `standards:` "
+        "line names it on no line.",
+        "standards: <each general note mandate 6 names that states only the standards a trade's work meets",
+        "and each trade your `standards:` line names, each catalog id once.",
+        "or only a general note's standard, still has their packages reviewed.",
+        "A note that governs every trade's work alike, such as the building code the job is built "
+        "under, is not named.",
+    )),
+    *((reader, "each written as its catalog code (`05 12 00`, comma separated)") for reader in _NOTE_READERS),
+    ("agents/scope-vocabulary-reader.md", "A note step 5 cites on a page with no sheet number is cited on a "
+     "live row as mandate 6 says, and named as `no sheet number p<page> of <fileId> | standard: <the "
+     "standard> | governs: <the kind of work>`, so the closing report counts it."),
+    ("agents/scope-standard-lines.md", "16. GENERAL NOTES' STANDARDS."),
+    ("agents/scope-standard-lines.md", "general_notes.py --run '<run folder>' --unit '<your unit id>'"),
+    ("agents/scope-standard-lines.md", "You write no row, no field and no Question for a note: the "
+     "package's manual parts compare it with the manual."),
+    ("agents/scope-standard-lines.md", "A row of this package is governed by a note only where all four hold:"),
+    ("agents/scope-standard-lines.md", "Trade: the row's `belongsToTrade` is one of the note's trades, or "
+     "sits under a broad code among them"),
+    ("agents/scope-standard-lines.md", "Discipline: one of the row's `sheets` is named on the `sheets of` "
+     "line of the note's discipline. Where the note's discipline reads `not known`, or no sheet of the "
+     "row is named on any `sheets of` line, judge the row by its trade and its kind of work alone."),
+    ("agents/scope-standard-lines.md", "Kind of work: the row's `name` or `description` names the kind of "
+     "work on the note's `governs:`, or a piece of it"),
+    ("agents/scope-standard-lines.md", "A home row: never an exclusion row, a row in a package role"),
+    ("agents/scope-standard-lines.md", "Where you cannot tell whether a row is governed, cite nothing on it"),
+    ("agents/scope-standard-lines.md", "with no `shownOnly`, since the note states a requirement of the "
+     "row's work"),
+    ("agents/scope-standard-lines.md", "This mandate cites at most three notes on one row, and at most 150 "
+     "citations in all. Cite in rounds, so no note takes the whole budget: in the first round, each note, "
+     "the one whose `governs:` is narrowest first, on its first governed row; in the second round, each "
+     "note on its second governed row;"),
+    ("agents/scope-standard-lines.md", "Where the record answers a citation `duplicate`, the row already "
+     "holds this note's own box: name that row on the note's `already on:`, off the answer"),
+    ("agents/scope-standard-lines.md", "Send the citation whatever else the row cites on that sheet"),
+    ("agents/scope-standard-lines.md", "The closing report reads each note left off rows from this line, by "
+     "its sheet and its standard, so you name it on no other line."),
+    ("agents/scope-standard-lines.md", "How the review's mandates and the mandates below read for you"),
+    ("agents/scope-manual-reader.md", "where the same standard is named under a new designation, since its "
+     "publisher renumbered or renamed it"),
+    ("agents/scope-manual-reader.md", "The closing report reads a note not reached off this line, by its "
+     "sheet and its standard, so you name it on no other line."),
+    ("skills/scope-run/SKILL.md", "the notes of a window 1 or 2 sheet the estimator asks to read again "
+     "after window 3 reach no row and no comparison, and the rows a later run on an addendum creates never "
+     "get the earlier set's notes"),
+    *((reader, "An entry in another shape reaches no row, and the closing report names its sheet.")
+      for reader in _NOTE_READERS),
+    ("agents/scope-standard-lines.md", "For a general note's box, reader mandate 2's rule that you never cite "
+     "again a drawing page the row carries gives way to mandate 16"),
+    ("agents/scope-standard-lines.md", "\"2 rows, since each row takes at most 3 general notes\", \"2 rows, "
+     "since I stopped at 150 references for this package\""),
+    ("scripts/close_report.py", "general_notes.findings"),
+    ("agents/scope-standard-lines.md", "Reader mandate 6's sentence on a general note that states only the "
+     "standards a trade's work meets is mandate 16's below for you"),
+    ("agents/scope-standard-lines.md", "general notes: <each note the notes script printed"),
+    ("agents/scope-manual-reader.md", "general_notes.py --run '<run folder>' --unit '<your unit id>'"),
+    ("agents/scope-manual-reader.md", "for a trade in a division of your sections, Division 01 left out"),
+    ("agents/scope-manual-reader.md", "Only a page of your spans is compared"),
+    ("agents/scope-manual-reader.md", "the same standard is named in another edition or year, `agree, "
+     "edition only`"),
+    ("agents/scope-manual-reader.md", "None of these is a Question."),
+    ("agents/scope-manual-reader.md", "`not compared, Division 01`"),
+    ("agents/scope-manual-reader.md", "Open at most three note pages in one read; a note past that ends "
+     "`not reached`."),
+    ("agents/scope-manual-reader.md", "general notes compared: <each note the notes script printed"),
+    ("agents/scope-reviewer.md", "The box a general note was cited on for the standard its work meets is "
+     "not read for this comparison, since the manual parts compare that note with the manual; the "
+     "page's other notes are read as any page's are."),
+    ("agents/scope-round-runner.md", "standards: <the notes, one per line, or none>"),
+    ("skills/scope-run/SKILL.md", "the window 1 and 2 readers name it on their `standards:` report line, "
+     "the package's standard lines unit cites it on the package's rows whose work it governs once every "
+     "sheet is read, and the manual parts compare it with the section for the same work."),
+    ("skills/scope-run/SKILL.md", "after the package's standard lines unit has run does not get the note: "
+     "the run leaves that gap."),
+    ("scripts/unit_report.py", "the general notes cited or compared"),
+)
+_GN_RETIRED: tuple[tuple[str, str], ...] = (
+    ("agents/scope-standard-lines.md", "Your job is the one mandate below"),
+    ("agents/scope-standard-lines.md", "the mandate below says why"),
+    ("agents/scope-standard-lines.md", "A row whose `sheets` already names the note's sheet takes no citation"),
+    ("agents/scope-standard-lines.md", "the note whose `governs:` is narrowest first, and at most 150 citations"),
+    ("agents/scope-standard-lines.md", "line the script printed onto `anomalies:` whole"),
+    ("agents/scope-standard-lines.md", "Name each note whose `left:` is not `none` on `anomalies:` too"),
+    ("agents/scope-manual-reader.md", "Name a note not reached on `anomalies:` too"),
+    ("agents/scope-vocabulary-reader.md", "a note step 5 cites on a page with no sheet number is not named"),
+    *((reader, "Your runner holds each entry to that shape.") for reader in _NOTE_READERS),
+    ("agents/scope-round-runner.md", "`standards <value>` where a sheet reader's"),
+    ("agents/scope-standard-lines.md", "past the citation limit"),
+    ("scripts/unit_report.py", "standards not in its shape"),
+    ("scripts/close_report.py", "sheet readers"),
+    ("scripts/close_report.py", "in a shape the run could not read"),
+    ("scripts/general_notes.py", "STANDARDS_MISMATCH"),
+)
+
+
+def _gn_standard_report(report_mod, unit: str, entries: list[str], **values: str) -> str:
+    return _filled_report("standard", unit, report_mod.LABELS["standard"], **{
+        "general notes": "\n".join(entries) if entries else "none", **values})
+
+
+def check_general_notes(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "general-notes-standards"
+    scripts = plugin_path / "scripts"
+    if not (scripts / "general_notes.py").is_file():
+        return Result(name, False, detail=f"not found: {scripts / 'general_notes.py'}")
+    try:
+        report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+        notes_mod = _load_script_module(scripts / "general_notes.py", "general_notes")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the scripts: {e}")
+    errors: list[str] = []
+    root = Path(__file__).parent / ".test-results" / "general-notes"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    arms = 0
+
+    # The labels: both sheet readers carry `standards`, and the confirmed file keeps it.
+    for kind, label in (("sheet", "standards"), ("vocabulary", "standards"), ("standard", "general notes"),
+                        ("manual", "general notes compared")):
+        arms += 1
+        if label not in report_mod.LABELS[kind]:
+            errors.append(f"the {kind} report's labels carry no `{label}`")
+    arms += 1
+    if "standards" not in report_mod.CONFIRMED_LABELS:
+        errors.append("the confirmed file keeps no `standards:` line")
+
+    run = _gn_run(report_mod, root / "run")
+    note_1 = ("note 1: S-001 p1 of file-s1 | box 36 700 300 760 | discipline Structural | trades 05 12 00 | "
+              "standard: AISC 360-16 | governs: structural steel | also on S-002 p2")
+    note_3 = ("note 3: S-002 p2 of file-s1 | box 36 700 300 760 | discipline Structural | trades 05 00 00 | "
+              "standard: AWS D1.1 | governs: welding")
+    note_6 = ("note 6: S-004 p4 of file-s1 | box 40 100 280 180 | discipline not known | trades 05 12 00 | "
+              "standard: AISC 360-16 | governs: structural steel")
+    sheets = ["sheets of Structural: S-001, S-002", "sheets of Architectural: A-101"]
+    cases = {
+        "rev-051200-1s-1": ["notes for: Invented steel, standard lines unit rev-051200-1s-1, trades 05 12 00",
+                            note_1, note_3, note_6, *sheets],
+        "rev-033000-1s-1": [
+            "notes for: Invented concrete, standard lines unit rev-033000-1s-1, trades 03 30 00",
+            "note 2: S-001 p1 of file-s1 | box 36 700 300 760 | discipline Structural | trades 03 30 00 | "
+            "standard: ACI 301-20 | governs: cast-in-place concrete",
+            "note 4: S-003 p3 of file-s1 | box 36 700 300 760 | discipline not known | trades 03 30 00 | "
+            "standard: ACI 117-10 | governs: slab flatness",
+            *sheets,
+        ],
+        "rev-055000-1s-1": ["notes for: Invented metals, standard lines unit rev-055000-1s-1, trades 05 50 00",
+                            note_3, *sheets],
+        "rev-055000-1c-1": ["notes for: manual part rev-055000-1c-1, divisions 05, Division 01 left out",
+                            note_1, note_3, note_6],
+        "rev-011113-1c-1": ["notes for: manual part rev-011113-1c-1, divisions none, Division 01 left out", "notes: none"],
+    }
+    # Each unit's notes, every arm's figures counted by the check off its own fixtures: no line of what
+    # kept a sheet's notes from the run, which the closing report says once; one note on two sheets at one
+    # box printed once and at another box printed apart; a broad trade meeting a package under it; a
+    # confirmed file's note taken; a steel note meeting a metals part on another package; Division 01
+    # left out; a note no package's trade matches printed to no unit.
+    for unit, want in cases.items():
+        arms += 1
+        code, out, err = _run_script_main(notes_mod, ["--run", str(run), "--unit", unit])
+        if code != 0 or out.splitlines() != want:
+            errors.append(f"general_notes for {unit} printed exit {code} {err!r}: {out.splitlines()} and not {want}")
+    arms += 1
+    code, out, err = _run_script_main(notes_mod, ["--run", str(run), "--unit", "rev-999999-1s-1"])
+    if code != 1 or "carries no unit rev-999999-1s-1" not in err:
+        errors.append(f"a unit the plan does not carry was not refused: exit {code} {err!r}")
+
+    # The cap: a long list is cut with the command for the rest, and the rest printed whole.
+    arms += 1
+    big = _gn_run(report_mod, root / "big", notes={"P1-1": [
+        _gn_entry(f"S-{n:03d}", n, "05 12 00", f"Invented steel standard {n}", f"invented steel work {n}") for n in range(1, 301)]})
+    code, first, err = _run_script_main(notes_mod, ["--run", str(big), "--unit", "rev-051200-1s-1"])
+    full = notes_mod.lines_for(big, "rev-051200-1s-1")
+    cut = re.search(r"^cut at line ([0-9]+) of ([0-9]+); the rest: .* --start ([0-9]+)$", first.splitlines()[-1]) if first else None
+    if code != 0 or cut is None or len(first) > notes_mod.CAP + 400:
+        errors.append(f"a long list was not cut at the cap with the command for the rest: exit {code}, last line {first.splitlines()[-1:]!r}")
+    else:
+        printed, calls = first.splitlines()[:-1], 1
+        while cut is not None and calls < 10:
+            code, rest, err = _run_script_main(notes_mod, ["--run", str(big), "--unit", "rev-051200-1s-1", "--start", cut.group(3)])
+            calls += 1
+            lines = rest.splitlines()
+            cut = re.search(r"^cut at line ([0-9]+) of ([0-9]+); the rest: .* --start ([0-9]+)$", lines[-1]) if lines else None
+            printed += lines[:-1] if cut else lines
+        if printed != full or calls < 2:
+            errors.append(f"the cut list and its rest over {calls} calls are not the whole list, each line once")
+
+    # The report check: each printed note named once, cited rows on `updated subjects:`, a note left
+    # named on `anomalies:`, a compared Question on its id list, a note not reached on `anomalies:`.
+    def check(kind: str, unit: str, text: str) -> tuple[int, str]:
+        path = root / f"{unit}.md"
+        path.write_text(text, encoding="utf-8")
+        code, out, _err = _run_script_main(report_mod, [
+            "check", "--kind", kind, "--report", str(path), "--owed", "none", "--run-folder", str(run), "--unit", unit])
+        return code, out
+
+    honest = [
+        "note 1 S-001 p1 | standard: AISC 360-16 | cited: scopeItem:P1-1-1 | already on: scopeItem:P1-1-2 | left: none",
+        "note 3 S-002 p2 | standard: AWS D1.1 | cited: none | already on: none | left: 2 rows, since I stopped at 150 references for this package",
+        "note 6 S-004 p4 | standard: AISC 360-16 | cited: none | already on: none | left: none",
+    ]
+    honest_values = {"updated subjects": "scopeItem:P1-1-1"}
+    standard_cases = [
+        ("an honest standard lines report", honest, honest_values, 0, None),
+        ("a printed note left off", honest[:1], honest_values, 3, "general notes note 3 printed for this unit is named 0 times"),
+        ("a printed note named twice", honest + honest[:1], honest_values, 3, "general notes note 1 printed for this unit is named 2 times"),
+        ("a note not printed for the unit named", honest + [
+            "note 2 S-001 p1 | standard: ACI 301-20 | cited: none | already on: none | left: none"], honest_values, 3,
+         "general notes note 2 is named and was not printed for this unit"),
+        ("a cited row not on updated subjects", honest, {**honest_values, "updated subjects": "none"}, 3,
+         "general notes note 1 cited scopeItem:P1-1-1, which is not on updated subjects"),
+        ("a note left with nothing on anomalies, since the closing report reads it", honest,
+         {**honest_values, "anomalies": "S-001 p1: see note 3 on the sheet, run only"}, 0, None),
+        ("an entry out of shape", honest + ["S-001 p1 cited on three rows"], honest_values, 3,
+         "general notes not in its shape: S-001 p1 cited on three rows"),
+    ]
+    for case, entries, values, want_code, want_line in standard_cases:
+        arms += 1
+        code, out = check("standard", "rev-051200-1s-1", _gn_standard_report(report_mod, "rev-051200-1s-1", entries, **values))
+        if code != want_code or (want_line is not None and want_line not in out.splitlines()):
+            errors.append(f"{case}: exit {code} {out!r}, not {want_code} {want_line!r}")
+    compared = [
+        "note 1 S-001 p1 | section 055000 p12 | note: AISC 360-16 | section: AISC 360-10 | agree, edition only",
+        "note 3 S-002 p2 | section 055000 p13 | note: AWS D1.1 | section: AWS D1.6 | Question question:q-1",
+        "note 6 S-004 p4 | section none | note: AISC 360-16 | section: none | not compared, no section for its work in this part",
+    ]
+    compared_values = {"created": "created: 0   updated: 0   questions raised: 1   questions replied: 0".split(": ", 1)[1],
+                       "questions raised ids": "question:q-1"}
+    manual_cases = [
+        ("an honest manual part report", compared, compared_values, 0, None),
+        ("a Question not on its id list", compared, {**compared_values, "created": "0   updated: 0   questions raised: 0   questions replied: 0",
+                                                     "questions raised ids": "none"}, 3,
+         "general notes compared note 3 names Question question:q-1, which is not on questions raised ids"),
+        ("a note not reached with nothing on anomalies, since the closing report reads it",
+         [compared[0], compared[1].rsplit(" | ", 1)[0] + " | not reached", compared[2]], {}, 0, None),
+        ("an outcome in no shape", [compared[0], compared[1].rsplit(" | ", 1)[0] + " | differs", compared[2]], compared_values, 3,
+         "general notes compared not in its shape: " + compared[1].rsplit(" | ", 1)[0] + " | differs"),
+        ("a printed note left off", [compared[0], compared[2]], {}, 3, "general notes compared note 3 printed for this unit is named 0 times"),
+    ]
+    for case, entries, values, want_code, want_line in manual_cases:
+        arms += 1
+        text = _filled_report("manual", "rev-055000-1c-1", report_mod.LABELS["manual"], **{
+            "general notes compared": "\n".join(entries), **values})
+        code, out = check("manual", "rev-055000-1c-1", text)
+        if code != want_code or (want_line is not None and want_line not in out.splitlines()):
+            errors.append(f"{case}: exit {code} {out!r}, not {want_code} {want_line!r}")
+    arms += 1
+    code, out = check("manual", "rev-011113-1c-1", _filled_report("manual", "rev-011113-1c-1", report_mod.LABELS["manual"]))
+    if code != 0:
+        errors.append(f"a Division 01 part that names no note is refused: exit {code} {out!r}")
+    arms += 1
+    sheet = _filled_report("sheet", "P1-1", report_mod.LABELS["sheet"])
+    broken, _ = report_mod.problems("".join(l + "\n" for l in sheet.splitlines() if not l.startswith("standards:")), "sheet")
+    if not broken or "standards" not in broken[0]:
+        errors.append(f"a sheet report with no `standards:` line is taken: {broken}")
+    arms += 1
+    try:
+        report_mod.write_confirmed(root / "old", "2", "P1-9", 1, "updated subjects: none\nquestions raised ids: none\n"
+                                   "questions replied ids: none\ntrades touched: none\n")
+    except Exception as e:
+        errors.append(f"a confirmed call with no `standards:` line, as a runner before it wrote one, is refused: {e}")
+
+    # What kept a sheet's notes from the run, gathered once: a report whole but for its missing
+    # `standards:` line reads as an earlier version naming none, never as not known.
+    arms += 1
+    try:
+        found = notes_mod.findings(run)
+        got = {key: [entry[:2] for entry in found.get(key) or []] for key in ("not_known", "earlier", "not_read", "no_sheet", "skipped")}
+        want = {"not_known": [("2", "P1-3"), ("2", "P1-5")], "earlier": [("2", "P1-6")], "not_read": [("1", "S1-1")],
+                "no_sheet": [("1", "RS1-2")], "skipped": [("2", "P1-2")]}
+        if got != want or [note["number"] for note in found.get("unplaced") or []] != [5]:
+            errors.append(f"the run's findings are {got} and unplaced {[n['number'] for n in found.get('unplaced') or []]}, not {want} and [5]")
+    except Exception as e:
+        errors.append(f"the run's findings could not be gathered: {type(e).__name__}: {e}")
+
+    # A sheet reader's entry out of shape fails no read: the report check takes it whole, and the
+    # notes script names it not read while it keeps the reader's other entries, among them one for a
+    # sheet number holding a space and two wrapped over more than one line; a note written freehand
+    # under a whole entry is named not read, never joined onto it.
+    for case, entry in (
+        ("an entry in its shape", _gn_entry("S-002", 2, "05 12 00, 05 50 00", "AISC 360-16", "structural steel")),
+        ("a trade not a catalog code", _gn_entry("S-002", 2, "05 12 00 and 05 50 00", "AISC 360-16", "structural steel")),
+        ("a trade written as a word", _gn_entry("S-002", 2, "steel", "AISC 360-16", "structural steel")),
+        ("a sheet number holding a space", _gn_entry("S 101", 3, "05 12 00", "AISC 303-16", "structural steel")),
+    ):
+        arms += 1
+        path = root / "shape.md"
+        path.write_text(_filled_report("sheet", "P1-1", report_mod.LABELS["sheet"], standards=entry), encoding="utf-8")
+        code, out, _err = _run_script_main(report_mod, ["check", "--kind", "sheet", "--report", str(path), "--owed", "none"])
+        if code != 0:
+            errors.append(f"{case}: the read fails over its `standards:` entry: exit {code} {out!r}")
+    arms += 1
+    wrapped = _gn_entry("S-014", 14, "05 12 00", "AWS D1.3", "light gauge welding")
+    split_at = wrapped.index("| standard:")
+    long_cited = _gn_entry("S-016", 16, "05 50 00", "AWS D1.6", "stainless welding").replace(
+        "cited on: none", "cited on: R-12, R-13,")
+    shape_run = _gn_run(report_mod, root / "shape", notes={"P1-9": [
+        _gn_entry("S 101", 3, "05 12 00", "AISC 303-16", "structural steel"),
+        wrapped[:split_at].strip(), wrapped[split_at:].strip(),
+        "S-001 p1 | standard: ACI 117",
+        long_cited, "R-14, R-15", "S-017 p17: ACI 301 for concrete",
+        _gn_entry("S-015", 15, "steel", "AISC 341-16", "seismic steel"),
+    ]})
+    try:
+        shaped = notes_mod.gather(shape_run)
+        got = ([(n["sheet"], n["standard"]) for n in shaped["notes"]],
+               [e[2].split(" |")[0] for e in shaped["not_read"]], shaped["not_known"], shaped["skipped"])
+        want = ([("S 101", "AISC 303-16"), ("S-014", "AWS D1.3"), ("S-016", "AWS D1.6")],
+                ["S-001 p1", "S-017 p17: ACI 301 for concrete", "S-015 p15 of file-s1"], [], [])
+        if got != want:
+            errors.append(f"the notes script read a sheet number with a space, wrapped entries and two out of "
+                          f"shape as {got}, not {want}")
+    except Exception as e:
+        errors.append(f"the notes script could not read the shape run: {type(e).__name__}: {e}")
+
+    # The closing report says the run's general notes findings once, in plain words, and the notes a
+    # standard lines unit left and a manual part did not reach, by package, sheet and standard: no
+    # file, box, unit or note number.
+    arms += 1
+    close_at = root / "close"
+    shutil.copytree(run, close_at)
+    (close_at / "read-plan.md").write_text("\n".join([
+        "# Read plan: window 3", "",
+        "1. rev-051200-1s-1: Invented steel, trade 05 12 00, package pkg-steel, standard lines after none",
+        "2. rev-055000-1c-1: Invented metals, trade 05 50 00, package pkg-metals, manual part after none, reads 055000 p1-p5 of file-m1",
+    ]) + "\n", encoding="utf-8")
+    with (close_at / "ledger.md").open("a", encoding="utf-8") as ledger:
+        for unit in ("rev-051200-1s-1", "rev-055000-1c-1"):
+            ledger.write(f"dispatch 3 W3-M1 {unit} sheets none purpose write\nverified 3 W3-M1 {unit} {_GN_OK}\n")
+    (close_at / "reports" / "rev-051200-1s-1.md").write_text(
+        _gn_standard_report(report_mod, "rev-051200-1s-1", honest, **honest_values), encoding="utf-8")
+    (close_at / "reports" / "rev-055000-1c-1.md").write_text(_filled_report("manual", "rev-055000-1c-1", report_mod.LABELS["manual"], **{
+        "general notes compared": "\n".join([compared[0], compared[1].rsplit(" | ", 1)[0] + " | not reached", compared[2]]),
+        "spans read": "055000 p1-p5 of file-m1",
+        "section lines": "055000 p1-p5 of file-m1 | puts: invented metals | rows: none | left: none | silence: none"}),
+        encoding="utf-8")
+    try:
+        close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+        code, _out, err = _run_script_main(close_mod, ["write", str(close_at)])
+        report = (close_at / "closing-report.md").read_text(encoding="utf-8") if (close_at / "closing-report.md").is_file() else ""
+    except Exception as e:
+        code, err, report = 1, f"{type(e).__name__}: {e}", ""
+    flat = _collapsed(report)
+    for sentence in (
+        "I could not confirm my reading of those sheets, so any standards in their general notes reached no row: "
+        "S-010, S-011.",
+        "I could not read back 1 general note I wrote down, so its standard reached no row: S-001.",
+        "I read 1 sheet with an earlier version of Plumlayer that did not list general notes, so the standards in "
+        "its general notes reached only the rows that stood when the sheet was read.",
+        "1 general note appears only on drawing pages with no sheet number, so its standard reached only the rows "
+        "that stood when I read it.",
+        "1 general note matches no package's trade, so its standard reached no row: S-013 (ACI 347).",
+        "Invented steel: the general note on S-002 that names AWS D1.1 was left off 2 rows, since I stopped at 150 "
+        "references for this package",
+        "Invented metals: the general note on S-002 that names AWS D1.1 was not compared with the manual",
+    ):
+        if flat.count(sentence) != 1:
+            errors.append(f"the closing report does not say once: {sentence!r} (exit {code} {err!r})")
+    for line in report.splitlines():
+        if "general note" in line and re.search(r"file-s1|\bbox\b|\bP1-[0-9]|\bRS1-|\bnote [0-9]|rev-", line):
+            errors.append(f"the closing report names a file, box, unit or note number: {line!r}")
+
+    text = _pinned_text_check(name, plugin_path, _GN_PINS, _GN_RETIRED,
+                              "the readers name each standards note, the standard lines unit cites it and the manual part compares it")
+    if not text.passed:
+        errors.append(text.detail)
+    detail = (
+        f"{arms} script arms over invented run folders: the labels, each unit's notes printed by its package's "
+        f"trades or its sections' divisions with Division 01 left out and nothing else, one note at one box "
+        f"printed once and at another apart, a confirmed file's note taken, the cap and its rest; the run's "
+        f"findings (a skipped, a mismatched and a not whole unit, an entry out of shape, a report from an "
+        f"earlier version, a note on a page with no sheet number, a note no package matches) said once by the "
+        f"closing report in plain words with each note left or not reached; an entry out of shape passing its "
+        f"read and named not read, a sheet number with a space and a wrapped entry read whole; "
+        f"and the report check over each printed note named once, cited rows and a compared Question; "
+        f"{text.detail}; bound: invented run folders and the definitions' text, not a live run's judgment of a "
+        f"row or a standard"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
 # Check: read again what a scope run skipped, when the estimator asks
 # --------------------------------------------------------------------------- #
 #
@@ -27353,6 +27853,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_one_row_headings(plugin_path, marketplace_root),
         check_manual_section_home(plugin_path, marketplace_root),
         check_no_description(plugin_path, marketplace_root),
+        check_general_notes(plugin_path, marketplace_root),
         check_own_steps(plugin_path, marketplace_root, Result),
         check_read_again_asked(plugin_path, marketplace_root),
     ]

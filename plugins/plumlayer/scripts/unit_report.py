@@ -87,6 +87,22 @@ Seven modes:
           `<span> | puts: ... | rows: ... | left: ... | silence: ...`. A failure is a mismatch
           named `spans` or `section lines`.
 
+        - On a standard lines unit, each entry of `general notes:` reads `note <n> <sheet> p<page> |
+          standard: ... | cited: ... | already on: ... | left: ...`, and every subject after
+          `cited:` is on `updated subjects:`. On a manual part, each entry of `general notes
+          compared:` reads `note <n> <sheet> p<page> | <section> | note: ... | section: ... | <how
+          it ended>`, one of `agree`, `agree, edition only`, `agree, named by one`, `Question
+          <id>`, `reply <id>`, `closed Question <id>`, `not reached`, `not compared, Division 01`
+          or `not compared, no section for its work in this part`, a Question's id on `questions
+          raised ids:` and a reply's on `questions replied ids:`. The closing report reads a note
+          left or not reached off these entries. A sheet reader's `standards:` entries are not
+          held here: one out of shape fails no read, and `general_notes.py` names it not read for
+          the closing report. With `--run-folder` and `--unit`,
+          the notes `general_notes.py` prints for the unit are each named exactly once and no
+          other note is named; a run folder with no window 3 plan, or one that does not carry the
+          unit, holds none. A failure is a mismatch named `general notes` or `general notes
+          compared`.
+
         Exit 0: the report is whole and agrees with itself; it prints `report whole`. Exit 2: the
         report is not whole; it prints one line, `missing` or `not whole: no <labels>` or `not
         whole: <what>`, ready for the runner's note. Exit 3: the report is whole and some of it
@@ -164,17 +180,20 @@ Seven modes:
     questions raised ids: <ids, or none>
     questions replied ids: <ids, or none>
     trades touched: <catalog ids, one per line, or none>
+    standards: <the notes, one per line, or none>
     EOF
 
         Where the runner verified read k off the reader's returned message, the report file not
         being whole, writes the three lists its check confirmed, and the catalog ids on the
-        message's `trades touched:` line as reported, to
+        message's `trades touched:` line and the notes on its `standards:` line as reported, to
         `<run folder>/confirmed/<unit id>.read-<k>.md`, before that read's closing append, so a
         later runner merging the unit's reads, or writing its trades set with its `touched`
         lines after a stop, has them where no whole report of the read is on file. It is the
         runner's record of its own check, not a report: its first line says so,
         and no line of it says a page was read. A file of a read with no `verified` line on the
-        ledger, the runner having stopped before the closing append, is ignored.
+        ledger, the runner having stopped before the closing append, is ignored. The `standards:`
+        list is the one a runner may leave out; `general_notes.py` then names that read's notes
+        as not known.
 
     sh run.sh unit_report.py codes '<run folder>' <unit id> <<'EOF'
     code lists: <the report's `code lists:` line, its entries on the lines under it as the report gives them>
@@ -211,12 +230,14 @@ import sys
 from pathlib import Path
 
 # Each reader's report shape, in its order, the label each line opens with, as the agent's own
-# report shape gives it. The harness holds each list to its agent's shape.
+# report shape gives it. The harness holds each list to its agent's shape. A window 1 or window 2
+# sheet reader names on `standards:` each general note that states only a standard, which
+# `general_notes.py` gathers for window 3.
 SHEET_LABELS = (
     "unit", "pages read", "pages unread", "text read", "cited sheets", "page citations", "set version",
     "created", "created subjects", "updated subjects", "questions raised ids", "questions replied ids",
     "questions linked", "sent", "trades", "trades touched", "definitions kinds added",
-    "schedules under rows", "sheet readings written", "anomalies", "grain questions",
+    "schedules under rows", "sheet readings written", "standards", "anomalies", "grain questions",
     "door-owned suggestions", "owed",
 )
 # A window 1 unit (`scope-vocabulary-reader`) names, after the kinds it added, every code list its
@@ -225,7 +246,7 @@ VOCABULARY_LABELS = (
     "unit", "pages read", "pages unread", "text read", "cited sheets", "page citations", "set version",
     "created", "created subjects", "updated subjects", "questions raised ids", "questions replied ids",
     "questions linked", "sent", "trades", "trades touched", "definitions kinds added", "code lists",
-    "schedules under rows", "sheet readings written", "anomalies", "grain questions",
+    "schedules under rows", "sheet readings written", "standards", "anomalies", "grain questions",
     "door-owned suggestions", "owed",
 )
 REVIEW_LABELS = (
@@ -238,14 +259,15 @@ REVIEW_LABELS = (
     "bounds reached", "door-owned suggestions", "not written", "owed",
 )
 # A manual part (`scope-manual-reader`): it reads its spans and says what each left on its section
-# line, and settles no heading.
+# line, settles no heading, and names on `general notes compared:` each note the notes script
+# printed for it, with how its comparison with the manual ended.
 MANUAL_LABELS = (
     "unit", "harvested", "notes read", "searches", "terms too general", "pages opened", "created",
     "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
     "questions replied ids", "questions linked", "questions alone", "sent", "trades",
     "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
-    "compared", "spans read", "section lines", "context pages", "carried", "sections not checked",
-    "families not checked", "door-owned suggestions", "not written", "owed",
+    "compared", "general notes compared", "spans read", "section lines", "context pages", "carried",
+    "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed",
 )
 # The reasons a manual part leaves one of its spans off `spans read:`, named for its section on
 # `sections not checked:`.
@@ -253,11 +275,13 @@ UNREAD_SPAN_REASONS = ("manual removed", "manual changed", "not on the package")
 _SPAN_TEXT_RE = re.compile(r"^(\S+) p([1-9][0-9]*)-p([1-9][0-9]*) of (\S+)(?: \(section p([1-9][0-9]*)-p([1-9][0-9]*)\))?$")
 _SECTION_LINE_RE = re.compile(r"^(.+?) \| puts: (.+?) \| rows: (.+?) \| left: (.+?) \| silence: (.+)$")
 # A package's standard lines unit (`scope-standard-lines`): it reads no manual page and settles no
-# heading, raises no Question, and names each line the script printed on `standard lines:`.
+# heading, raises no Question, names each line the script printed on `standard lines:`, and each
+# general note the notes script printed on `general notes:`.
 STANDARD_LABELS = (
     "unit", "searches", "pages opened", "created", "created subjects", "updated subjects",
     "manual updates", "field updates", "questions raised ids", "questions replied ids", "sent",
-    "trades", "anomalies", "standard lines", "door-owned suggestions", "not written", "owed",
+    "trades", "anomalies", "standard lines", "general notes", "door-owned suggestions", "not written",
+    "owed",
 )
 LABELS = {
     "sheet": SHEET_LABELS, "vocabulary": VOCABULARY_LABELS, "review": REVIEW_LABELS,
@@ -322,6 +346,31 @@ CLAIM_LISTS = {
 }
 # The lists whose lines each open with the row they name; the others name rows anywhere on a line.
 _ROW_FIRST_LISTS = ("manual updates", "field updates", "page citations")
+
+# A window 1 or window 2 reader's `standards:` entry: the note's sheet, page and file, its box, the
+# catalog codes of the trades it governs, the standard and the kind of work; and, on a file's
+# repeated lines only, a note on a page with no sheet number, which is counted and cited nowhere new.
+# The sheet runs up to ` p<page> of `, so a sheet number holding a space is read whole. An entry out
+# of these shapes fails no read: `general_notes.py` names it not read, and the closing report says so.
+TRADE_CODE = r"[0-9]{2} [0-9]{2} [0-9]{2}(?:\.[0-9]+)?"
+STANDARDS_ENTRY_RE = re.compile(
+    rf"^([^|\s](?:[^|]*?[^|\s])?) p([1-9][0-9]*) of (\S+) \| box (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+) (-?[0-9.]+) \| "
+    rf"trades ({TRADE_CODE}(?:, {TRADE_CODE})*) \| standard: (.+?) \| governs: (.+?) \| cited on: (.+)$"
+)
+NO_SHEET_ENTRY_RE = re.compile(r"^no sheet number p([1-9][0-9]*) of (\S+) \| standard: (.+?) \| governs: (.+)$")
+# A standard lines unit's `general notes:` entry and a manual part's `general notes compared:`
+# entry, each opening with the number the notes script printed for the note, then its sheet.
+GENERAL_NOTE_RE = re.compile(
+    r"^note ([1-9][0-9]*) ([^|\s](?:[^|]*?[^|\s])?) p[1-9][0-9]* \| standard: (.+?) \| cited: (.+?) \| already on: (.+?) \| left: (.+)$"
+)
+COMPARED_NOTE_RE = re.compile(
+    r"^note ([1-9][0-9]*) ([^|\s](?:[^|]*?[^|\s])?) p[1-9][0-9]* \| (.+?) \| note: (.+?) \| section: (.+?) \| ([^|]+)$"
+)
+_COMPARED_OUTCOME_RE = re.compile(
+    r"^(?:agree|agree, edition only|agree, named by one|Question (\S+)|reply (\S+)|closed Question \S+|"
+    r"not reached|not compared, Division 01|not compared, no section for its work in this part)$"
+)
+NOT_REACHED = "not reached"
 
 # A list marker a report line may open with, as a bulleted list under a label carries it.
 _LIST_MARKER_RE = re.compile(r"^[-*]\s+")
@@ -688,15 +737,76 @@ def code_list_entries(lines: list[str]) -> tuple[list[dict], list[str], list[str
     return read, unshaped, repeated
 
 
+def general_note_mismatches(found: dict[str, list[str]], kind: str, notes: list[int] | None) -> list[str]:
+    """
+    A standard lines unit's `general notes:` line and a manual part's `general notes compared:`
+    line held to their shapes and to the report's own lists: each entry opens with `note <n>` and
+    the note's sheet and page; every subject after `cited:` is on `updated subjects:`; a Question
+    after `Question` is on `questions raised ids:` and one after `reply` on `questions replied
+    ids:`. A note with rows left, or not reached, needs no other line: the closing report reads
+    these entries off the report itself. With `notes`, the numbers the notes script printed for
+    the unit, each is named exactly once and no other is named.
+    """
+    label = {"standard": "general notes", "manual": "general notes compared"}.get(kind)
+    if label is None:
+        return []
+    mismatches: list[str] = []
+    updated = set(_distinct(_SUBJECT_RE, found.get("updated subjects", [])))
+    raised = set(_distinct(_QUESTION_RE, found.get("questions raised ids", [])))
+    replied = set(_distinct(_REPLY_RE, found.get("questions replied ids", [])))
+    named: dict[int, int] = {}
+    for entry in _report_items(found.get(label, [])):
+        shaped = (GENERAL_NOTE_RE if kind == "standard" else COMPARED_NOTE_RE).match(entry)
+        outcome = _COMPARED_OUTCOME_RE.match(shaped.group(6).strip()) if shaped and kind == "manual" else None
+        if shaped is None or (kind == "manual" and outcome is None):
+            mismatches.append(f"{label} not in its shape: {entry}")
+            continue
+        number = int(shaped.group(1))
+        named[number] = named.get(number, 0) + 1
+        if kind == "standard":
+            for subject in _distinct(_SUBJECT_RE, [shaped.group(4)]):
+                if subject not in updated:
+                    mismatches.append(f"{label} note {number} cited {subject}, which is not on updated subjects")
+            continue
+        asked, answered = outcome.group(1), outcome.group(2)
+        if asked is not None and asked.rstrip(".") not in raised:
+            mismatches.append(f"{label} note {number} names Question {asked}, which is not on questions raised ids")
+        if answered is not None and answered.rstrip(".") not in replied:
+            mismatches.append(f"{label} note {number} names reply {answered}, which is not on questions replied ids")
+    if notes is not None:
+        for number in notes:
+            if named.get(number, 0) != 1:
+                mismatches.append(f"{label} note {number} printed for this unit is named {named.get(number, 0)} times")
+        for number in sorted(set(named) - set(notes)):
+            mismatches.append(f"{label} note {number} is named and was not printed for this unit")
+    return mismatches
+
+
+def printed_notes(run_folder: Path, unit: str) -> list[int] | None:
+    """
+    The numbers of the general notes the notes script prints for a window 3 unit, or None where the
+    run folder cannot tell (no window 3 plan, a unit it does not carry, no ledger), so none is held.
+    """
+    import general_notes
+
+    try:
+        return general_notes.printed(run_folder, unit)
+    except Exception:  # noqa: BLE001 - a run folder that cannot tell holds nothing
+        return None
+
+
 def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = False,
              spans: list[str] | None = None,
-             sheet_type: tuple[str | None, str | None] | None = None) -> tuple[list[str], list[str]]:
+             sheet_type: tuple[str | None, str | None] | None = None,
+             notes: list[int] | None = None) -> tuple[list[str], list[str]]:
     """
     What keeps a report from being whole, and the mismatches of a whole one, `<check> <value>`
     each. `owed` is the owed file read, or None with `owed_given` for `--owed none`. `spans` are
     a manual part's dispatched spans, which its `spans read:` and `section lines:` are held to.
     `sheet_type` is what `scan_sheet_type` found for a sheet reader's unit, its type and why it is
-    not held, which its picture read is held to; None where no run folder was given.
+    not held, which its picture read is held to; None where no run folder was given. `notes` are the
+    general notes the notes script prints for a standard lines unit or a manual part, each of which
+    its report names once; None where no run folder was given or it cannot tell.
     """
     labels = LABELS[kind]
     found = sections(text, labels)
@@ -749,6 +859,7 @@ def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = 
         mismatches.extend(_owed_mismatches(found, kind, owed, created_subjects))
     if spans is not None and kind == "manual":
         mismatches.extend(span_mismatches(found, spans))
+    mismatches.extend(general_note_mismatches(found, kind, notes))
     return [], mismatches
 
 
@@ -1211,7 +1322,10 @@ def note_unknown_touched(run_folder: Path, window: str, unit: str, unknown: list
 # --------------------------------------------------------------------------- #
 
 CONFIRMED_FOLDER = "confirmed"
-CONFIRMED_LABELS = ("updated subjects", "questions raised ids", "questions replied ids", "trades touched")
+CONFIRMED_LABELS = ("updated subjects", "questions raised ids", "questions replied ids", "trades touched", "standards")
+# The list a runner may leave out, as a runner before it was added did: a confirmed file without it
+# leaves that read's general notes not known to the notes script.
+CONFIRMED_OPTIONAL = ("standards",)
 _CONFIRMED_TOKENS = {
     "updated subjects": _SUBJECT_RE, "questions raised ids": _QUESTION_RE,
     "questions replied ids": _REPLY_RE,
@@ -1246,7 +1360,8 @@ def confirmed_name(unit: str, read: int) -> str:
 def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: str) -> Path:
     """
     The lists a runner's check confirmed for one read verified off the reader's returned message,
-    and the catalog ids on its `trades touched:` line as the reader reported them, written to
+    the catalog ids on its `trades touched:` line and the notes on its `standards:` line as the
+    reader reported them, written to
     `<run folder>/confirmed/<unit id>.read-<k>.md` before that read's closing append, so a later
     runner merges the lists, and writes the unit's whole trades set, `touched` lines included,
     where no whole report of the read is on file.
@@ -1256,10 +1371,10 @@ def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: s
     if read < 1:
         raise ReportError(f"read {read} is no read; reads count from 1")
     found = sections(text, CONFIRMED_LABELS)
-    missing = [label for label in CONFIRMED_LABELS if label not in found]
+    missing = [label for label in CONFIRMED_LABELS if label not in found and label not in CONFIRMED_OPTIONAL]
     if missing:
         raise ReportError(
-            f"no {', '.join(f'`{label}:`' for label in missing)} line on stdin; give the four "
+            f"no {', '.join(f'`{label}:`' for label in missing)} line on stdin; give the five "
             f"lists, each `none` where it names none"
         )
     body = [
@@ -1267,8 +1382,15 @@ def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: s
         f"returned message; no line below says a page was read or a search was run",
     ]
     for label in CONFIRMED_LABELS:
+        if label not in found:
+            continue
         if _is_none(found[label]):
             body.append(f"{label}: none")
+            continue
+        if label == "standards":
+            # Each note as reported, one per line under the label, for the notes script to read.
+            body.append(f"{label}:")
+            body.extend(" ".join(entry.split()) for entry in _report_items(found[label]))
             continue
         if label == "trades touched":
             body.append(f"{label}: {', '.join(_catalog_ids(found[label]))}")
@@ -1423,8 +1545,8 @@ def restore(run_folder: Path, window: str, unit: str) -> list[str]:
     body.extend(notes)
     body.append(
         "not known: the pages opened, the searches run, the rows updated by subject, the Questions by "
-        "id, the headings and the rows' order; the record does not show which read wrote an "
-        "update, ran a search or opened a page"
+        "id, the general notes cited or compared, the headings and the rows' order; the record does "
+        "not show which read wrote an update, ran a search or opened a page"
     )
     path = reports / name
     _publish(path, "".join(f"{line}\n" for line in body).encode("utf-8"))
@@ -1613,8 +1735,10 @@ def main(argv: list[str] | None = None) -> int:
                 raise ReportError("--run-folder and --unit go together")
             sheet_type = (scan_sheet_type(args.run_folder, args.kind, args.unit)
                           if args.run_folder is not None and args.kind in SHEET_KIND_WINDOWS else None)
+            notes = (printed_notes(args.run_folder, args.unit)
+                     if args.run_folder is not None and args.kind in ("standard", "manual") else None)
             broken, mismatches = problems(text, args.kind, owed, owed_given=args.owed is not None, spans=spans,
-                                          sheet_type=sheet_type)
+                                          sheet_type=sheet_type, notes=notes)
             if broken:
                 print(broken[0])
                 return 2

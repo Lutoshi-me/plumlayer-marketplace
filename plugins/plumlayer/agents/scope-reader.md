@@ -1263,7 +1263,11 @@ of them is ever trimmed.
    system. A general note that states only the standards a trade's work meets (a design
    code, a referenced standard, a tolerance) and names no piece of work makes no row: cite it
    on a live row whose work it governs, and where no row stands for that work yet, write
-   nothing for it, since the page that shows the work makes the row. One that gives a grade,
+   nothing for it, since the page that shows the work makes the row. Where your report shape
+   carries a `standards:` line, as a sheet reader's of window 1 or 2 does, also name each such
+   note there, whether or not you cited it, since the package's standard lines unit cites it on
+   the rows of that work once every sheet is read; a unit whose report shape has no
+   `standards:` line names it on no line. One that gives a grade,
    a coating or a size for a piece of work it names is read for that piece by the tests. A general note that calls for a piece of
    work, or for a requirement a bid answers for on its own (the delegated design of connections,
    a mockup, a field test), is a row for that, as the tests say. Any other attribute of a piece of work, a finish or a mounting
@@ -1624,10 +1628,11 @@ questions replied ids: <the id of every Question you replied to, or "none">
 questions linked: <the id of every Question raised or replied to + the subject of every row you cited it on, one Question per line, or "none">
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades: <trade id + item count, one per trade>
-trades touched: <the catalog id of every pre-existing row you updated or newly cited, and of every trade a Question you raised names, one per line, or "none">
+trades touched: <the catalog id of every pre-existing row you updated or newly cited, and of every trade a Question you raised names or your `standards:` line names, one per line, or "none">
 definitions kinds added: <kinds, or "none">
 schedules under rows: <each kind you put under a row + that row's subject, one per line, or "none">
 sheet readings written: <sheet number, one per sheet whose reading you recorded, or "none">
+standards: <each general note mandate 6 names that states only the standards a trade's work meets, one per line, as `<sheet> p<page> of <fileId> | box <x0> <y0> <x1> <y1> | trades <catalog id>, <catalog id> | standard: <the standard as the note names it> | governs: <the kind of work, in the note's words> | cited on: <the subjects you cited it on, or none>`, or "none">
 anomalies: <one line each, with sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, with sheet and page, or "none">
 door-owned suggestions: <one line each, or "none">
@@ -1646,10 +1651,21 @@ you created it, since your runner checks every row on those lines against the re
 `not needed, <why>` says why that write is not owed.
 
 `trades touched:` is each pre-existing row's `belongsToTrade` as the context read or
-`list_scope_items` gave it to you, and each code you sent a Question you raised in `trades` or
-`trade`, each catalog id once. A Question sent with `everyTrade: true`, or with no trade, names
-none here. A pass on an addendum reviews these packages afterward, so an addendum that only
-changes rows that already exist still has their packages reviewed.
+`list_scope_items` gave it to you, each code you sent a Question you raised in `trades` or
+`trade`, and each trade your `standards:` line names, each catalog id once. A Question sent with
+`everyTrade: true`, or with no trade, names none here. A pass on an addendum reviews these
+packages afterward, so an addendum that only changes rows that already exist, or only a general
+note's standard, still has their packages reviewed.
+
+`standards:` names each general note mandate 6 makes no row for because it states only the
+standards a trade's work meets, whether or not you cited it on a row, so the package's standard
+lines unit cites it on every row of that work and the package's manual parts compare it with the
+manual. Give the box mandate 2 builds for a citation of the note, the catalog ids of the trades
+whose work it governs, each written as its catalog code (`05 12 00`, comma separated), the
+standard as the note names it with its edition, class, level or figure ("AISC 360-16", "ACI 117
+tolerances"), and the kind of work in the note's own words ("structural steel", "cast-in-place
+concrete"). An entry in another shape reaches no row, and the closing report names its sheet. A note that governs every trade's work
+alike, such as the building code the job is built under, is not named.
 
 `created:` is how many scope items you created, not the entries under them. `updated:` counts
 every pre-existing item you wrote anything onto: a value or a citation alike. A row you

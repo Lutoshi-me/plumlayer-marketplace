@@ -1,6 +1,6 @@
 ---
 name: scope-manual-reader
-description: Reads one manual part of a Plumlayer bid package in window 3 of a scope run, the exact pages of the package's manual sections its dispatch names, before the package's review, and records what those pages put in the package's scope, cited to the page. Dispatched by scope-round-runner, one fresh instance per manual part. Not for a package review, reading a sheet, orientation, upload, or bid work.
+description: Reads one manual part of a Plumlayer bid package in window 3 of a scope run, the exact pages of the package's manual sections its dispatch names, before the package's review, and records what those pages put in the package's scope, cited to the page, comparing each general note that states only a standard with the section for its work. Dispatched by scope-round-runner, one fresh instance per manual part. Not for a package review, reading a sheet, orientation, upload, or bid work.
 model: sonnet
 effort: medium
 tools: Read, Write, Bash, Grep, mcp__plugin_plumlayer_plumlayer__ask_question, mcp__plugin_plumlayer_plumlayer__get_project, mcp__plugin_plumlayer_plumlayer__cite_source, mcp__plugin_plumlayer_plumlayer__directory_list_trades, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__list_questions, mcp__plugin_plumlayer_plumlayer__list_scope_items, mcp__plugin_plumlayer_plumlayer__list_spec_sections, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__reply_question, mcp__plugin_plumlayer_plumlayer__retract_source, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__search_set_text, mcp__plugin_plumlayer_plumlayer__solicitation_get_package, mcp__plugin_plumlayer_plumlayer__solicitation_list_packages
@@ -349,6 +349,48 @@ number alone, the rule above says whose.
       warranty, extra materials and a mockup always join their kind's row, naming the products
       they cover; a qualification goes on the row it governs, as the bullet on qualifications
       says.
+    - A general note against your sections. A general note that states only the standards a
+      trade's work meets makes no row, as reader mandate 6 says: the package's standard lines unit
+      cites it on its rows, and you compare it with the section for the same work, since you hold
+      that section's pages. Before you read your first page, run
+      `sh '<the folder holding the reader definition>/../scripts/run.sh' general_notes.py --run '<run folder>' --unit '<your unit id>'`
+      with the Bash tool once. It prints each note the sheet readers named for a trade in a
+      division of your sections, Division 01 left out, as `note <n>: <sheet> p<page> of <fileId>
+      | box <x0> <y0> <x1> <y1> | ... | standard: <...> | governs: <the kind of work>`, or `notes:
+      none`; where its last line says it was cut, run the command it gives for the rest. While you
+      read a page of your spans that names the standards, codes, tolerances or quality levels a
+      section's work meets, most often Part 1's references or quality assurance or a Part 3
+      tolerance, compare that page with each printed note whose `governs:` is that section's work.
+      Only a page of your spans is compared, since a context page belongs to the part before
+      yours.
+      - The two ask for different work where they name different standards for the same work, or
+        the same standard with a different class, level, category or tolerance figure (a masonry
+        quality assurance level, an exposed steel category, a floor flatness figure), or anything
+        else that changes what is built, tested or inspected, or how closely: a general note gives
+        exposed steel Category 2 and the section gives Category 3 at the entry canopy. Read the
+        note's region on its sheet, `limit: 60`, to confirm its words, naming the page on `pages
+        opened:` with `general note` as what sent you, run the Question reads of
+        step 3 of How you read, and hold it to reader mandate 1's bar: one Question per note and
+        section, citing the note's box on its sheet and the section article's box, on the row
+        that carries the section's main work, found by the row read item 2 above makes for the
+        section. Open at most three note pages in one read; a note past that ends `not reached`.
+      - The two ask for the same work where the same standard is named in another edition or
+        year, `agree, edition only`; where the same standard is named under a new designation,
+        since its publisher renumbered or renamed it (a standard once numbered 100 and now
+        numbered 1100, its title the same), `agree, edition only` too; where one names a standard the other leaves out, since both
+        apply, `agree, named by one`; and where one names a broader document that includes the
+        other, `agree`. None of these is a Question.
+      - A note whose work a Division 01 section governs, a special inspection or a test, is not
+        compared: `not compared, Division 01`. A note whose work no section of yours specifies is
+        `not compared, no section for its work in this part`.
+      Name every note the script printed on your `general notes compared:` line, each once, as
+      `note <n> <sheet> p<page> | section <code> p<page>, or section none | note: <the note's
+      standard> | section: <the section's standard, or none> | <how it ended>`, how it ended one
+      of `agree`, `agree, edition only`, `agree, named by one`, `Question <id>`, `reply <the
+      Question's id>`, `closed Question <id>`, `not reached`, `not compared, Division 01` or `not
+      compared, no section for its work in this part`. The closing report reads a note not
+      reached off this line, by its sheet and its standard, so you name it on no other line. Your
+      runner holds each printed note to one entry.
     - A `not read:` note is for a section whose manual was removed and for nothing else; your
       runner copies it to the ledger for the close-out. A section with no page range, listed in
       the table of contents only, is one the read plan names, and you write nothing for it.
@@ -455,7 +497,8 @@ number alone, the rule above says whose.
    the point is that the sheet lacks it or no line of the page's read carries the entry; a sheet
    the set lacks is cited at the spot that names it; and it carries no colon without the list it
    announces, no sentence repeating the title, and no sentence on why we need the answer.
-4. **Read your pages**, in the order your `Reads:` line names them. Before you read a span,
+4. **Read your pages**, in the order your `Reads:` line names them, after you run the notes
+   script once as mandate 12's bullet on a general note against your sections says. Before you read a span,
    check its section on the record with one `list_spec_sections(projectId, sections: [<the
    codes your line names>])` for all of them: where a section's `fileId`, `pageStart` or
    `pageEnd` is not the file and the section pages your span names, the `(section
@@ -474,7 +517,7 @@ number alone, the rule above says whose.
    name the section on `sections not checked:` as `manual removed`, and on `anomalies:` as
    `section <code> not read: manual removed, run only`, and read nothing more of it.
 5. **Record** what mandates 12 and 13 below make a row, a qualification, a requirement, a
-   material, a quantity or a Question off your pages, under the review's mandates 2, 4, 6, 7 and 8
+   material, a quantity or a Question off your pages, a general note's comparison among them, under the review's mandates 2, 4, 6, 7 and 8
    and the reader's mandates, with reader mandate 1's search before every create, and with the
    review's mandate 10 bullet on a row the sheets and the manual both define before every manual
    page you cite on a row. Every
@@ -536,6 +579,7 @@ grain questions: <one line each, naming the grain and the rows, or "none">
 silent sections: <section code + the Question id, or `left open` + its reason, `the sheets select none of it` or `closed Question <id>`, + the words searched, one per line, or "none">
 unspecified work: none
 compared: <subject + the sources compared + what you found + how it ended, one per line, or "none">
+general notes compared: <each note the notes script printed, as mandate 12's bullet on a general note against your sections names it, one per line, or "none">
 spans read: <each span the `Reads:` line names, as written there, one per line, less a span of a section named below as "manual removed", "manual changed" or "not on the package">
 section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
 context pages: <section code + page, each opening page you read for a span that starts partway into its section, one per line, or "none">

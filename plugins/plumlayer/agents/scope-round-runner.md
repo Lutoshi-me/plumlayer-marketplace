@@ -250,7 +250,9 @@ copy.
    `questions replied:` disagrees with its own list
    and `owed <value>` where the `owed:` line does not answer the Owed file as its rule says, and
    `spans <value>` or `section lines <value>` where a part's spans or section lines are not its
-   dispatch's, and `scan <value>` where a sheet's `text read:` line is in none of its shapes, or
+   dispatch's, `general notes <value>` or `general notes compared <value>` where a standard lines
+   unit or a part does not name each general note the notes script printed for it once, or names
+   a write or a Question its own lists do not carry, and `scan <value>` where a sheet's `text read:` line is in none of its shapes, or
    where a plan, diagram, schedule or legend whose text was not its own text layer is named
    neither `read from the picture` nor `not read from the picture`: the report is whole, so
    verify off it, and each of those lines is a mismatch of this read, named by its first word or words. Exit 2 prints why the file is no report (`missing`, or `not whole: no
@@ -402,8 +404,8 @@ copy.
    verified off the returned message, its `report file ..., checked off the returned report` note
    goes in the same append, and before that append keep the lists your check confirmed, the
    returned message's `updated subjects:`, `questions raised ids:` and `questions replied ids:`
-   less each claim your check failed, with its `trades touched:` line as reported (`none` on a
-   review or a manual part, whose shape has no such line), in a file of the run's own:
+   less each claim your check failed, with its `trades touched:` and `standards:` lines as
+   reported (`none` on a window 3 unit, whose shape has neither), in a file of the run's own:
 
    ```bash
    sh '<scripts path>/run.sh' unit_report.py confirmed '<run folder>' <window> <unit id> --read <k> <<'EOF'
@@ -411,12 +413,13 @@ copy.
    questions raised ids: <the ids, or none>
    questions replied ids: <the ids, or none>
    trades touched: <the catalog ids, one per line, or none>
+   standards: <the notes, one per line, or none>
    EOF
    ```
 
    It writes `<run folder>/confirmed/<unit id>.read-<k>.md`, your record of your own check and no
    report, so a runner after you merges this read's lists, and writes the unit's `touched` lines,
-   where no whole report of it is on file.
+   where no whole report of it is on file, and the notes script reads the general notes it names.
    Then append the unit's `verified` line, last, so a `verified` line still means its unit is complete.
    The reader's own verification and yours are two separate boundaries and neither replaces the
    other. Start the next unit only when this unit's counts confirm.

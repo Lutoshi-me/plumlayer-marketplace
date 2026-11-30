@@ -938,3 +938,22 @@ invisible.
     keeps. The check holds each sentence and the bullet's place, in both readers and the skill,
     and refuses each one taken out and each old phrase put back. This cannot judge whether a
     running reader leaves a description out rightly; that is the measured run's.
+55. A general note's standard reaches the rows it governs. A run once left five general notes
+    pages cited by no row: a note that states only a standard makes no row, and one read before
+    any row of its work stood reached none. Both readers name each such note on their
+    `standards:` line, worded so a window 3 unit, which reads the same mandate, names none; the
+    shipped `general_notes.py` gathers the notes off the reports a check passed, or the runner's
+    confirmed file, and prints a standard lines unit its package's notes and a manual part the
+    notes of its sections' divisions, Division 01 left out; the standard lines unit cites each
+    note on the rows four gates find, and the manual part compares it with the section for its
+    work, an edition alone never a Question; and `unit_report.py check` holds each note printed
+    for a unit to one entry. A reader's entry out of shape fails no read, since a second read of
+    a whole sheet over one line that writes nothing would lose every good note if it failed
+    again; the entry alone reaches no row. What kept a note from a row is said once, by the
+    closing report, in its first person and the estimator's words: a sheet whose reading was not
+    confirmed, a note written down in a form that could not be read back, a sheet read
+    by an earlier version, a note on a page with no sheet number, a note no package's trade
+    matches, and each note a unit left off rows or did not compare, by sheet and standard, never
+    by a file, a box, a unit or a note's number. The check runs the scripts and the closing report
+    over invented run folders and holds each sentence, each break refused. This cannot judge
+    whether a running unit finds the rows a note governs; that is the measured run's.

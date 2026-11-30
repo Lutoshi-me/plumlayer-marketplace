@@ -17,6 +17,7 @@ trades touched: none
 definitions kinds added: none
 schedules under rows: none
 sheet readings written: none
+standards: none
 anomalies: none
 grain questions: none
 door-owned suggestions: none

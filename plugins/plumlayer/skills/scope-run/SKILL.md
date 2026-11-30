@@ -256,7 +256,10 @@ that relaxes any one of them reproduces a measured, named failure.
    and never a package header, and a row whose only fitting name is its trade's, its package's
    or a whole manual section's holds more than one piece of work and is written as a row for
    each, while a name the tests give a kind, a group, a family or a system is never such a
-   name. A general note that states only the standards a trade's work meets makes no row. Where the reader or the reviewer cannot tell how finely the work in
+   name. A general note that states only the standards a trade's work meets makes no row: the
+   window 1 and 2 readers name it on their `standards:` report line, the package's standard
+   lines unit cites it on the package's rows whose work it governs once every sheet is read, and
+   the manual parts compare it with the section for the same work. Where the reader or the reviewer cannot tell how finely the work in
    front of it splits, and neither the set nor a rule of its mandates settles it, it creates at best
    judgment and names it on its `grain questions:` report line, which the closing report carries
    to the user; how finely our own scope sheet splits is ours to settle, and nobody on
@@ -730,7 +733,9 @@ record files, never recorded as project entries:
   line of it says a page was read or a search was run. Audience: agent, and
   `fold.md` feeds the closing report, so whatever crosses from it into that becomes user-facing at
   the crossing and is translated there. `reports/close-ids.txt` is the closing report's calls for
-  its copy agent, written by `close_report.py ids` (Audience: agent).
+  its copy agent, written by `close_report.py ids` (Audience: agent). `general_notes.py` reads
+  the window 1 and 2 readers' `standards:` lines here, and in `confirmed/` where a report is not
+  whole, for each standard lines unit and manual part.
 - `closing-report.md`: the closing report, written whole by `close_report.py write` at stage 9, or
   when the run stops early, headed as a run that stopped. Audience: user.
 - `plan/close/`: byte-for-byte copies of the closing report's lookups, the Question counts, a fresh
@@ -743,8 +748,8 @@ record files, never recorded as project entries:
 - `confirmed/`: one file per read the runner verified off the reader's returned message because
   the report file was not whole, `<unit id>.read-<k>.md`, written by the report script before
   that read's closing append: the `updated subjects:`, `questions raised ids:` and `questions
-  replied ids:` the runner's check confirmed, and the `trades touched:` catalog ids as the reader
-  reported them. It is the runner's record of its own check, not a report, and no line of it says
+  replied ids:` the runner's check confirmed, and the `trades touched:` catalog ids and the
+  `standards:` notes as the reader reported them. It is the runner's record of its own check, not a report, and no line of it says
   a page was read. A later runner of the unit merges that read's lists from it, and writes the
   unit's `touched` trades lines off it after a stop, where no whole report of the read is on file,
   and ignores it where the read has no `verified` line. Audience: agent.
@@ -809,11 +814,18 @@ The run executes at three levels. Each level is a separate agent context, bounde
   order. Each writes its report to `reports/` and ends.
 - **The manual reader** (the plugin's `scope-manual-reader` agent, one fresh instance per manual
   part) reads the pages of a package's manual sections the plan gives one manual part, before the
-  package's review, and records what they put in the package's scope. Each writes its report to
+  package's review, and records what they put in the package's scope, comparing each general
+  note that states only a standard with the section for its work. Each writes its report to
   `reports/` and ends.
 - **The standard lines writer** (the plugin's `scope-standard-lines` agent, one fresh instance per
-  package) writes the package's standard lines after its manual parts and before its review. Each
-  writes its report to `reports/` and ends.
+  package) writes the package's standard lines after its manual parts and before its review, and
+  cites each general note that states only a standard on the package's rows whose work it
+  governs. A row a package review creates, or another package's manual part creates on this
+  package's trade, after the package's standard lines unit has run does not get the note: the
+  run leaves that gap. Two more are left the same way: the notes of a window 1 or 2 sheet the
+  estimator asks to read again after window 3 reach no row and no comparison, and the rows a
+  later run on an addendum creates never get the earlier set's notes, since each run reads only
+  its own run folder. Each writes its report to `reports/` and ends.
 
 Handoff is by file and record, never by inlined text. A dispatch at any level carries only
 pointers: the project id, the window, the pass or unit id, the run folder path, and the page or
@@ -1848,8 +1860,11 @@ that was skipped has none, and a window 3 that planned no review has none:
    like any review, so the prefixes it prints for the pass carry them, and the record script
    refuses a count that leaves one out. You never read a manual section yourself, and never send an agent
    to read one outside the plan. Each manual part records what its pages put in scope and says
-   what it left on its section lines; each standard lines unit writes the lines whose condition it
-   finds on this job's own drawings or manual, each cited to where it found it; each review takes
+   what it left on its section lines, and compares each general note that states only a standard
+   with the section for its work, raising a Question where the two ask for different work; each
+   standard lines unit writes the lines whose condition it finds on this job's own drawings or
+   manual, each cited to where it found it, and cites each such general note on the package's
+   rows whose work it governs; each review takes
    what the parts left through a script, settles its package's headings, two rows or more under
    each unless the package holds one row in all, in the order the work is built, or on the general requirements package in the order of
    its seven headings, and puts the rows under every heading in the order the estimator reads the
@@ -2266,10 +2281,11 @@ questions replied ids: <the id of every Question replied to, or "none">
 questions linked: <the id of every Question raised or replied to + the subject of every row it was cited on, one Question per line, or "none">
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades: <trade id + item count, one per trade>
-trades touched: <the catalog id of every pre-existing row the reader updated or newly cited, and of every trade a Question it raised names, one per line, or "none">
+trades touched: <the catalog id of every pre-existing row the reader updated or newly cited, and of every trade a Question it raised names or its `standards:` line names, one per line, or "none">
 definitions kinds added: <kinds, or "none">
 schedules under rows: <each kind the reader put under a row + that row's subject, one per line, or "none">
 sheet readings written: <sheet number, one per sheet whose reading was recorded, or "none">
+standards: <each general note that states only the standards a trade's work meets, one per line, as `<sheet> p<page> of <fileId> | box <x0> <y0> <x1> <y1> | trades <catalog ids> | standard: <...> | governs: <the kind of work> | cited on: <subjects, or none>`, or "none">
 anomalies: <one line each, with sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, with sheet and page, or "none">
 door-owned suggestions: <one line each, or "none">
