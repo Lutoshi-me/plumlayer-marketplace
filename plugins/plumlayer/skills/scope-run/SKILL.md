@@ -1825,7 +1825,10 @@ that was skipped has none, and a window 3 that planned no review has none:
    stage A, and every pass after the first after the first too. The manual plan is made once: from
    the window's first `dispatch 3` line on, a replan adds, moves and divides no manual page, and
    lists what changed since under `Manual sections not read` with its reason, a section added to a
-   package, a package deleted with pages still owed, a part read twice and not confirmed. Read
+   package, a package deleted with pages still owed, a part read twice and not confirmed. Each
+   pass of manual parts and standard lines keeps its units from then on too: a deleted package's
+   units leave their pass, a pass already recorded stays recorded, and a package added later takes
+   a new pass, so no page is named twice. Read
    back only its bounds line. Where it refuses because the section list reads truncated, stop,
    saying the manual has more sections than one read returns, so no manual reading can be planned;
    where it refuses because window 3 of this run folder was started under an earlier plugin, stop
@@ -1875,7 +1878,9 @@ that was skipped has none, and a window 3 that planned no review has none:
 3. **Keep the rest for the closing report.** Between passes you say only each pass's one line.
    The manual pages each manual part read, each pair of rows a review found carrying the same
    work, combined or left, and each section the read plan lists under Manual sections not read go
-   to the closing report, which reads them off the run folder.
+   to the closing report, which reads them off the run folder. It counts the pages read for a
+   package deleted later among the manual pages read, and says they were read for a package no
+   longer on the job, by its name.
 
 4. **Close the window.** Where every pass is finished, close with a boundary runner, then run the
    index once more (stage 5, steps 1 to 4) so the rows the reviews created carry every sheet too,

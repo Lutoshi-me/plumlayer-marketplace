@@ -819,11 +819,12 @@ them is ever trimmed.
       the reason it prints, and you read none of it through.
     - Each `left` item, a requirement or qualification a part read and did not write, with its
       row and why: open its page and write it under the manual reader's bullet for its kind,
-      read where it lives with one `Grep` on `scope-manual-reader.md` for the bullet's first words
-      and one `Read` of that bullet, and name it on your `left by the parts:` line with how it
-      ended, `written <subject>` or `not written, <why>`, the second also on `not written:`. A
-      cost item of a Division 01 section is written by the manual reader's mandate 13, read the
-      same way.
+      read where it lives. Find that bullet with one `Grep` for
+      `^    - [A-Z]|^1[23]\. [A-Z]|^## How you read` on `scope-manual-reader.md`, and `Read` the
+      bullet for the item's kind from its line to the line before the next line found; a cost item
+      of a Division 01 section is written by the manual reader's mandate 13, read the same way.
+      Name the item on your `left by the parts:` line with how it ended, `written <subject>` or
+      `not written, <why>`, the second also on `not written:`.
     - Each row you create on a package with manual sections: before you write it, run one
       `kind: document` search for the row's product, inside mandate 3's fifty, and open the page
       it finds, since a requirement on that product no part could place, its row not yet

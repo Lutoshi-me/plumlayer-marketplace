@@ -23312,9 +23312,10 @@ def _repair_w6(plugin_path: Path, root: Path) -> list[str]:
             errors.append(f"W6 {scenario}: the replan refused: {err}")
             continue
         after = {p: run.units(p) for p in run.passes()}
+        # The passes of manual parts and standard lines are frozen with the chains: no unit moves pass.
         moved = [u for p in after for u in after[p] for q in stage_a if u in before[q] and q != p]
-        if not moved:
-            errors.append(f"W6 {scenario}: the fixture shifted no unit, so it proves nothing: {after}")
+        if moved:
+            errors.append(f"W6 {scenario}: the replan moved {', '.join(moved)} to another pass: {after}")
         plan_text = (run.where / "read-plan.md").read_text(encoding="utf-8")
         planned_part, not_read = plan_text.split("## Manual sections not read", 1) if "## Manual sections not read" in plan_text else (plan_text, "")
         done, _skipped = run.plan_mod.settled_units(run.where / "ledger.md", 3)
@@ -23344,9 +23345,10 @@ def _repair_w6(plugin_path: Path, root: Path) -> list[str]:
                 if len(oks) != 1:
                     errors.append(f"W6 {scenario}: {unit} verified ok {len(oks)} times, not once")
         report, _short = run.close()
-        if "and 70 pages of the project manual" not in report:
-            errors.append(f"W6 {scenario}: the closing report does not count the two packages' 70 pages once: "
-                          f"{report.split('## What', 1)[0][-400:]}")
+        # The two packages' 70 pages, and the 26 read for the doors package before it was deleted.
+        if "and 96 pages of the project manual, 26 of them for Invented doors, a package no longer on the job." not in report:
+            errors.append(f"W6 {scenario}: the closing report does not count the 96 pages read once, 26 of them for "
+                          f"the deleted package: {report.split('## What', 1)[0][-400:]}")
     return errors
 
 
@@ -23410,7 +23412,8 @@ def check_slim_review_repair(plugin_path: Path, marketplace_root: Path) -> Resul
         "runner's check would refuse never read as ok; W5 the whole of window 3 once from the plan to the closing "
         "report, the standard lines unit's owed second read, a read of mandate 15 alone, and the standard lines "
         "dispatch counted by check 22; W6 a replan after stage A was dispatched with a package deleted, partway and "
-        "with one pass recorded, every pass named and finished and every unit verified once; W7 the manual reader's "
+        "with one pass recorded, no unit moving pass, every pass named and finished, every unit verified once and the "
+        "pages read for the deleted package counted and named; W7 the manual reader's "
         "read of the both-sources bullet ending at a pinned line; bound: invented run folders, the runner's and "
         "readers' steps simulated, not a live run"
     )
@@ -24547,7 +24550,11 @@ def _three_z3(plugin_path: Path) -> list[str]:
 # Windows checkout writes them and ripgrep reads them.
 _THREE_MANDATES_GREP = r"^## The mandates|^[0-9]+\. [A-Z]"
 _THREE_GREPS: dict[str, dict[str, tuple[str, ...]]] = {
-    "scope-reviewer.md": {_THREE_MANDATES_GREP: ("scope-reader.md",)},
+    "scope-reviewer.md": {
+        _THREE_MANDATES_GREP: ("scope-reader.md",),
+        # The manual reader's bullets of its mandate 12, its mandates 12 and 13, and the heading after them.
+        r"^    - [A-Z]|^1[23]\. [A-Z]|^## How you read": ("scope-manual-reader.md",),
+    },
     "scope-manual-reader.md": {
         _THREE_MANDATES_GREP: ("scope-reader.md", "scope-reviewer.md"),
         r"^   (What is yours is the trade|- WORK THE MANUAL NEVER NAMES\.|- NEVER A GC MATTER)": ("scope-reviewer.md",),
@@ -24596,8 +24603,27 @@ def _three_branches(pattern: str) -> list[str]:
     return out
 
 
+# The files whose every `Grep` the table holds: each mention either gives its pattern after `for`, as
+# the table's reading finds it, or reads "the same `Grep`", one already given.
+_THREE_GREP_GUARDED = ("scope-reviewer.md", "scope-manual-reader.md", "scope-standard-lines.md")
+
+
+def _three_unpinned_greps(name: str, text: str) -> list[str]:
+    """Each `Grep` a guarded file tells an agent to run whose pattern the table's reading cannot find."""
+    out = []
+    for found in re.finditer(r"`Grep`", text):
+        same = re.search(r"\bthe same\s+$", text[max(0, found.start() - 20):found.start()]) is not None
+        if _THREE_GREP_RE.match(text, found.start()) is None and not same:
+            line = text.count("\n", 0, found.start()) + 1
+            out.append(f"Z4: {name} line {line} tells an agent to run a `Grep` with no pattern the check can find: "
+                       f"{' '.join(text[found.start():found.start() + 90].split())!r}")
+    return out
+
+
 def _three_z4_errors(texts: dict[str, str], shipped: dict[str, str]) -> list[str]:
     errors: list[str] = []
+    for name in _THREE_GREP_GUARDED:
+        errors += _three_unpinned_greps(name, shipped[name])
     for name, text in shipped.items():
         found = _three_greps_in(text)
         table = _THREE_GREPS.get(name, {})
@@ -24637,6 +24663,12 @@ def _three_z4(plugin_path: Path) -> list[str]:
             "for `^## The mandates|^[0-9]+\\. [A-Z]`", "for `^## The mandates|^[0-9]+\\. [A-Z]|^   NOTES\\. `", 1)}),
         "a bound line its pattern no longer finds": dict(shipped, **{"scope-reviewer.md": shipped["scope-reviewer.md"].replace(
             "\n    - A row the sheets and the manual both define.", "\n    - A row the sheets and the manual both define", 1)}),
+        # The review's search for the manual reader's bullet as it read before it had a pattern.
+        "the bullet's search by its first words put back": dict(shipped, **{"scope-reviewer.md": re.sub(
+            r"one `Grep` for\s+`\^    - \[A-Z\]\|\^1\[23\]\\\. \[A-Z\]\|\^## How you read` on `scope-manual-reader\.md`",
+            "one `Grep` on `scope-manual-reader.md` for the bullet's first words", shipped["scope-reviewer.md"], count=1)}),
+        "a search with no pattern added to the manual reader": dict(shipped, **{"scope-manual-reader.md":
+            shipped["scope-manual-reader.md"] + "\nFind it with one `Grep` on that file for its first words.\n"}),
     }
     for label, broken in breaks.items():
         if broken == shipped or not _three_z4_errors(broken, broken):
@@ -24678,7 +24710,9 @@ def check_slim_review_repair_3(plugin_path: Path, marketplace_root: Path) -> Res
         f"{_THREE_HONEST_CITATIONS}, its rows and `cite_source` bounds above the measured run, two lower bounds refused; Z4 "
         f"{sum(len(t) for t in _THREE_GREPS.values())} Grep patterns the shipped texts give, found in the text and held "
         "to the table both ways, none using `$`, every branch matching the same lines of its file with LF and CRLF "
-        "endings, three breaks refused; bound: invented run folders and the definitions' text, not a live run"
+        "endings, every `Grep` of the review, the manual part and the standard lines unit giving its pattern or "
+        "reading the same `Grep`, five breaks refused; bound: invented run folders and the definitions' text, not a "
+        "live run"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
 
@@ -28222,6 +28256,661 @@ def check_removal_asked(plugin_path: Path, marketplace_root: Path) -> Result:
     ))
 
 
+# --------------------------------------------------------------------------- #
+# Check: what the reports say after window 3 is planned again
+# --------------------------------------------------------------------------- #
+#
+# After a package was deleted partway through window 3, the plan packed the passes of manual parts
+# and standard lines again, so a pass already read and recorded took another number, was recorded
+# again, and the chat named its pages twice; a package added later went into a pass already
+# recorded; a part skipped in its pass and asked for again sat in another pass, so the run stopped;
+# the closing report left out the pages read for the deleted package; and a pass recorded again
+# after one of its parts was read again named every part's pages again. The passes are now kept with
+# the chains from the window's first dispatch, the plan file keeps each package's name, and a pass
+# recorded again names only what was read and checked since its last record. Each arm runs the
+# shipped scripts over invented run folders, every ledger line through `ledger.py`.
+
+_REPLAN_PACKAGES = [
+    {"id": "pkg-x", "tradeCode": "08 10 00", "name": "Invented doors", "manualSections": ["081000"]},
+    {"id": "pkg-y", "tradeCode": "09 29 00", "name": "Invented gypsum board", "manualSections": ["092900"]},
+    {"id": "pkg-z", "tradeCode": "09 65 00", "name": "Invented resilient flooring", "manualSections": ["096500"]},
+]
+# Doors 40 pages, five parts and its standard lines unit; gypsum board 30, four and one; flooring 20,
+# three and one. Doors and flooring share the first pass, gypsum board takes the second.
+_REPLAN_SECTIONS = [_repair_section("081000", 1, 40), _repair_section("092900", 101, 30), _repair_section("096500", 201, 20)]
+_REPLAN_SPAN_RE = re.compile(r"\b[0-9]{6} pages [0-9]+ to [0-9]+ for Invented [a-z ]*[a-z]")
+_REPLAN_PURPOSE = "read the invented manual pages"
+
+
+def _replan_run(plugin_path: Path, root: Path, label: str) -> _RepairRun:
+    return _RepairRun(plugin_path, root, f"replan-{label}", _REPLAN_PACKAGES, _REPLAN_SECTIONS)
+
+
+def _replan_label(run: _RepairRun, unit: str) -> str:
+    """The package's name, which the runner writes after a window 3 note's kind."""
+    for raw in (run.where / "read-plan.md").read_text(encoding="utf-8").splitlines():
+        found = re.match(rf"^[1-9][0-9]*\. {re.escape(unit)}: (.+?), trade ", raw.strip())
+        if found:
+            return found.group(1)
+    raise AssertionError(f"{unit} is on no line of the read plan")
+
+
+def _replan_skip(run: _RepairRun, pass_id: str, unit: str, reads: int = 2) -> None:
+    """A unit's reads failing their check, then the runner's skip note, as a runner writes them."""
+    label = _replan_label(run, unit)
+    if reads == 2:
+        run.append(f"dispatch 3 {pass_id} {unit} sheets none purpose {_REPLAN_PURPOSE}",
+                   f"verified 3 {pass_id} {unit} {_REPAIR_OK} result mismatch",
+                   f"note 3 {pass_id} {unit} deviation {label} created 0 under the prefix, reader created 1, read 1")
+    run.append(f"dispatch 3 {pass_id} {unit} sheets none purpose {_REPLAN_PURPOSE}",
+               f"note 3 {pass_id} {unit} deviation {label} no report, read {reads}",
+               f"note 3 {pass_id} {unit} unread {label} read {reads} times, not read again")
+    run.report_mod.write_trades(run.where, pass_id, unit, "none\n")
+
+
+def _replan_finish(run: _RepairRun, pass_id: str, errors: list[str], label: str,
+                   upto: int | None = None, skip: tuple[str, ...] = ()) -> None:
+    """The runner over a pass: each unit not settled read and checked, or skipped, up to `upto` units."""
+    done, skipped = run.plan_mod.settled_units(run.where / "ledger.md", 3)
+    for number, unit in enumerate(run.units(pass_id)):
+        if upto is not None and number >= upto:
+            return
+        if unit in done or unit in skipped:
+            continue
+        if unit in skip:
+            _replan_skip(run, pass_id, unit)
+            continue
+        kind = run.unit_of(unit)["kind"]
+        report = (_repair_part_report(run, unit) if kind == "manual" else
+                  _whole_review_report(unit) if kind == "standard lines" else
+                  _repair_review_report(run.report_mod, unit, "An invented package", "09 99 99"))
+        code, out = run.settle(pass_id, unit, report, _REPLAN_PURPOSE)
+        if code != 0:
+            errors.append(f"{label}: the runner's check refuses {unit}: {out}")
+
+
+def _replan_record(run: _RepairRun, pass_id: str, errors: list[str], label: str) -> str:
+    code, out, err = run.record(pass_id)
+    if code != 0 or "lead-verified yes" not in out:
+        errors.append(f"{label}: the record of {pass_id} did not land: {code} {out} {err}")
+    return out
+
+
+def _replan_drive(run: _RepairRun, errors: list[str], label: str) -> dict[str, list[str]]:
+    """Every pass the listing starts, read and recorded, until none is left: each record's output by pass."""
+    said: dict[str, list[str]] = {}
+    for _turn in range(12):
+        starting = run.start_now()
+        if not starting:
+            break
+        for pass_id in starting:
+            _replan_finish(run, pass_id, errors, label)
+            said.setdefault(pass_id, []).append(_replan_record(run, pass_id, errors, label))
+    if "to dispatch: none" not in run.listing():
+        errors.append(f"{label}: the window does not finish: {run.listing()[-400:]}")
+    return said
+
+
+def _replan_spans(run: _RepairRun, review: str, name: str) -> list[str]:
+    """Each span a package's parts read, as the record names it."""
+    return [f"{span['code']} pages {span['fromPage']} to {span['toPage']} for {name}"
+            for unit in run.chains().get(review, []) for span in unit.get("sections", [])]
+
+
+def _replan_chat(outputs: list[str]) -> list[str]:
+    """The spans named on the lines the lead says as each pass is recorded."""
+    return [span for out in outputs for line in out.splitlines() if not line.startswith(("pass:", "short:"))
+            for span in _REPLAN_SPAN_RE.findall(line)]
+
+
+def _replan_passes(run: _RepairRun) -> dict[str, list[str]]:
+    return {pass_id: run.units(pass_id) for pass_id in run.passes()}
+
+
+def _replan_listed(run: _RepairRun, pass_id: str) -> str:
+    return next((l for l in run.listing().splitlines() if l.startswith(f"{pass_id}: ")), "")
+
+
+def _replan_once(spans: list[str], wanted: list[str], label: str) -> list[str]:
+    """Every wanted span named exactly once, and no span named twice."""
+    errors = [f"{label}: {span} is named {spans.count(span)} times in the chat, not once" for span in wanted
+              if spans.count(span) != 1]
+    errors += [f"{label}: {span} is named {spans.count(span)} times in the chat" for span in dict.fromkeys(spans)
+               if spans.count(span) > 1 and span not in wanted]
+    return errors
+
+
+def _replan_by_trade(before: dict[str, list[str]], trade: str) -> str:
+    return next(p for p, units in before.items() if "-M" in p and any(u.startswith(f"i1-rev-{trade}-") for u in units))
+
+
+def _replan_r1(plugin_path: Path, root: Path) -> tuple[list[str], _RepairRun | None]:
+    """The gypsum board pass recorded, four of the doors parts read, doors deleted, the window finished."""
+    errors: list[str] = []
+    run = _replan_run(plugin_path, root, "r1")
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R1: the plan refused: {err}"], None
+    before = _replan_passes(run)
+    gypsum, doors = _replan_by_trade(before, "092900"), _replan_by_trade(before, "081000")
+    if gypsum == doors:
+        return [f"R1: the fixture puts gypsum board and doors in one pass: {before}"], None
+    _replan_finish(run, gypsum, errors, "R1")
+    said = [_replan_record(run, gypsum, errors, "R1")]
+    _replan_finish(run, doors, errors, "R1", upto=4)
+    code, _out, err = run.plan(_REPLAN_PACKAGES[1:])
+    if code != 0:
+        return errors + [f"R1: the replan refused: {err}"], None
+    after = _replan_passes(run)
+    if after.get(gypsum) != before[gypsum]:
+        errors.append(f"R1: the gypsum board pass {gypsum} did not keep its id and its units: {after}")
+    if "summed yes" not in _replan_listed(run, gypsum):
+        errors.append(f"R1: the recorded gypsum board pass does not read summed yes: {_replan_listed(run, gypsum)!r}")
+    driven = _replan_drive(run, errors, "R1")
+    if gypsum in driven:
+        errors.append(f"R1: the gypsum board pass {gypsum} was recorded again after the replan")
+    said += [out for outs in driven.values() for out in outs]
+    wanted = (_replan_spans(run, "i1-rev-092900-1", "Invented gypsum board")
+              + _replan_spans(run, "i1-rev-096500-1", "Invented resilient flooring"))
+    errors += _replan_once(_replan_chat(said), wanted, "R1")
+    return errors, run
+
+
+def _replan_r2(plugin_path: Path, root: Path) -> tuple[list[str], _RepairRun | None]:
+    """The doors and flooring pass recorded whole, then doors deleted and the window finished."""
+    errors: list[str] = []
+    run = _replan_run(plugin_path, root, "r2")
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R2: the plan refused: {err}"], None
+    before = _replan_passes(run)
+    shared = _replan_by_trade(before, "081000")
+    if not any(u.startswith("i1-rev-096500-") for u in before[shared]):
+        return [f"R2: the fixture does not put doors and flooring in one pass: {before}"], None
+    _replan_finish(run, shared, errors, "R2")
+    said = [_replan_record(run, shared, errors, "R2")]
+    code, _out, err = run.plan(_REPLAN_PACKAGES[1:])
+    if code != 0:
+        return errors + [f"R2: the replan refused: {err}"], None
+    after = _replan_passes(run)
+    flooring = [u for u in before[shared] if u.startswith("i1-rev-096500-")]
+    if after.get(shared) != flooring:
+        errors.append(f"R2: the recorded pass {shared} does not hold the flooring units alone after the replan: {after}")
+    listed = _replan_listed(run, shared)
+    if "summed yes" not in listed or shared in run.listing().split("to dispatch:", 1)[-1].splitlines()[0]:
+        errors.append(f"R2: the recorded pass {shared} is offered again: {listed!r}")
+    driven = _replan_drive(run, errors, "R2")
+    if shared in driven:
+        errors.append(f"R2: the recorded pass {shared} was recorded again after the replan")
+    said += [out for outs in driven.values() for out in outs]
+    wanted = (_replan_spans(run, "i1-rev-092900-1", "Invented gypsum board")
+              + _replan_spans(run, "i1-rev-096500-1", "Invented resilient flooring")
+              + _replan_spans(run, "i1-rev-081000-1", "Invented doors"))
+    errors += _replan_once(_replan_chat(said), wanted, "R2")
+    return errors, run
+
+
+def _replan_r3(plugin_path: Path, root: Path) -> list[str]:
+    """Two packages added after every pass of manual parts and standard lines was recorded."""
+    errors: list[str] = []
+    run = _replan_run(plugin_path, root, "r3")
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R3: the plan refused: {err}"]
+    before = _replan_passes(run)
+    stage_a = [p for p in before if "-M" in p]
+    for pass_id in stage_a:
+        _replan_finish(run, pass_id, errors, "R3")
+        _replan_record(run, pass_id, errors, "R3")
+    added = [
+        {"id": "pkg-p", "tradeCode": "09 91 00", "name": "Invented painting", "manualSections": []},
+        {"id": "pkg-y2", "tradeCode": "09 29 00", "name": "Invented gypsum board two", "manualSections": []},
+    ]
+    code, _out, err = run.plan(_REPLAN_PACKAGES + added)
+    if code != 0:
+        return errors + [f"R3: the replan refused: {err}"]
+    after = _replan_passes(run)
+    for pass_id in stage_a:
+        if after.get(pass_id) != before[pass_id]:
+            errors.append(f"R3: the recorded pass {pass_id} changed: {before[pass_id]} became {after.get(pass_id)}")
+        if "summed yes" not in _replan_listed(run, pass_id):
+            errors.append(f"R3: the recorded pass {pass_id} is not finished: {_replan_listed(run, pass_id)!r}")
+    late = ["i1-rev-099100-1s-1", "i1-rev-092900-2s-1"]
+    if sorted(after.get("i1-W3-M3", [])) != sorted(late):
+        errors.append(f"R3: the added packages' standard lines units are not in a new pass i1-W3-M3: {after}")
+    else:
+        waits = run.lead_mod._read_plan(run.where / "read-plan.md", 3, "i1-W3-M3")["fields"].get("starts after")
+        gypsum = _replan_by_trade(before, "092900")
+        if waits != gypsum:
+            errors.append(f"R3: the new pass holding a second gypsum board package does not wait for {gypsum}: {waits!r}")
+    return errors
+
+
+def _replan_r4(plugin_path: Path, root: Path) -> list[str]:
+    """A gypsum board part skipped, doors deleted, window 3 complete, the part asked for again."""
+    errors: list[str] = []
+    run = _replan_run(plugin_path, root, "r4")
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R4: the plan refused: {err}"]
+    before = _replan_passes(run)
+    gypsum, doors = _replan_by_trade(before, "092900"), _replan_by_trade(before, "081000")
+    part = before[gypsum][1]
+    _replan_finish(run, gypsum, errors, "R4", skip=(part,))
+    _replan_record(run, gypsum, errors, "R4")
+    _replan_finish(run, doors, errors, "R4")
+    _replan_record(run, doors, errors, "R4")
+    code, _out, err = run.plan(_REPLAN_PACKAGES[1:])
+    if code != 0:
+        return errors + [f"R4: the replan refused: {err}"]
+    _replan_drive(run, errors, "R4")
+    run.append("phase: index built unmatchedTag 0 codeNoLocation 0", "phase: window 3 complete units 9 created 0")
+    code, out, err = _run_script_main(run.lead_mod, ["reread", str(run.where), part])
+    if code != 0 or out != f"granted {part} read 3; at the end":
+        errors.append(f"R4: the skipped gypsum board part is not granted at the end: {code} {out!r} {err!r}")
+    code, _out, err = run.plan()
+    if code != 0:
+        errors.append(f"R4: window 3 is not planned again with the same files: {err}")
+    code, out, err = _run_script_main(run.lead_mod, ["reread", str(run.where), "--due", "--plan", str(run.where / "read-plan.md")])
+    if code != 0 or not any(line.startswith("checked: ") for line in out.splitlines()):
+        errors.append(f"R4: the plan made again does not keep the part in the pass that skipped it: {code} {out!r} {err!r}")
+    return errors
+
+
+def _replan_r5(r1: _RepairRun | None, r2: _RepairRun | None, close_mod) -> list[str]:
+    """The closing report counts and names the pages read for the deleted package."""
+    errors: list[str] = []
+    if r1 is None or r2 is None:
+        return ["R5: R1 or R2 did not run to its end"]
+    report, _short = r1.close()
+    for wanted in (
+        "and 84 pages of the project manual, 34 of them for Invented doors, a package no longer on the job.",
+        "- Invented doors, a package no longer on the job: 081000 pages 1 to 10, 081000 pages 11 to 18, "
+        "081000 pages 19 to 26, 081000 pages 27 to 34",
+        "Section 081000 pages 35 to 40 for Invented doors: no unit read it, because its package was deleted.",
+    ):
+        if wanted not in report:
+            errors.append(f"R5: the R1 closing report does not read {wanted!r}")
+    report, _short = r2.close()
+    if "and 90 pages of the project manual, 40 of them for Invented doors, a package no longer on the job." not in report:
+        errors.append(f"R5: the R2 closing report does not count the doors package's 40 pages: "
+                      f"{report.split('## What', 1)[0][-300:]}")
+    path = r2.where / "plan" / "window-3.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for chain in data["chains"]:
+        if chain["packageId"] == "pkg-x":
+            chain.pop("name", None)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    report, _short = r2.close()
+    for wanted in ("and 90 pages of the project manual, 40 of them for a package no longer on the job.",
+                   "- A package no longer on the job: 081000 pages 1 to 10"):
+        if wanted not in report:
+            errors.append(f"R5: with no name kept, the closing report does not read {wanted!r}")
+    said = getattr(close_mod, "_gone_pages_said", None)
+    several = said([("Invented doors", 50), ("Invented signage", 12)]) if said else None
+    if several != ", 50 of them for Invented doors and 12 for Invented signage, packages no longer on the job":
+        errors.append(f"R5: two deleted packages read {several!r}")
+    return errors
+
+
+def _replan_r6(plugin_path: Path, root: Path) -> list[str]:
+    """The kept passes: written on every run, the same bytes twice, each broken shape refused in one line."""
+    errors: list[str] = []
+
+    def frozen(label: str) -> tuple[_RepairRun, dict]:
+        run = _replan_run(plugin_path, root, f"r6-{label}")
+        run.plan()
+        first = run.passes()[0]
+        run.append(f"dispatch 3 {first} {run.units(first)[0]} sheets none purpose {_REPLAN_PURPOSE}")
+        run.plan()
+        return run, json.loads((run.where / "plan" / "window-3.json").read_text(encoding="utf-8"))
+
+    def files(run: _RepairRun) -> dict[str, bytes]:
+        return {name: (run.where / name).read_bytes() for name in ("read-plan.md", "plan/window-3.json")}
+
+    run, data = frozen("kept")
+    kept = data.get("stageA")
+    passes = [p for p in run.passes() if "-M" in p]
+    if not isinstance(kept, list) or [entry.get("id") for entry in kept] != passes \
+            or any(entry.get("units") != run.units(entry.get("id")) for entry in kept):
+        errors.append(f"R6: the plan file does not keep the passes as planned: {kept!r}")
+    if not all(chain.get("name") for chain in data.get("chains", [])):
+        errors.append("R6: a chain of a package with a name keeps none")
+    once = files(run)
+    run.plan()
+    if files(run) != once:
+        errors.append("R6: a second plan with nothing changed wrote other bytes")
+    run.plan(_REPLAN_PACKAGES[1:])
+    once = files(run)
+    run.plan()
+    if files(run) != once:
+        errors.append("R6: a second plan after a package was deleted wrote other bytes")
+    if not isinstance(kept, list) or len(kept) < 2 or len(kept[0]["units"]) != 10:
+        return errors + [f"R6: the fixture does not keep a full first pass and a second: {kept!r}"]
+
+    def moved_dispatched(entries: list[dict]) -> None:
+        # The first pass's first unit, dispatched there, put in the second pass instead.
+        entries[1]["units"].append(entries[0]["units"].pop(0))
+
+    for label, change, wanted in (
+        ("one unit in two passes", lambda entries: entries[1]["units"].append(entries[0]["units"][1]), "is in passes"),
+        ("a unit no chain holds", lambda entries: entries[1]["units"].append("i1-rev-999999-1c-1"), "which no chain holds"),
+        ("a wait on a later pass", lambda entries: entries[0]["waits"].append(entries[1]["id"]), "which is not a pass before it"),
+        ("a pass id given twice", lambda entries: entries[1].update(id=entries[0]["id"]), "is given twice"),
+        ("a pass id of another shape", lambda entries: entries[1].update(id="i1-W3-Q2"), "carries no pass id of the shape"),
+        ("a pass id under another run's tag", lambda entries: entries[1].update(id="i7-W3-M2"), "carries no pass id of the shape"),
+        # Ten units in the first pass, one of them dispatched: one more never sent makes eleven planned.
+        ("a pass over the units a pass holds",
+         lambda entries: entries[0]["units"].append(entries[1]["units"].pop()),
+         "units still planned, over the 10 a pass holds"),
+        ("a pass two over the units a pass holds",
+         lambda entries: entries[0]["units"].extend([entries[1]["units"].pop(), entries[1]["units"].pop()]),
+         "units still planned, over the 10 a pass holds"),
+        ("a dispatched unit put in another pass", moved_dispatched, "which the ledger dispatched in pass"),
+        ("a dispatched unit put in no pass", lambda entries: entries[0]["units"].pop(0), "in no pass"),
+    ):
+        broken, data = frozen(re.sub(r"[^a-z]+", "-", label))
+        change(data["stageA"])
+        (broken.where / "plan" / "window-3.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        held = files(broken)
+        code, _out, err = broken.plan()
+        if code != 1 or wanted not in err or len(err.strip().splitlines()) != 1:
+            errors.append(f"R6: {label} is not refused in one line naming {wanted!r}: exit {code}, {err[:300]!r}")
+        elif files(broken) != held:
+            errors.append(f"R6: the refusal of {label} wrote a file")
+
+    # A plan file with no kept passes has them rebuilt off the ledger's dispatch lines: every unit
+    # dispatched in its pass, so they come back as planned; and with the doors package deleted on
+    # that same run, the gypsum board pass still keeps its id and units.
+    for label, packages in (("rebuilt", None), ("rebuilt-with-a-deletion", _REPLAN_PACKAGES[1:])):
+        bare, data = frozen(label)
+        for entry in data["stageA"]:
+            for unit in entry["units"]:
+                bare.append(f"dispatch 3 {entry['id']} {unit} sheets none purpose {_REPLAN_PURPOSE}")
+        data.pop("stageA", None)
+        (bare.where / "plan" / "window-3.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        code, _out, err = bare.plan(packages)
+        written = json.loads((bare.where / "plan" / "window-3.json").read_text(encoding="utf-8")).get("stageA")
+        if code != 0 or written != kept:
+            errors.append(f"R6: a plan file with no kept passes, {label}, is not rebuilt off the dispatch lines: "
+                          f"exit {code}, {err[:200]!r}, {written!r}")
+        gypsum = next((entry for entry in kept if entry["units"][0].startswith("i1-rev-092900-")), None)
+        if gypsum and _replan_passes(bare).get(gypsum["id"]) != gypsum["units"]:
+            errors.append(f"R6: {label}, the gypsum board pass {gypsum['id']} does not keep its units: "
+                          f"{_replan_passes(bare)}")
+
+    # A folder an earlier plugin repacked after a deletion: four doors parts read in the first pass,
+    # the first gypsum board part read and the second failing in the second, then doors deleted and
+    # gypsum board and flooring read in the first pass. Rebuilt off the dispatch lines, the first
+    # pass holds twelve units, four of them the deleted package's and every one dispatched, so
+    # every plan run after it is planned, not refused.
+    old = _replan_run(plugin_path, root, "r6-old-repack")
+    old.plan()
+    planned = _replan_passes(old)
+    doors, gypsum_pass = _replan_by_trade(planned, "081000"), _replan_by_trade(planned, "092900")
+    second = planned[gypsum_pass][1]
+    _replan_finish(old, gypsum_pass, errors, "R6", upto=1)
+    old.append(f"dispatch 3 {gypsum_pass} {second} sheets none purpose {_REPLAN_PURPOSE}",
+               f"verified 3 {gypsum_pass} {second} {_REPAIR_OK} result mismatch")
+    _replan_finish(old, doors, errors, "R6", upto=4)
+    path = old.where / "plan" / "window-3.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("stageA", None)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    flooring = [unit for unit in planned[doors] if unit.startswith("i1-rev-096500-")]
+    for unit in planned[gypsum_pass][1:] + flooring:
+        kind = old.unit_of(unit)["kind"]
+        report = _repair_part_report(old, unit) if kind == "manual" else _whole_review_report(unit)
+        old.settle(doors, unit, report, _REPLAN_PURPOSE)
+    for run_number in (1, 2):
+        code, _out, err = old.plan(_REPLAN_PACKAGES[1:])
+        if code != 0:
+            errors.append(f"R6: plan run {run_number} after an earlier plugin's repack is refused: {err[:300]!r}")
+    kept_now = json.loads(path.read_text(encoding="utf-8")).get("stageA") or []
+    first_kept = next((entry for entry in kept_now if entry["id"] == doors), {"units": []})
+    if len(first_kept["units"]) != 12:
+        errors.append(f"R6: the repacked first pass is not rebuilt with its twelve dispatched units: {kept_now!r}")
+
+    # A folder an earlier plugin repacked after an addition: the first pass read whole, two gypsum
+    # board parts read in the second, then gypsum board, now the longest trade, read in the first
+    # pass. Rebuilt off the dispatch lines, the first pass would plan fourteen units, which the read
+    # plan would split and the listing refuse: the plan is refused in one line, writing nothing.
+    packages = [
+        {"id": "pkg-x", "tradeCode": "08 10 00", "name": "Invented doors", "manualSections": ["081000"]},
+        {"id": "pkg-y", "tradeCode": "09 29 00", "name": "Invented gypsum board", "manualSections": ["092900"]},
+        {"id": "pkg-z", "tradeCode": "09 65 00", "name": "Invented resilient flooring", "manualSections": ["096500"]},
+    ]
+    sections = [_repair_section("081000", 1, 40), _repair_section("092900", 101, 40), _repair_section("096500", 201, 20)]
+    grown = _RepairRun(plugin_path, root, "replan-r6-old-repack-grown", packages, sections)
+    grown.plan()
+    planned = _replan_passes(grown)
+    first_pass, gypsum_pass = _replan_by_trade(planned, "081000"), _replan_by_trade(planned, "092900")
+    if len(planned[first_pass]) != 10 or len(planned[gypsum_pass]) != 6:
+        return errors + [f"R6: the grown fixture does not plan ten units and six: {planned}"]
+    _replan_finish(grown, first_pass, errors, "R6")
+    _replan_finish(grown, gypsum_pass, errors, "R6", upto=2)
+    path = grown.where / "plan" / "window-3.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data.pop("stageA", None)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    for unit in planned[gypsum_pass][2:]:
+        kind = grown.unit_of(unit)["kind"]
+        report = _repair_part_report(grown, unit) if kind == "manual" else _whole_review_report(unit)
+        grown.settle(first_pass, unit, report, _REPLAN_PURPOSE)
+    late = {"id": "pkg-y2", "tradeCode": "09 29 00", "name": "Invented gypsum board two", "manualSections": []}
+    held = files(grown)
+    code, _out, err = grown.plan(packages + [late])
+    if code != 1 or "window 3 cannot be planned again here" not in err or len(err.strip().splitlines()) != 1:
+        errors.append(f"R6: a rebuilt pass planning fourteen units is not refused in one line: exit {code}, {err[:300]!r}")
+    elif files(grown) != held:
+        errors.append("R6: the refusal of a rebuilt pass planning fourteen units wrote a file")
+    return errors
+
+
+def _replan_r7(plugin_path: Path, root: Path) -> list[str]:
+    """A part skipped, asked for again and read: the pass recorded again names that part's pages alone."""
+    errors: list[str] = []
+    run = _replan_run(plugin_path, root, "r7")
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R7: the plan refused: {err}"]
+    gypsum = _replan_by_trade(_replan_passes(run), "092900")
+    units = run.units(gypsum)
+    first_part, part, other = units[0], units[1], units[2]
+    trade = "09 29 00"
+
+    def fields(created: int, updated: int = 0, questions: int = 0) -> str:
+        return (f"created {created} items {created} updated {updated} questions {questions} replied 0 "
+                f"sent {created} landed {created} conflicts 0")
+
+    # The first part writes three items and updates one row; two parts are skipped.
+    code, out = run.settle(gypsum, first_part, _repair_part_report(run, first_part), _REPLAN_PURPOSE,
+                           fields=fields(3, updated=1), trades=f"{first_part} trade {trade} 3\n")
+    if code != 0:
+        errors.append(f"R7: the first part is refused: {out}")
+    _replan_finish(run, gypsum, errors, "R7", skip=(part, other))
+    code, first, err = run.record(gypsum, {first_part: 3})
+    if code != 0 or "new items 3, items updated 1, Questions raised 0" not in first:
+        errors.append(f"R7: the first record does not say its three items and one update: {code} {first!r} {err!r}")
+    for asked in (part, other):
+        code, out, err = _run_script_main(run.lead_mod, ["reread", str(run.where), asked])
+        if code != 0 or not out.startswith(f"granted {asked} read 3"):
+            errors.append(f"R7: {asked} is not granted: {code} {out!r} {err!r}")
+    # The part is read and checked, writing two items and raising one Question; the other is read
+    # once more and skipped again.
+    kind = run.unit_of(part)["kind"]
+    code, out = run.settle(gypsum, part, _repair_part_report(run, part), _REPLAN_PURPOSE,
+                           fields=fields(2, questions=1), trades=f"{part} trade {trade} 2\n")
+    if code != 0 or kind != "manual":
+        errors.append(f"R7: the part read again is refused: {out}")
+    _replan_skip(run, gypsum, other, reads=3)
+    code, again, err = run.record(gypsum, {first_part: 3, part: 2})
+    if code != 0:
+        errors.append(f"R7: the pass recorded again did not land: {again!r} {err!r}")
+    # The figures are the part read again's alone, and the one unit read again and not confirmed.
+    said_line = next((l for l in again.splitlines() if ": new items " in l), "")
+    if not said_line.endswith(": new items 2, items updated 0, Questions raised 1, replies 0, read twice and not "
+                              "confirmed 1, named in the closing report"):
+        errors.append(f"R7: the pass recorded again does not give the part read again's own figures: {said_line!r}")
+    wanted = [f"{span['code']} pages {span['fromPage']} to {span['toPage']} for Invented gypsum board"
+              for span in run.unit_of(part).get("sections", [])]
+    named = _replan_chat([again])
+    if named != wanted or not wanted:
+        errors.append(f"R7: the pass recorded again names {named}, not the part read again alone {wanted}")
+    if "standard lines written" in again:
+        errors.append(f"R7: the pass recorded again names its standard lines again: {again!r}")
+    if not _replan_chat([first]):
+        errors.append(f"R7: the first record names no page: {first!r}")
+    # Asked for once more and skipped again, nothing checked: the record says so.
+    code, out, err = _run_script_main(run.lead_mod, ["reread", str(run.where), other])
+    if code != 0:
+        errors.append(f"R7: {other} is not granted a fourth read: {out!r} {err!r}")
+    _replan_skip(run, gypsum, other, reads=4)
+    code, last, err = run.record(gypsum, {first_part: 3, part: 2})
+    wanted_last = ("nothing new read and checked since the last update on these pages: new items 0, items updated 0, "
+                   "Questions raised 0, replies 0, read twice and not confirmed 1, named in the closing report")
+    if wanted_last not in last:
+        errors.append(f"R7: a pass recorded again with nothing checked since does not say so: {last!r} {err!r}")
+    return errors
+
+
+def _replan_r8(plugin_path: Path, root: Path) -> list[str]:
+    """Two deleted packages of one name, then with no name: the closing report tells them apart."""
+    errors: list[str] = []
+    packages = [
+        {"id": "pkg-a", "tradeCode": "08 10 00", "name": "Invented doors", "manualSections": ["081000"]},
+        {"id": "pkg-b", "tradeCode": "08 71 00", "name": "Invented doors", "manualSections": ["087100"]},
+        {"id": "pkg-z", "tradeCode": "09 65 00", "name": "Invented resilient flooring", "manualSections": ["096500"]},
+    ]
+    sections = [_repair_section("081000", 1, 20), _repair_section("087100", 101, 10), _repair_section("096500", 201, 20)]
+    run = _RepairRun(plugin_path, root, "replan-r8", packages, sections)
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R8: the plan refused: {err}"]
+    for pass_id in [p for p in run.passes() if "-M" in p]:
+        _replan_finish(run, pass_id, errors, "R8")
+        _replan_record(run, pass_id, errors, "R8")
+    code, _out, err = run.plan(packages[2:])
+    if code != 0:
+        return errors + [f"R8: the replan refused: {err}"]
+    report, _short = run.close()
+    for wanted in (
+        "and 50 pages of the project manual, 20 of them for Invented doors (section 081000) and 10 for Invented doors "
+        "(section 087100), packages no longer on the job.",
+        "- Invented doors (section 081000), a package no longer on the job: 081000 pages 1 to 10",
+        "- Invented doors (section 087100), a package no longer on the job: 087100 pages 101 to 110",
+    ):
+        if wanted not in report:
+            errors.append(f"R8: two deleted packages of one name: the closing report does not read {wanted!r}")
+    path = run.where / "plan" / "window-3.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for chain in data["chains"]:
+        if chain["packageId"] in ("pkg-a", "pkg-b"):
+            chain.pop("name", None)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    report, _short = run.close()
+    for wanted in (
+        "and 50 pages of the project manual, 20 of them for the package with section 081000 and 10 for the package "
+        "with section 087100, packages no longer on the job.",
+        "- The package with section 081000, a package no longer on the job: 081000 pages 1 to 10",
+        "- The package with section 087100, a package no longer on the job: 087100 pages 101 to 110",
+    ):
+        if wanted not in report:
+            errors.append(f"R8: two deleted packages with no name: the closing report does not read {wanted!r}")
+    return errors
+
+
+def _replan_r9(plugin_path: Path, root: Path) -> list[str]:
+    """
+    One trade of three packages across three passes, the middle pass all the second package's: that
+    package deleted after the first dispatch, the third pass still waits for the first.
+    """
+    errors: list[str] = []
+    packages = [
+        {"id": "pkg-a", "tradeCode": "09 29 00", "name": "Invented gypsum board A", "manualSections": ["092900"]},
+        {"id": "pkg-b", "tradeCode": "09 29 00", "name": "Invented gypsum board B", "manualSections": ["092910"]},
+        {"id": "pkg-c", "tradeCode": "09 29 00", "name": "Invented gypsum board C", "manualSections": ["092920"]},
+    ]
+    # 74 pages make nine parts and a standard lines unit: a pass of ten each for the first two packages.
+    sections = [_repair_section("092900", 1, 74), _repair_section("092910", 201, 74), _repair_section("092920", 401, 10)]
+    run = _RepairRun(plugin_path, root, "replan-r9", packages, sections)
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"R9: the plan refused: {err}"]
+    before = _replan_passes(run)
+    if [p for p in before if "-M" in p] != ["i1-W3-M1", "i1-W3-M1b", "i1-W3-M1c"] \
+            or not all(u.startswith("i1-rev-092900-2") for u in before["i1-W3-M1b"]):
+        return [f"R9: the fixture does not put the second package alone in the middle pass: {before}"]
+    run.append(f"dispatch 3 i1-W3-M1 {before['i1-W3-M1'][0]} sheets none purpose {_REPLAN_PURPOSE}")
+    code, _out, err = run.plan([packages[0], packages[2]])
+    if code != 0:
+        return [f"R9: the replan refused: {err}"]
+    waits = run.lead_mod._read_plan(run.where / "read-plan.md", 3, "i1-W3-M1c")["fields"].get("starts after")
+    if waits != "i1-W3-M1":
+        errors.append(f"R9: the third pass of the trade does not wait for the first once the middle one is empty: {waits!r}")
+    if "i1-W3-M1c" in run.start_now():
+        errors.append(f"R9: the listing starts the third pass of the trade beside the first: {run.listing()[-300:]}")
+    return errors
+
+
+def check_replan_reports(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "replan-reports"
+    errors: list[str] = []
+    root = Path(__file__).parent / ".test-results" / "replan-reports"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    try:
+        close_mod = _load_script_module(plugin_path / "scripts" / "close_report.py", "close_report")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import close_report.py: {e}")
+    # R1 and R2 leave their run folders for R5's closing reports.
+    held: dict[str, _RepairRun | None] = {}
+    for label, arm in (
+        ("R1", lambda: _replan_r1(plugin_path, root)),
+        ("R2", lambda: _replan_r2(plugin_path, root)),
+    ):
+        try:
+            got, run = arm()
+            errors += got
+            held[label] = run
+        except Exception as e:
+            errors.append(f"{label}: the arm raised {type(e).__name__}: {e}")
+            held[label] = None
+    for label, arm in (
+        ("R3", lambda: _replan_r3(plugin_path, root)),
+        ("R4", lambda: _replan_r4(plugin_path, root)),
+        ("R5", lambda: _replan_r5(held.get("R1"), held.get("R2"), close_mod)),
+        ("R6", lambda: _replan_r6(plugin_path, root)),
+        ("R7", lambda: _replan_r7(plugin_path, root)),
+        ("R8", lambda: _replan_r8(plugin_path, root)),
+        ("R9", lambda: _replan_r9(plugin_path, root)),
+    ):
+        try:
+            errors += arm()
+        except Exception as e:
+            errors.append(f"{label}: the arm raised {type(e).__name__}: {e}")
+    detail = (
+        "R1 a pass of manual parts recorded, a package deleted and the window planned again and finished: the pass "
+        "keeps its id, its units and its record, and each page is named once in the chat; R2 a pass recorded whole "
+        "with the deleted package's units in it stays recorded and is not offered again; R3 two packages added "
+        "after every pass of manual parts and standard lines was recorded take a new pass, which waits for the kept "
+        "pass of the trade one of them shares; R4 a part skipped, its package's neighbour deleted, the part asked for "
+        "again at the end and the plan made again keeping it in the pass that skipped it; R5 the closing report "
+        "counting the pages read for the deleted package and naming it as no longer on the job, by its kept name, "
+        "with no name, and for two packages, and the section it left unread named for it; R6 the kept passes written "
+        "on every run, the same bytes twice before and after a deletion, nine broken shapes each refused in one line "
+        "writing nothing (a unit in two passes, a unit no chain holds, a wait on a later pass, an id given twice, an "
+        "id of another shape, an id under another run's tag, a pass over ten units, a dispatched unit in another "
+        "pass and in none), and a plan file with none rebuilt off the dispatch lines, a deletion on the same run "
+        "moving no unit; R7 a pass recorded again after a part was read again naming that part's pages alone with "
+        "that part's figures alone, and saying nothing new was read and checked where nothing was; R8 two deleted "
+        "packages of one name, then with none, told apart by their first section in the closing report; R9 a trade's "
+        "third pass still waiting for its first once the middle pass is left empty by a deletion; bound: invented "
+        "run folders, the runner's and readers' steps simulated, not a live run"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
 from own_steps_check import check_own_steps  # noqa: E402
 
 
@@ -28296,6 +28985,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_general_notes(plugin_path, marketplace_root),
         check_own_steps(plugin_path, marketplace_root, Result),
         check_read_again_asked(plugin_path, marketplace_root),
+        check_replan_reports(plugin_path, marketplace_root),
         check_removal_asked(plugin_path, marketplace_root),
     ]
     all_passed = all(r.passed for r in results)

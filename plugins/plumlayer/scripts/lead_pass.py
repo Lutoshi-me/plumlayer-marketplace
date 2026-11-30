@@ -80,7 +80,12 @@ Six modes:
 
         Under it, it prints the pass as the estimator hears it, with the new items off the summary's
         trades line, so the one line the lead says as the pass is recorded names the sheets or
-        packages and the items, never the pass id or the entry count.
+        packages and the items, never the pass id or the entry count. In window 3, a pass recorded
+        before, as after a unit of it was read again, names only the manual pages and standard lines
+        of the units checked since its last `pass:` line, or says nothing new was read and checked,
+        and gives the new items, items updated, Questions, replies and units not confirmed of those
+        units alone, off the trades file and each unit's `per unit:` line, so nothing is said twice.
+        The `pass:` line still carries the whole pass's figures.
 
         `created` is the sum of the lead's own counts. `updated`, `questions` and `replied` come off
         the summary's totals line, `skipped` is the units it reads `verified skipped`, and in window
@@ -297,6 +302,10 @@ REVIEW_FIGURES = ("pages-opened", "searches", "reports-restored")
 
 _SUMMARY_HEADER_RE = re.compile(r"^window: ([1-9][0-9]*|r)\s+pass: (\S+)$")
 _PER_UNIT_RE = re.compile(r"^per unit: (\S+) created (\d+|-) .* verified (yes|no|skipped)$")
+# A unit's own figures on its `per unit:` line, `-` where its last read carries no verified line.
+_PER_UNIT_FIGURES_RE = re.compile(
+    r"^per unit: (\S+) created (?:\d+|-) items (?:\d+|-) updated (\d+|-) questions (\d+|-) replied (\d+|-) "
+)
 _TOTALS_RE = re.compile(r"updated (\d+), questions (\d+) replied (\d+)")
 # One trade on a summary's trades line: a catalog id, which carries spaces, then ` x` and its count.
 _TRADE_ENTRY_RE = re.compile(r"^(.+) x(\d+)$")
@@ -483,12 +492,19 @@ def read_summary(path: Path, window: int, pass_id: str) -> dict:
         )
 
     per_unit: dict[str, tuple[str, str]] = {}
+    unit_figures: dict[str, dict[str, int]] = {}
     totals = review = trades = recheck = ledger_lines = trades_text = None
     for raw in lines:
         line = raw.strip()
         unit = _PER_UNIT_RE.match(line)
         if unit:
             per_unit[unit.group(1)] = (unit.group(2), unit.group(3))
+            figures = _PER_UNIT_FIGURES_RE.match(line + " ")
+            if figures:
+                unit_figures[figures.group(1)] = {
+                    field: int(value) if value.isdigit() else 0
+                    for field, value in zip(("updated", "questions", "replied"), figures.groups()[1:])
+                }
         elif line.startswith("totals verified:"):
             totals = _TOTALS_RE.search(line)
         elif line.startswith("trades:"):
@@ -531,6 +547,7 @@ def read_summary(path: Path, window: int, pass_id: str) -> dict:
         raise LeadPassError(f"{path} carries no `recheck: rows ...; items ...` line, the counts its units found")
     return {
         "perUnit": per_unit,
+        "unitFigures": unit_figures,
         "updated": totals.group(1),
         "questions": totals.group(2),
         "replied": totals.group(3),
@@ -606,6 +623,51 @@ def _reopened_since(data: bytes, lines: int, window, units: list[str]) -> list[s
         ):
             found.append(parts[3])
     return found
+
+
+def _checked_since_recorded(
+    data: bytes, window, pass_id: str, verified: set[str],
+) -> tuple[set[str], set[str], bool]:
+    """
+    Of the units verified ok, those whose latest `verified` line comes after the pass's last
+    `pass:` line on the ledger as it stood before this record; the units dispatched since that line;
+    and whether the pass was recorded before. A pass recorded once already, as after a unit of it
+    was read again, says in its record only what was read and checked since, its pages and its
+    figures, so nothing it said before is said twice. Only whole lines are read, as the summary
+    script reads them.
+    """
+    whole = data[: data.rfind(b"\n") + 1].decode("utf-8", errors="replace").splitlines()
+    recorded_at = 0
+    latest: dict[str, int] = {}
+    sent: dict[str, int] = {}
+    for number, raw in enumerate(whole, 1):
+        parts = raw.strip().split()
+        if len(parts) >= 3 and parts[0] == "pass:" and parts[1] == str(window) and parts[2] == pass_id:
+            recorded_at = number
+        elif len(parts) >= 4 and parts[0] == "verified" and parts[1] == str(window):
+            latest[parts[3]] = number
+        elif len(parts) >= 4 and parts[0] == "dispatch" and parts[1] == str(window):
+            sent[parts[3]] = number
+    return (
+        {unit for unit in verified if latest.get(unit, 0) > recorded_at},
+        {unit for unit, number in sent.items() if number > recorded_at},
+        recorded_at > 0,
+    )
+
+
+def _figures_of(summary: dict, run_folder: Path, pass_id: str, units: set[str]) -> tuple[int | None, dict[str, int]]:
+    """
+    The new items and the updated, Questions and replies figures of the given units of a pass alone:
+    the items off the pass's trades file, the rest off each unit's own `per unit:` line. The items
+    are None where the trades file cannot be read.
+    """
+    figures = {field: sum(summary["unitFigures"].get(unit, {}).get(field, 0) for unit in units)
+               for field in ("updated", "questions", "replied")}
+    try:
+        trades = pass_summary.read_trades(run_folder / "trades" / f"{pass_id}.txt")
+    except pass_summary.SummaryError:
+        return None, figures
+    return sum(count for unit in units for _code, count in trades.get(unit, [])), figures
 
 
 def heal_ledger(ledger: Path) -> list[str]:
@@ -723,12 +785,32 @@ def record(ledger: Path, window: int, pass_id: str, plan_path: Path, counts_text
         raise LeadPassError(f"cannot append to the ledger at {ledger}: {e}") from None
 
     # The pass as the estimator hears it, for the one line the lead says as each pass is recorded.
-    reads = _plan_reads(plan_path, window, _verified_ok(ledger, window) if window == 3 else frozenset())[0]
+    # A pass recorded before, as after a unit of it was read again, says only what was read and
+    # checked since that record, off the ledger as it stood before this line: the manual parts and
+    # standard lines units it names, and the figures of those units alone. The `pass:` line above
+    # keeps the whole pass's figures, which the plan script holds the summary to.
+    named_now: set[str] = set()
+    sent_now: set[str] = set()
+    recorded_before = False
+    if window == 3:
+        named_now, sent_now, recorded_before = _checked_since_recorded(
+            data, window, pass_id, _verified_ok(ledger, window),
+        )
+    reads = _plan_reads(plan_path, window, named_now)[0]
+    read_said = reads.get(pass_id, "nothing planned")
+    if recorded_before and read_said == "nothing planned":
+        read_said = "nothing new read and checked since the last update on these pages"
     said = {field: int(value) for field, value in figures if field in PASS_FIGURES + RECHECK_FIGURES}
-    words = _said_recheck(said) if window == RECHECK_WINDOW else _said_figures(summary["items"], said)
-    if skipped:
-        words += f", read twice and not confirmed {len(skipped)}, named in the closing report"
-    out = [line, *shorts, f"{reads.get(pass_id, 'nothing planned')}: {words}"]
+    items = summary["items"]
+    skipped_said = skipped
+    if recorded_before:
+        items, since = _figures_of(summary, ledger.parent, pass_id, named_now & set(units))
+        said.update(since)
+        skipped_said = [unit for unit in skipped if unit in sent_now]
+    words = _said_recheck(said) if window == RECHECK_WINDOW else _said_figures(items, said)
+    if skipped_said:
+        words += f", read twice and not confirmed {len(skipped_said)}, named in the closing report"
+    out = [line, *shorts, f"{read_said}: {words}"]
     out.extend(f"above the runner's count: {entry}" for entry in above)
     out.extend(healed)
     if len(skipped) >= BREAKER_FLOOR and 2 * len(skipped) > len(units):
@@ -838,7 +920,8 @@ def _plan_reads(
     pass is recorded, and what each unit id names: a sheet's number, the file a repeated lines unit
     reads, or a review's package. Both are empty where the plan is not this window's or is not
     there, and the pass is then named by id alone. A window 3 pass names the manual pages each of its manual
-    parts read, once the part is in `verified`, this window's units verified ok on the ledger, off the
+    parts read, once the part is in `verified`, which the record gives as this window's units
+    verified ok on the ledger and checked since the pass was last recorded, off the
     part's own report held to its planned spans, each planned span that report leaves off named as
     not read with the part's reason, and the
     packages whose standard lines it wrote, once that unit is in `verified`.

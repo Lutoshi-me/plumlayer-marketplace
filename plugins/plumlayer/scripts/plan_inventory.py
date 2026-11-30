@@ -284,7 +284,9 @@ Passes already summed, in every window:
 
   A summary goes stale where a unit of the pass was read again after it was written: its
   `ledger lines: <n>` line has to count every `dispatch` and `verified` line, skip note and grant
-  note of the window naming one of the pass's units.
+  note of the window naming one of the pass's units. In window 3, a manual part or standard lines
+  unit of a package no longer on the list that the summary names counts as neither without nor
+  beyond: its pass was summed and recorded with it, and stays so once the package is deleted.
 
 Passes under three units, in windows 1 and 2:
 
@@ -320,7 +322,8 @@ Which passes wait, in every window:
   plan waits on no work already read and a skipped sheet never holds its discipline back. A sheet a slice deferred is in no pass, so it holds nothing back either. A repeated
   lines pass waits for nothing and nothing waits for it. In window 3 a stage A pass waits for
   nothing, or, where one trade's chains take more than one pass, for the pass of that trade before
-  it; every stage B pass waits for every stage A pass, and every stage B pass after the first
+  it, a kept pass of its trade among them (below); every stage B pass waits for every stage A
+  pass, and every stage B pass after the first
   waits for the first too, so the general requirements review is settled before any other review
   starts (below).
 
@@ -393,7 +396,10 @@ Manual parts and standard lines, in window 3 stage A:
   units first and ties in package order, each trade into the first pass with room for it, at most
   REVIEW_PASS_UNITS units to a pass. A trade with more units than one pass holds takes passes of
   its own, `W3-M<n>`, then `W3-M<n>b`, `W3-M<n>c` and on, each waiting for the one before it, so a
-  chain read across them stays in order. The passes are numbered `W3-M<n>` under the unit tag.
+  chain read across them stays in order. The passes are numbered `W3-M<n>` under the unit tag. The
+  plan file keeps them under `stageA`, each pass's id, its unit ids in order and the passes it
+  waits on, and each chain keeps its package's name, so the closing report can name a package
+  deleted later.
 
   The manual plan is made once. Until the ledger holds a window 3 `dispatch` line, every plan run
   divides the manual afresh. From the first such line on, the chains come off the plan file and a
@@ -411,7 +417,24 @@ Manual parts and standard lines, in window 3 stage A:
       its manual part was read twice and not confirmed
                                                 the pages of a skipped part, listed by part
 
-  A deleted package's units are planned no more, and nothing is refused for them. A folder
+  A deleted package's units are planned no more, and nothing is refused for them.
+
+  The passes are frozen with the chains, so a pass read and recorded keeps its id and its record
+  and no unit moves to another pass. Each pass `stageA` keeps holds its units still planned, in
+  its order: a deleted package's units leave their pass, a pass left with none is not planned and
+  a wait on it stands for the passes it waited on, and a recorded pass that held them stays
+  recorded. A unit no kept pass holds, the standard lines unit of a package added since or a
+  package an addendum's pass now reviews, is packed by the rule above into new passes only,
+  numbered after the highest kept `W3-M<n>`. Every pass, kept or new, also waits for the last
+  pass before it that plans a unit of a trade it holds, so one trade's units run one pass at a
+  time. `stageA` keeps deleted units and passes left empty, so no pass id is handed out twice. A
+  `stageA` that puts a unit the ledger dispatched in no pass or in another pass than its latest
+  `dispatch 3` line names, holds a pass planning more than REVIEW_PASS_UNITS units (of a package
+  on the list, sent or not), or names a pass under another tag is refused. A plan file with no
+  `stageA`, written before the passes were kept, has them rebuilt off the ledger's `dispatch 3`
+  lines, each unit in the pass its latest line names, and the units never dispatched packed into
+  new passes; where those lines put more units still planned in one pass than a pass holds, the
+  window cannot be planned again and is refused in one line, writing nothing. A folder
   whose ledger holds a window 3 `dispatch` line and whose plan file carries no `format` 2 was
   started under an earlier plugin, and its plan is refused in one line.
 
@@ -469,7 +492,12 @@ Exit codes:
      match `--expect-count`, two rows folding to one unit key, a missing window input, an argument
      some other window takes, an input row with no `tradeCode` or no `id`, two input rows carrying
      one `id`, a window 3 plan file that is malformed or binds one unit id or one package to two,
-     a read plan whose window 3 blocks bind one unit id or one package to two, a
+     or whose `stageA` gives a pass id twice, in another shape or under another tag, holds a pass
+     planning more units than a pass holds, a unit no chain holds or one unit in two passes,
+     puts a unit the ledger dispatched in no pass or another pass, or has a pass wait on one that
+     is not before it, a frozen window 3 with no `stageA` whose dispatch lines put more units
+     still planned in one pass than a pass holds, a read plan whose
+     window 3 blocks bind one unit id or one package to two, a
      window 1 file naming a unit key
      the inventory does not hold or naming one as both selected and excluded, an `--include`,
      `--exclude` or `--only` with no colon or matching no sheet it may select, a `--delivery-plan`
@@ -2186,12 +2214,15 @@ _SUMMARY_LEDGER_LINES_RE = re.compile(r"^ledger lines: (\d+) sha256 [0-9a-f]{64}
 
 
 def _summed(
-    window: int, runner_passes: list[list[dict]], run_folder: Path, pass_lines: dict[str, list[str]]
+    window: int, runner_passes: list[list[dict]], run_folder: Path, pass_lines: dict[str, list[str]],
+    gone: set[str] | frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """
     Each pass's `summed:` value: `yes` where its summary on file names exactly the unit ids it now
     carries, was summed after the last line that read or settled any of them, and its last `pass:`
-    line carries that summary's figures, otherwise `no` and why.
+    line carries that summary's figures, otherwise `no` and why. A unit in `gone`, of a window 3
+    package no longer on the list, that the summary names is not counted against it: a pass already
+    recorded that held a deleted package's units stays recorded.
     """
     summed: dict[str, str] = {}
     last_read = last_read_lines(ledger_whole_lines(run_folder / LEDGER_FILE), window)
@@ -2225,7 +2256,7 @@ def _summed(
                 found = _SUMMARY_LEDGER_LINES_RE.match(line.strip())
                 counted = int(found.group(1)) if found else None
         without = [unit_id for unit_id in unit_ids if unit_id not in named]
-        beyond = [unit_id for unit_id in named if unit_id not in unit_ids]
+        beyond = [unit_id for unit_id in named if unit_id not in unit_ids and unit_id not in gone]
         if without or beyond:
             # A pass holds at most twelve units, so every id is named rather than a count.
             differences = [f"without {', '.join(without)}"] if without else []
@@ -2262,7 +2293,8 @@ def live_pass_state(
     Each pass's `units verified:` count and `summed:` value as a plan run would write them now, for
     the unit ids its plan block carries, off the ledger and the summaries in the run folder. The
     plan file is rewritten only by a plan run, so its own two lines go stale as soon as a pass
-    reports. A missing ledger is nothing verified and no pass line, which reads as unfinished.
+    reports. A missing ledger is nothing verified and no pass line, which reads as unfinished. In
+    window 3, a unit of a package the plan file lists as retired is read as the plan run reads it.
     """
     ledger = run_folder / LEDGER_FILE
     verified = _read_ledger_verified(ledger, window)
@@ -2274,6 +2306,7 @@ def live_pass_state(
         ],
         run_folder,
         _read_ledger_pass_lines(ledger, window),
+        retired_chain_units(run_folder) if str(window) == "3" else frozenset(),
     )
     return {
         pass_id: (sum(1 for unit in units if unit in verified), summed[pass_id])
@@ -3034,6 +3067,8 @@ def _read_window_3_chains(path: Path, data: dict) -> list[dict]:
             raise PlanError(f"{where} carries no `review` of the shape <pass>-<number>")
         if not isinstance(chain.get("packageId"), str) or not chain["packageId"]:
             raise PlanError(f"{where} carries no `packageId`")
+        if "name" in chain and (not isinstance(chain["name"], str) or not chain["name"].strip()):
+            raise PlanError(f"{where} carries a `name` that is not a package's name")
         units = chain.get("units")
         if not isinstance(units, list) or not units:
             raise PlanError(f"{where} carries no `units`")
@@ -3076,6 +3111,169 @@ def _read_window_3_chains(path: Path, data: dict) -> list[dict]:
     if len({chain["packageId"] for chain in out}) != len(out):
         raise PlanError(f"{path}: `chains` holds two chains of one package")
     return out
+
+
+_STAGE_A_ID_RE = re.compile(r"(?:i[1-9][0-9]*-)?W3-M([1-9][0-9]*)([a-z]*)")
+
+
+def _stage_a_id_re(tag: str | None) -> re.Pattern:
+    """A stage A pass id of this run folder: `W3-M<n>` and its letters, under the folder's tag where it has one."""
+    return re.compile((re.escape(tag) + "-" if tag else "") + r"W3-M([1-9][0-9]*)([a-z]*)")
+
+
+def _ledger_window_3_dispatch_passes(path: Path) -> dict[str, str]:
+    """
+    Each window 3 unit a `dispatch 3 <pass> <unit>` line names, with the pass its latest such line
+    names, in the order the units were first dispatched. A missing ledger is none.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        text = path.read_text(encoding="utf-8")
+    except Exception as e:
+        raise PlanError(f"cannot read the run ledger at {path}: {e}") from e
+    passes: dict[str, str] = {}
+    for parts in (raw.strip().split() for raw in text.splitlines()):
+        if len(parts) >= 4 and parts[0] == "dispatch" and parts[1] == "3":
+            passes[parts[3]] = parts[2]
+    return passes
+
+
+def _read_window_3_stage_a(
+    path: Path, data: dict, chains: list[dict], tag: str | None, ledger: Path, live: set[str] | None = None,
+) -> list[dict] | None:
+    """
+    The passes of manual parts and standard lines as the plan file keeps them, `stageA`, in their
+    order: each pass's id, its unit ids in order and the passes it waits on. Read once window 3 has
+    been dispatched, after the chains, so a broken chain is refused in its own words first. A pass
+    id not of the shape `W3-M<n>`, with its letters, under this folder's tag, an id given twice, a
+    pass planning more than REVIEW_PASS_UNITS units, a unit no chain holds, a unit in two passes, a
+    wait on a pass that is not earlier in the list, and a unit the ledger dispatched that the list
+    puts in no pass or in another pass than its latest `dispatch 3` line names are each refused,
+    since any of them would read a unit twice, name its pages twice, or plan a pass the read plan
+    splits and the listing then refuses. The units a pass plans are those of a package on the list,
+    `live`, sent or not: a deleted package's units are never planned again, so a pass rebuilt off an
+    old plan's dispatch lines can hold more and still be read. A file with no `stageA`, written
+    before the passes were kept, has them rebuilt off the ledger's dispatch lines
+    (`_rebuild_stage_a`); where those lines put more units still planned in one pass than a pass
+    holds, as a repack by an earlier plugin can, window 3 cannot be planned again and is refused.
+    """
+    dispatched = {
+        unit: pass_id for unit, pass_id in _ledger_window_3_dispatch_passes(ledger).items()
+        if unit in {unit["id"] for chain in chains for unit in chain["units"]}
+    }
+    planned = {
+        unit["id"] for chain in chains if live is None or chain["packageId"] in live for unit in chain["units"]
+    }
+    if "stageA" not in data:
+        rebuilt = _rebuild_stage_a(dispatched, tag)
+        for entry in rebuilt:
+            count = sum(1 for unit in entry["units"] if unit in planned)
+            if count > REVIEW_PASS_UNITS:
+                raise PlanError(
+                    f"window 3 of this run folder started under an earlier plugin, and its ledger sent "
+                    f"{count} units still planned in pass {entry['id']}, more than the {REVIEW_PASS_UNITS} a "
+                    f"pass holds; window 3 cannot be planned again here; nothing written"
+                )
+        return rebuilt
+    entries = data["stageA"]
+    if not isinstance(entries, list):
+        raise PlanError(f"{path}: `stageA` is not a list of passes of manual parts and standard lines")
+    shape = _stage_a_id_re(tag)
+    chain_units = {unit["id"] for chain in chains for unit in chain["units"]}
+    seen_passes: list[str] = []
+    seen_units: dict[str, str] = {}
+    out: list[dict] = []
+    for index, entry in enumerate(entries, 1):
+        where = f"{path}: `stageA` entry {index}"
+        pass_id = entry.get("id") if isinstance(entry, dict) else None
+        units = entry.get("units") if isinstance(entry, dict) else None
+        waits = entry.get("waits") if isinstance(entry, dict) else None
+        if not isinstance(pass_id, str) or shape.fullmatch(pass_id) is None:
+            raise PlanError(
+                f"{where} carries no pass id of the shape {_tagged('W3-M', tag)}<n>, under this run folder's "
+                f"{'tag ' + tag if tag else 'untagged layout'}"
+            )
+        if pass_id in seen_passes:
+            raise PlanError(f"{where}: pass {pass_id} is given twice")
+        if not isinstance(units, list) or not all(isinstance(unit, str) for unit in units):
+            raise PlanError(f"{where}: pass {pass_id} carries no list of unit ids")
+        still = [unit for unit in units if unit in planned]
+        if len(still) > REVIEW_PASS_UNITS:
+            raise PlanError(
+                f"{where}: pass {pass_id} holds {len(still)} units still planned, over the {REVIEW_PASS_UNITS} "
+                f"a pass holds"
+            )
+        if not isinstance(waits, list) or not all(isinstance(wait, str) for wait in waits):
+            raise PlanError(f"{where}: pass {pass_id} carries no list of the passes it waits on")
+        for unit in units:
+            if unit not in chain_units:
+                raise PlanError(f"{where}: pass {pass_id} holds {unit}, which no chain holds")
+            if unit in seen_units:
+                raise PlanError(f"{where}: {unit} is in passes {seen_units[unit]} and {pass_id}")
+            if unit in dispatched and dispatched[unit] != pass_id:
+                raise PlanError(
+                    f"{where}: pass {pass_id} holds {unit}, which the ledger dispatched in pass {dispatched[unit]}"
+                )
+            seen_units[unit] = pass_id
+        later = [wait for wait in waits if wait not in seen_passes]
+        if later:
+            raise PlanError(f"{where}: pass {pass_id} waits on {later[0]}, which is not a pass before it")
+        seen_passes.append(pass_id)
+        out.append({"id": pass_id, "units": list(units), "waits": list(waits)})
+    lost = [unit for unit in dispatched if unit not in seen_units]
+    if lost:
+        raise PlanError(
+            f"{path}: `stageA` puts {lost[0]} in no pass, and the ledger dispatched it in pass {dispatched[lost[0]]}"
+        )
+    return out
+
+
+def _rebuild_stage_a(dispatched: dict[str, str], tag: str | None) -> list[dict]:
+    """
+    The passes of manual parts and standard lines of a frozen folder whose plan file kept none, off
+    the ledger: each pass a `dispatch 3` line names, numbered order, with the units its latest
+    dispatch put there in the order they were first dispatched, a lettered pass waiting for the
+    pass of its number before it. A unit never dispatched is in none, so it is packed into a new
+    pass. A pass id not of this folder's shape is not rebuilt, and its units are packed afresh.
+    """
+    shape = _stage_a_id_re(tag)
+    units_of: dict[str, list[str]] = {}
+    for unit, pass_id in dispatched.items():
+        if shape.fullmatch(pass_id):
+            units_of.setdefault(pass_id, []).append(unit)
+
+    def key(pass_id: str) -> tuple[int, int, str]:
+        found = shape.fullmatch(pass_id)
+        return int(found.group(1)), len(found.group(2)), found.group(2)
+
+    out: list[dict] = []
+    for pass_id in sorted(units_of, key=key):
+        number, letters = shape.fullmatch(pass_id).group(1), shape.fullmatch(pass_id).group(2)
+        before = [
+            other["id"] for other in out
+            if shape.fullmatch(other["id"]).group(1) == number and key(other["id"]) < key(pass_id)
+        ]
+        out.append({"id": pass_id, "units": units_of[pass_id], "waits": before[-1:] if letters else []})
+    return out
+
+
+def retired_chain_units(run_folder: Path) -> set[str]:
+    """
+    Every unit of a stage A chain whose review the window 3 plan file lists under `retired`: the
+    manual parts and the standard lines unit of a package no longer on the package list. A pass
+    summary that names them still reads as its pass's own. A folder with no plan file, or one in no
+    shape the plan writes, has none.
+    """
+    data = _json_or_none(run_folder / "plan" / "window-3.json")
+    if not isinstance(data, dict):
+        return set()
+    retired = {entry.get("id") for entry in data.get("retired") or [] if isinstance(entry, dict)}
+    return {
+        unit["id"]
+        for chain in data.get("chains") or [] if isinstance(chain, dict) and chain.get("review") in retired
+        for unit in chain.get("units") or [] if isinstance(unit, dict) and isinstance(unit.get("id"), str)
+    }
 
 
 def _is_span(span: object) -> bool:
@@ -3242,18 +3440,32 @@ def _ledger_window_3_dispatched(path: Path) -> set[str]:
     }
 
 
-def _chain_of(review_id: str, package_id: str, parts: list[list[dict]]) -> dict:
-    """A package's stage A chain: its manual parts in order, numbered from 1, then its standard lines unit."""
+def _chain_of(review_id: str, package: dict, parts: list[list[dict]]) -> dict:
+    """
+    A package's stage A chain: its manual parts in order, numbered from 1, then its standard lines
+    unit, with the package's name where it has one, which the closing report says for a package
+    deleted later.
+    """
     units = [
         {"id": f"{review_id}c-{number}", "kind": MANUAL_KIND, "sections": spans}
         for number, spans in enumerate(parts, 1)
     ]
     units.append({"id": f"{review_id}{STANDARD_LINES_SUFFIX}", "kind": STANDARD_LINES_KIND})
-    return {"review": review_id, "packageId": package_id, "units": units}
+    chain = {"review": review_id, "packageId": package["id"], "units": units}
+    name = _package_name(package)
+    if name:
+        chain["name"] = name
+    return chain
+
+
+def _package_name(package: dict) -> str:
+    """A package's own name as the package list gives it, or empty where it has none."""
+    return _text(package.get("name")).strip()
 
 
 def _plan_manual(
     packages: list[dict], review_ids: dict[str, str], inventory: dict[str, dict], plan_file: Path, ledger: Path,
+    tag: str | None = None,
 ) -> dict:
     """
     Every package's stage A chain and the sections no unit can read, made once. Until the ledger
@@ -3261,7 +3473,11 @@ def _plan_manual(
     since no unit has been sent. From the first dispatch on, the manual plan is frozen: the chains
     and the sections found unreadable come off the plan file as written, and a replan adds, moves and
     divides no manual page. A package the frozen plan does not hold takes a chain of its standard
-    lines unit alone, kept in the file from then on, and its sections are listed as not read. A
+    lines unit alone, kept in the file from then on, and its sections are listed as not read. The
+    passes of manual parts and standard lines the file keeps, `stageA`, are frozen with the chains
+    and come back under `stageA`, held to the ledger's dispatch lines and rebuilt off them where the
+    file carries none; before the first dispatch `stageA` is None. A chain of a package still on
+    the list takes its name as the list reads now. A
     folder whose window 3 started under a plan file of another format is refused, since its manual
     plan cannot be resumed and planning it afresh would send a unit for pages another already read.
     """
@@ -3283,16 +3499,17 @@ def _plan_manual(
             except manual_parts.SectionError as e:
                 raise PlanError(str(e)) from e
             not_read += [{"code": item["code"], "review": review_id, "packageId": package["id"], "reason": item["reason"]} for item in omitted]
-            chains.append(_chain_of(review_id, package["id"], manual_parts.divide(sections)))
-        return {"chains": chains, "notRead": not_read, "frozen": False}
+            chains.append(_chain_of(review_id, package, manual_parts.divide(sections)))
+        return {"chains": chains, "notRead": not_read, "frozen": False, "stageA": None}
     chains = _read_window_3_chains(plan_file, data)
     not_read = _read_not_read(plan_file, data)
+    stage_a = _read_window_3_stage_a(plan_file, data, chains, tag, ledger, {package["id"] for package in packages})
     held = {chain["packageId"]: chain for chain in chains}
     for package in packages:
         chain = held.get(package["id"])
         review_id = review_ids[package["id"]]
         if chain is None:
-            late = _chain_of(review_id, package["id"], [])
+            late = _chain_of(review_id, package, [])
             late["late"] = True
             chains.append(late)
         elif chain["review"] != review_id:
@@ -3300,7 +3517,15 @@ def _plan_manual(
                 f"{plan_file}: package {package['id']}'s chain belongs to {chain['review']}, and its "
                 f"review is {review_id}"
             )
-    return {"chains": chains, "notRead": not_read, "frozen": True}
+        else:
+            # A package still on the list gives its chain its name as the list reads now; a
+            # deleted package's chain keeps the name it last had.
+            name = _package_name(package)
+            if name:
+                chain["name"] = name
+            else:
+                chain.pop("name", None)
+    return {"chains": chains, "notRead": not_read, "frozen": True, "stageA": stage_a}
 
 
 def _sections_not_read(
@@ -3370,6 +3595,7 @@ def _window_3(
     tag: str | None = None,
     written_on: set[str] | None = None,
     chains: list[dict] | None = None,
+    stage_a_kept: list[dict] | None = None,
 ) -> dict:
     """
     Window 3 in two stages. Stage A reads every package's manual parts and then writes its standard
@@ -3381,8 +3607,19 @@ def _window_3(
     REVIEW_PASS_UNITS units or fewer goes whole into the first pass already holding groups that
     still has room for it, or a new pass; a longer group takes passes of its own, REVIEW_PASS_UNITS
     units each, the first `W3-M<n>` and the rest lettered after it (`W3-M<n>b`), each waiting for
-    the one before it. So a trade's chains run in one pass at a time, in order, and the passes are
-    a function of the chains alone.
+    the one before it. So a trade's chains run in one pass at a time, in order.
+
+    `stage_a_kept`, the passes the plan file keeps once the manual plan is frozen, holds the passes
+    as they stood at the window's first dispatch, so a pass already read and recorded keeps its id
+    and its record. Each kept pass holds its units still planned, in its order: a deleted package's
+    units leave it, a pass left with none is not planned, and a wait on a pass not planned stands
+    for the waits of that pass, followed through. A planned unit no kept pass holds, a package added
+    since or one an addendum's pass now reviews, is packed by the rule above into new passes only,
+    numbered after the highest kept `W3-M<n>`. Every pass, kept or new, also waits for the last
+    pass before it that plans a unit of a trade it holds, so a trade's units still run one pass at
+    a time. The passes to keep come back under
+    `stageAKept`: the kept list whole, deleted units and empty passes included so no id is handed
+    out twice, and the new passes after it; with no kept list, the passes this run packed.
 
     Stage B: the general requirements package's review alone in `W3-1`, then the other reviews in
     package order with the packages of one trade kept together, up to REVIEWS_PER_PASS to a pass, or
@@ -3444,33 +3681,86 @@ def _window_3(
         return units
 
     group_units = {key: [unit for review in members[key] for unit in chain_units(review)] for key in order}
-    stage_a: list[dict] = []
-    number = 0
-    for key in sorted((key for key in order if group_units[key]), key=lambda key: (-len(group_units[key]), order.index(key))):
-        units = group_units[key]
-        if len(units) <= REVIEW_PASS_UNITS:
-            target = next(
-                (plan_pass for plan_pass in stage_a
-                 if plan_pass["open"] and len(plan_pass["units"]) + len(units) <= REVIEW_PASS_UNITS),
-                None,
-            )
-            if target is not None:
-                target["units"].extend(units)
+
+    def packed(groups_of: dict[str, list[dict]], number: int) -> list[dict]:
+        """The groups packed into new passes by the rule above, numbered after `number`."""
+        out: list[dict] = []
+        for key in sorted((key for key in order if groups_of[key]), key=lambda key: (-len(groups_of[key]), order.index(key))):
+            units = groups_of[key]
+            if len(units) <= REVIEW_PASS_UNITS:
+                target = next(
+                    (plan_pass for plan_pass in out
+                     if plan_pass["open"] and len(plan_pass["units"]) + len(units) <= REVIEW_PASS_UNITS),
+                    None,
+                )
+                if target is not None:
+                    target["units"].extend(units)
+                    continue
+                number += 1
+                out.append({"id": _tagged(f"W3-M{number}", tag), "units": list(units), "open": True, "waits": []})
                 continue
             number += 1
-            stage_a.append({"id": _tagged(f"W3-M{number}", tag), "units": list(units), "open": True, "waits": []})
-            continue
-        number += 1
-        base = _tagged(f"W3-M{number}", tag)
-        letters = _spill_letters()
-        before = None
-        for start in range(0, len(units), REVIEW_PASS_UNITS):
-            pass_id = base if before is None else base + next(letters)
-            stage_a.append({
-                "id": pass_id, "units": units[start:start + REVIEW_PASS_UNITS], "open": False,
-                "waits": [before] if before else [],
-            })
-            before = pass_id
+            base = _tagged(f"W3-M{number}", tag)
+            letters = _spill_letters()
+            before = None
+            for start in range(0, len(units), REVIEW_PASS_UNITS):
+                pass_id = base if before is None else base + next(letters)
+                out.append({
+                    "id": pass_id, "units": units[start:start + REVIEW_PASS_UNITS], "open": False,
+                    "waits": [before] if before else [],
+                })
+                before = pass_id
+        return out
+
+    def kept_entry(plan_pass: dict) -> dict:
+        return {
+            "id": plan_pass["id"], "units": [unit["id"] for unit in plan_pass["units"]],
+            "waits": list(plan_pass["waits"]),
+        }
+
+    if stage_a_kept is None:
+        stage_a = packed(group_units, 0)
+        keep = [kept_entry(plan_pass) for plan_pass in stage_a]
+    else:
+        planned = {unit["id"]: unit for key in order for unit in group_units[key]}
+        held = {unit_id for kept in stage_a_kept for unit_id in kept["units"]}
+        stage_a = []
+        for kept in stage_a_kept:
+            units = [planned[unit_id] for unit_id in kept["units"] if unit_id in planned]
+            if units:
+                stage_a.append({"id": kept["id"], "units": units, "open": False, "waits": list(kept["waits"])})
+        shown = {plan_pass["id"]: at for at, plan_pass in enumerate(stage_a)}
+        kept_waits = {kept["id"]: kept["waits"] for kept in stage_a_kept}
+
+        def through(wait: str, seen: frozenset = frozenset()) -> list[str]:
+            """The planned passes a wait stands for: itself, or the waits of a pass left empty, followed through."""
+            if wait in shown:
+                return [wait]
+            return [found for earlier in kept_waits.get(wait, []) if earlier not in seen
+                    for found in through(earlier, seen | {wait})]
+
+        for at, plan_pass in enumerate(stage_a):
+            waits = [found for wait in plan_pass["waits"] for found in through(wait)]
+            # A trade runs one pass at a time: a kept pass also waits for the last pass before it
+            # that plans a unit of a trade it holds.
+            for key in dict.fromkeys(unit["tradeKey"] for unit in plan_pass["units"]):
+                earlier = [other["id"] for other in stage_a[:at] if any(unit["tradeKey"] == key for unit in other["units"])]
+                if earlier:
+                    waits.append(earlier[-1])
+            plan_pass["waits"] = sorted(dict.fromkeys(wait for wait in waits if shown[wait] < at), key=shown.get)
+        highest = max(
+            (int(_STAGE_A_ID_RE.fullmatch(kept["id"]).group(1)) for kept in stage_a_kept), default=0,
+        )
+        added = packed({key: [unit for unit in group_units[key] if unit["id"] not in held] for key in order}, highest)
+        for plan_pass in added:
+            # A trade a kept pass still plans runs on after that pass, one pass at a time.
+            for key in dict.fromkeys(unit["tradeKey"] for unit in plan_pass["units"]):
+                earlier = [kept["id"] for kept in stage_a if any(unit["tradeKey"] == key for unit in kept["units"])]
+                if earlier and earlier[-1] not in plan_pass["waits"]:
+                    plan_pass["waits"].append(earlier[-1])
+        stage_a += added
+        keep = [dict(kept, units=list(kept["units"]), waits=list(kept["waits"])) for kept in stage_a_kept]
+        keep += [kept_entry(plan_pass) for plan_pass in added]
 
     # Stage B.
     general = [review for review in reviews if review["tradeKey"] == _fold(GENERAL_REQUIREMENTS_CODE)]
@@ -3525,6 +3815,7 @@ def _window_3(
         "continuations": sum(1 for unit in stage_a_units if unit["kind"] == MANUAL_KIND),
         "standardLines": sum(1 for unit in stage_a_units if unit["kind"] == STANDARD_LINES_KIND),
         "stageA": len(stage_a),
+        "stageAKept": keep,
         "stageB": len(groups),
         "generalFirst": bool(general),
         "trades": len(order),
@@ -4211,8 +4502,15 @@ def plan(args) -> str:
         inventory = _read_sections_file(args.sections)
         plan_file = _window_file(args.out.parent, 3)
         ledger_3 = args.out.parent / LEDGER_FILE
-        manual = _plan_manual(packages, review_ids, inventory, plan_file, ledger_3)
-        result = _window_3(packages, review_ids, tag, None if unnamed else written_on, manual["chains"])
+        manual = _plan_manual(packages, review_ids, inventory, plan_file, ledger_3, tag)
+        result = _window_3(
+            packages, review_ids, tag, None if unnamed else written_on, manual["chains"], manual["stageA"],
+        )
+        # The units of a package no longer on the list: a summary that names them is still its pass's own.
+        live_ids = {package["id"] for package in packages}
+        result["gone"] = {
+            unit["id"] for chain in manual["chains"] if chain["packageId"] not in live_ids for unit in chain["units"]
+        }
         # A package an addendum's pass leaves out has no unit here: its chain is kept in the plan
         # file, and counted nowhere this run.
         verified_3 = _read_ledger_verified(ledger_3, 3)
@@ -4278,7 +4576,8 @@ def plan(args) -> str:
     sheet_passes = [p for p in runner_passes if not _is_repeated_pass(p)]
     repeated_count = sum(len(p["units"]) for p in result.get("repeatedPasses", []))
     result["summed"] = _summed(
-        window, runner_passes, args.out.parent, _read_ledger_pass_lines(ledger_path, window)
+        window, runner_passes, args.out.parent, _read_ledger_pass_lines(ledger_path, window),
+        result.get("gone", set()),
     )
     result["skipped"] = settled_units(ledger_path, window)[1]
     # A skipped unit is settled, so it holds no later pass of its discipline back.
@@ -4421,6 +4720,7 @@ def plan(args) -> str:
         retired_reviews,
         manual["chains"],
         manual["notRead"],
+        result["stageAKept"],
     )
     _write_atomically(window_3_path, window_3_payload)
     written += len(window_3_payload)
@@ -4446,12 +4746,14 @@ def plan(args) -> str:
 
 
 def _window_3_payload(
-    units: list[dict], retired: list[dict], chains: list[dict], not_read: list[dict],
+    units: list[dict], retired: list[dict], chains: list[dict], not_read: list[dict], stage_a: list[dict],
 ) -> bytes:
     """The window 3 plan file: its format, each review, each package's stage A chain (`chains`),
-    and the sections the manual plan found no unit can read (`notRead`), with the page size it was
-    planned at. One key order for every entry, however the run came by it, so a replan with nothing
-    changed writes the same bytes."""
+    with the package's name where it has one, the passes of manual parts and standard lines
+    (`stageA`), each with its unit ids and the passes it waits on, and the sections the manual plan
+    found no unit can read (`notRead`), with the page size it was planned at. One key order for
+    every entry, however the run came by it, so a replan with nothing changed writes the same
+    bytes."""
     data: dict = {
         "window": 3,
         "format": WINDOW_3_FORMAT,
@@ -4461,6 +4763,7 @@ def _window_3_payload(
         "chains": [
             {
                 "review": chain["review"], "packageId": chain["packageId"],
+                **({"name": chain["name"]} if chain.get("name") else {}),
                 **({"late": True} if chain.get("late") else {}),
                 "units": [
                     {"id": unit["id"], "kind": unit["kind"], **({"sections": unit["sections"]} if unit["kind"] == MANUAL_KIND else {})}
@@ -4468,6 +4771,9 @@ def _window_3_payload(
                 ],
             }
             for chain in chains
+        ],
+        "stageA": [
+            {"id": entry["id"], "units": list(entry["units"]), "waits": list(entry["waits"])} for entry in stage_a
         ],
         "notRead": [
             {key: item[key] for key in ("code", "review", "packageId", "reason") if key in item} for item in not_read

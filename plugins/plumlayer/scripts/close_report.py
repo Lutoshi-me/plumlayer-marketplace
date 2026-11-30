@@ -84,7 +84,10 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     |                                     | holds it whole, each span held to the unit's planned spans off  |
     |                                     | the window 3 `read-plan.md`, so a section the reader left       |
     |                                     | unread adds no page; a restored report, or none on file, is     |
-    |                                     | said as pages not known                                         |
+    |                                     | said as pages not known. A part of a package deleted since,     |
+    |                                     | which `read-plan.md` no longer carries, is held to the spans    |
+    |                                     | `plan/window-3.json` kept for it, and its pages are said for    |
+    |                                     | the package by the name that file kept, as no longer on the job |
     | planned, finished, not started      | `plan/window-1.json`, `plan/window-2.json` and the window 3     |
     |                                     | `read-plan.md`, each unit reconciled against the ledger         |
     | every sheet and page read and       | said only where every window is planned, every planned unit     |
@@ -517,6 +520,77 @@ def read_plan_3(folder: Path) -> dict:
     return out
 
 
+GONE_PACKAGE = "a package no longer on the job"
+
+
+def gone_units(folder: Path, planned: dict) -> tuple[dict[str, dict], dict[str, str | None]]:
+    """
+    The window 3 units of each package the plan file lists as retired that the read plan no longer
+    carries, in the read plan's unit shape with the package's name as the plan file last held it,
+    None where it held none, and each such package's review id with that name. A deleted package's
+    parts were planned and may have been read before it left the list, so their pages count as
+    read where a verified report says so. Two deleted packages of one name, or two with none, are
+    told apart by the first manual section each reads: `Invented doors (section 081000)`, or `the
+    package with section 081000`.
+    """
+    data = _json(folder / "plan" / "window-3.json")
+    if not isinstance(data, dict):
+        return {}, {}
+    retired = {entry.get("id") for entry in data.get("retired") or [] if isinstance(entry, dict)}
+    chains = [
+        chain for chain in data.get("chains") or []
+        if isinstance(chain, dict) and chain.get("review") in retired
+    ]
+    names = [chain.get("name") if isinstance(chain.get("name"), str) and chain["name"].strip() else None
+             for chain in chains]
+
+    def first_section(chain: dict) -> str | None:
+        return next((span.get("code") for unit in chain.get("units") or [] if isinstance(unit, dict)
+                     for span in unit.get("sections") or [] if isinstance(span, dict)
+                     and isinstance(span.get("code"), str)), None)
+
+    units: dict[str, dict] = {}
+    reviews: dict[str, str | None] = {}
+    for chain, name in zip(chains, names):
+        code = first_section(chain)
+        if names.count(name) > 1 and code:
+            name = f"{name} (section {code})" if name else f"the package with section {code}"
+        reviews[chain["review"]] = name
+        for unit in chain.get("units") or []:
+            if not isinstance(unit, dict) or not isinstance(unit.get("id"), str) or unit["id"] in planned:
+                continue
+            spans = [
+                (span["code"], span["fromPage"], span["toPage"]) for span in unit.get("sections") or []
+                if isinstance(span, dict) and isinstance(span.get("code"), str)
+                and type(span.get("fromPage")) is int and type(span.get("toPage")) is int
+            ]
+            units[unit["id"]] = {
+                "kind": "manual" if unit.get("kind") == plan_inventory.MANUAL_KIND else "standard",
+                "package": name, "trade": None, "spans": spans,
+            }
+    return units, reviews
+
+
+def _gone_said(name: str | None) -> str:
+    """A deleted package as the report names it."""
+    return name or GONE_PACKAGE
+
+
+def _gone_pages_said(gone: list[tuple[str | None, int]]) -> str:
+    """
+    The clause after the manual pages read that says how many were read for packages deleted
+    since: `, 50 of them for Invented doors, a package no longer on the job`, or for several
+    `, 50 of them for Invented doors and 12 for Invented signage, packages no longer on the job`.
+    """
+    if len(gone) == 1:
+        name, count = gone[0]
+        return f", {count} of them for {name}, {GONE_PACKAGE}" if name else f", {count} of them for {GONE_PACKAGE}"
+    pieces = [f"{count} for {name or 'one whose name is not known'}" for name, count in gone]
+    pieces[0] = pieces[0].replace(" for ", " of them for ", 1)
+    joined = ", ".join(pieces[:-1]) + f" and {pieces[-1]}"
+    return f", {joined}, packages no longer on the job"
+
+
 def _review_of(unit: str) -> str:
     """The review unit of a window 3 unit's package: a manual part or standard lines unit id less its ending."""
     return re.sub(r"(?:c-[1-9][0-9]*|s-1)$", "", unit)
@@ -595,6 +669,10 @@ class Facts:
         self.window_2 = self._shaped("plan/window-2.json", _json(folder / "plan" / "window-2.json"), dict, None)
         empty3 = {"present": False, "units": {}, "omissions": [], "left_out": [], "unnamed": False}
         self.plan3 = self._guard("the window 3 read plan", lambda: read_plan_3(folder), empty3) or empty3
+        # The manual parts and standard lines units of a package deleted after window 3 was planned,
+        # which the read plan no longer carries, off the plan file, and each deleted review's name.
+        gone = self._guard("the window 3 plan file", lambda: gone_units(folder, self.plan3["units"]), ({}, {}))
+        self.gone_units, self.gone_reviews = gone or ({}, {})
         self.names = self._guard("the names files", lambda: names_known(folder), {}) or {}
         self.ok: dict[str, set[str]] = {}
         self.skipped: dict[str, dict[str, str]] = {}
@@ -641,6 +719,12 @@ class Facts:
                     "review": f"the {planned['package']} review",
                     "standard": f"the {planned['package']} standard lines",
                 }.get(planned["kind"], f"the {planned['package']} manual pages")
+            gone = self.gone_units.get(unit)
+            if gone:
+                what = "standard lines" if gone["kind"] == "standard" else "manual pages"
+                if gone["package"] and not gone["package"].startswith("the package with section "):
+                    return f"the {gone['package']} {what}"
+                return f"the {what} of {gone['package'] or GONE_PACKAGE}"
             return "a package review"
         if plan_inventory._is_repeated_unit(unit):
             return "the notes one drawing file repeats"
@@ -689,9 +773,16 @@ class Facts:
         return out
 
     def package_of_unit(self, unit: str) -> str:
-        """The package a window 3 unit id belongs to, by its review's unit, where the plan names it."""
+        """
+        The package a window 3 unit id belongs to, by its review's unit, where the read plan names
+        it, or where the plan file keeps it as a package deleted since.
+        """
         planned = self.plan3["units"].get(_review_of(unit))
-        return planned["package"] if planned else "its package"
+        if planned:
+            return planned["package"]
+        if _review_of(unit) in self.gone_reviews:
+            return _gone_said(self.gone_reviews[_review_of(unit)])
+        return "its package"
 
     def asked_name(self, window: str, unit: str) -> str:
         """A unit the estimator asked to read again, named as a gap names it."""
@@ -703,16 +794,19 @@ class Facts:
 
     def manual_name(self, unit: str) -> str:
         """A window 3 unit as a gap names it: a manual part by its package, sections and page range."""
-        planned = self.plan3["units"].get(unit)
+        planned = self.plan3["units"].get(unit) or self.gone_units.get(unit)
         if planned and planned["kind"] == "manual":
             spans = "; ".join(f"section {c}, pages {a} to {b}" for c, a, b in planned["spans"])
-            return f"Manual pages for {planned['package']}" + (f" ({spans})" if spans else "")
+            return f"Manual pages for {_gone_said(planned['package'])}" + (f" ({spans})" if spans else "")
         return self.unit_name("3", unit)
 
     def group_name(self, window: str, unit: str) -> str:
         if window == "3":
             planned = self.plan3["units"].get(unit)
-            return planned["package"] if planned else "a package review"
+            if planned:
+                return planned["package"]
+            gone = self.gone_units.get(unit)
+            return _gone_said(gone["package"]) if gone else "a package review"
         return self.unit_name(window, unit)
 
     def say(self, text: str, group: str) -> str:
@@ -818,16 +912,22 @@ class Facts:
         said = _spans("; ".join(re.sub(r"^[-*]\s+", "", line.strip()) for line in lines))
         return [span for span in planned if span in said]
 
-    def manual_pages(self) -> tuple[int, dict[str, str], dict[str, list[str]]]:
+    def manual_pages(self) -> tuple[int, dict[str, str], dict[str, list[str]], list[tuple[str | None, int]]]:
         """
         Pages read off the `spans read:` lines of reports the readers wrote, held to the plan, each
-        unit verified ok whose pages are not known with why (`restored` or `none`), and the sections
-        read by package.
+        unit verified ok whose pages are not known with why (`restored` or `none`), the sections
+        read by package, and the pages read for each package deleted since window 3 was planned,
+        with its name or None, in the plan file's order. A deleted package's parts are held to the
+        spans the plan file kept for them, and its sections are listed under its name said as a
+        package no longer on the job.
         """
         pages = 0
         not_known: dict[str, str] = {}
         by_package: dict[str, list[str]] = {}
-        for unit, planned in self.plan3["units"].items():
+        gone_pages: dict[str, int] = {}
+        units = [(unit, planned, None) for unit, planned in self.plan3["units"].items()]
+        units += [(unit, planned, _review_of(unit)) for unit, planned in self.gone_units.items()]
+        for unit, planned, gone_review in units:
             if unit not in self.ok["3"] or not planned["spans"]:
                 continue
             state, path = self.report_state(unit, planned["kind"])
@@ -839,11 +939,17 @@ class Facts:
             except (OSError, unit_report.ReportError):
                 not_known[unit] = "none"
                 continue
-            pages += sum(last - first + 1 for _code, first, last in read)
-            by_package.setdefault(planned["package"], []).extend(
+            counted = sum(last - first + 1 for _code, first, last in read)
+            pages += counted
+            label = planned["package"]
+            if gone_review is not None:
+                gone_pages[gone_review] = gone_pages.get(gone_review, 0) + counted
+                label = _cap(f"{planned['package']}, {GONE_PACKAGE}" if planned["package"] else GONE_PACKAGE)
+            by_package.setdefault(label, []).extend(
                 f"{code} pages {first} to {last}" for code, first, last in read
             )
-        return pages, not_known, by_package
+        gone = [(self.gone_reviews.get(review), count) for review, count in gone_pages.items() if count]
+        return pages, not_known, by_package, gone
 
     def not_checked(self) -> list[dict]:
         """
@@ -876,7 +982,7 @@ class Facts:
     def note_sheet(self, window: str, unit: str) -> str | None:
         """The sheet, or on a review its package's name, that the runner writes first in a unit's notes."""
         if window == "3":
-            planned = self.plan3["units"].get(unit)
+            planned = self.plan3["units"].get(unit) or self.gone_units.get(unit)
             return planned["package"] if planned else None
         sheets = self.led["sheets_of"].get((window, unit))
         return sheets[0] if sheets else None
@@ -1304,7 +1410,7 @@ def gaps(facts: Facts) -> list[dict]:
     # skipped, never verified ok, or its report lost or not on file) the part's latest `section ...
     # not read` anomaly is, with the pages the plan gave the part, so two parts of one section are
     # told apart by their pages; an earlier anomaly of that part and section is history.
-    _read, part_known, _by_package = facts.manual_pages()
+    _read, part_known, _by_package, _gone = facts.manual_pages()
     standing = {
         unit for unit, planned in facts.plan3["units"].items()
         if planned["kind"] == "manual" and unit in facts.ok["3"] and unit not in part_known
@@ -1328,7 +1434,7 @@ def gaps(facts: Facts) -> list[dict]:
     for (unit, code), section in section_notes.items():
         if unit in standing:
             continue
-        planned = facts.plan3["units"].get(unit, {})
+        planned = facts.plan3["units"].get(unit) or facts.gone_units.get(unit, {})
         used_notes.add((unit, code))
         pages = "; ".join(f"pages {a} to {b}" for c, a, b in planned.get("spans", []) if c == code) \
             if planned.get("kind") == "manual" else ""
@@ -1453,7 +1559,7 @@ def gaps(facts: Facts) -> list[dict]:
             f"{package}: I could not search for {', '.join(words)}, so I may have missed work for this "
             f"package. Search them in the drawings on plumlayer.com.")
     # Window 3 units whose pages read are not known: a report written from the record, or none on file.
-    _pages, not_known, _by_package = facts.manual_pages()
+    _pages, not_known, _by_package, _gone = facts.manual_pages()
     restored_units = [
         note["unit"] for note in led["notes"]
         if note["window"] == "3" and note["kind"] == "deviation"
@@ -1603,7 +1709,7 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                                                       "and how long it took is not known: this run's log does not say when reading started.")]
         out.append("")
         read, total = facts.sheets_read()
-        pages, not_known, by_package = facts.manual_pages()
+        pages, not_known, by_package, gone = facts.manual_pages()
         by_trade = facts.items_by_trade()
         added = sum(by_trade.values())
         updated = facts.summed("updated", ("1", "2", "3"))
@@ -1615,6 +1721,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             and (pair := SAME_WORK_RE.match(note["clause"])) and pair.group(1).endswith(", combined")
         )
         manual = f" and {pages} pages of the project manual" if pages else ""
+        if pages and gone:
+            manual += _gone_pages_said(gone)
         if not_known:
             manual += (f"; {_plural(len(not_known), 'review or manual part', 'reviews or manual parts')} "
                        f"{'was' if len(not_known) == 1 else 'were'} checked whose pages read are not known")
