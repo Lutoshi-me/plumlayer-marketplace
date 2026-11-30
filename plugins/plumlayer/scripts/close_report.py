@@ -21,22 +21,29 @@ Two modes:
         general requirements package where `plan/packages.json` names one, the index's
         `codeNoLocation` and `codeOnlyOnReplacedPages` rows where the last `phase: index built`
         line counts any, the Questions a note names in batches of 20 (`questionIds`), and one
-        `search(subject:, predicate: "name")` per row subject a note names that the `names/` files
-        cannot name. At most MAX_IDS ids are looked up in all, and a Question is never looked up
-        one by one. It prints one line counting the calls.
+        `search(subject:, predicate: "name")` per row subject a note names, or a row on a sheet
+        the recheck skipped carries, that the `names/` files cannot name, the recheck's first. At
+        most MAX_IDS ids are looked up in all, and a Question is never looked up one by one. It
+        prints one line counting the calls.
 
     sh run.sh close_report.py write '<run folder>' [--delivery-plan '<plan file>'] [--stopped '<why>']
 
         Writes `<run folder>/closing-report.md` whole and prints the short version, under
         SHORT_CAP characters, ending with the file's path. `--stopped` heads the file as a run
         that stopped early and why; the run is not closed. A report written again keeps the time
-        a finished report first named. It never refuses for want of an input: each section says
-        what is not available and why, a file in the wrong shape included, and a section that
-        fails says which and why while every other section is written.
+        a finished report first named, so a run closed out and then reopened to read again what
+        the estimator asked for keeps its finish, and the report says under its first paragraph
+        `Read again at your request: <names>.`, naming each unit whose latest asked-for read
+        settled (`plan_inventory.served_reads`). It carries no date, since no ledger line does.
+        It never refuses for want of an input: each section says what is not available and why,
+        a file in the wrong shape included, and a section that fails says which and why while
+        every other section is written.
 
 What the run could not do is one collection, `gaps`, and the report's `What I could not read` and
 the short version's `Could not read` are both printed from it, so the two never disagree. It holds
-every skipped unit with the reason off its last read, a schedule sheet skipped in window 1 with the
+every skipped unit with the reason off its last read, every sheet the recheck skipped with its
+rows named under the recheck, every unit the estimator asked to read again that was not read again
+before the report, a schedule sheet skipped in window 1 with the
 sentence that later sheets may be less complete for it, every `unread` note of every window
 whatever its clause, every scanned sheet or part not read from its picture, every kind of index
 leftover, the sheets left out at the start or by the delivery's plan, every manual section no
@@ -46,7 +53,7 @@ was written or left, every word a review could not search, every window 3 unit w
 not known (its report written from the record, or no report of its last read on file), every read
 whose trades are not known, every deviation note of a window boundary, and every other deviation
 note with no `, read <k>` ending except the runner's three that report no failure (a check split
-over several calls, a read again granted, a go on given) and a boundary's names taken off the record
+over several calls, a read again granted or taken back, a go on given) and a boundary's names taken off the record
 so its scan could run, which the detail part names. Each entry is told apart by what it is about,
 its unit, read, file, section and pages, never by the sentence it prints, except that a manual
 section's sentence, which names its pages, is printed once however many entries read it.
@@ -84,6 +91,10 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     | skipped units and their reason      | the `unread ... not read again` note, and the notes of the      |
     |                                     | unit's latest read ending `, read <k>`, by the REASONS check    |
     |                                     | named right after the sheet, otherwise in the note's own words  |
+    | read again at his request           | each unit whose latest `read again granted for read <n>` note's |
+    |                                     | read settled, with no date; one asked for and neither verified  |
+    |                                     | ok nor skipped since is in the collection, and a skipped unit   |
+    |                                     | whose ask was taken back says so                                |
     | scanned parts not read              | `anomaly` notes carrying `not read from the picture:`           |
     |                                     | at its place, the whole note in PICTURE_RE's shape              |
     | other unread pages, files, sections | `unread` notes of any clause                                    |
@@ -193,6 +204,8 @@ SUBJECT_RE = re.compile(r"scopeItem:[^\s,;|()\"']+")
 # counted, never printed.
 LANDED_RE = re.compile(rf", (?:Question {QUESTION_ID_RE.pattern}|reply (?:{QUESTION_ID_RE.pattern}|{REPLY_ID_RE.pattern}))$")
 ENDING_RE = re.compile(r", (?:sheet reading|run only)$")
+# A retire unit of the recheck, which checks items for retiring rather than reading a sheet.
+RETIRE_UNIT_RE = re.compile(r"-rt-[1-9][0-9]*$")
 
 
 def _shape_of(producer) -> re.Pattern:
@@ -318,6 +331,7 @@ BOOKKEEPING = (
     (re.compile(r"(?:^| )verify split over ([0-9]+) calls$"), "its check took {0} calls, since it named more than twenty sheets"),
     (re.compile(r"(?:^| )verified with no sheet, no page opened$"), "its review opened no drawing page, so its check named no sheet"),
     (re.compile(r"(?:^| )read again granted for read ([0-9]+)$"), "you asked for it to be read again, and read {0} was its read"),
+    (re.compile(r"(?:^| )read again withdrawn for read ([0-9]+)$"), "the ask to read it again was taken back, since read {0} could not be made in this run"),
     (re.compile(rf"(?:^| ){re.escape(pass_summary.GO_ON_NOTE)}$"), "you said to go on after three of its reads were cut off or could not be made"),
 )
 
@@ -576,10 +590,22 @@ class Facts:
         self.names = self._guard("the names files", lambda: names_known(folder), {}) or {}
         self.ok: dict[str, set[str]] = {}
         self.skipped: dict[str, dict[str, str]] = {}
+        # By window: each unit the estimator asked to read again whose read is not finished; each
+        # whose latest asked-for read settled, with the ledger line that settled it; and each
+        # skipped unit whose latest ask was taken back.
+        self.asked: dict[str, dict[str, int]] = {}
+        self.read_again: dict[str, dict[str, int]] = {}
+        self.withdrawn: dict[str, set[str]] = {}
         for window in ("1", "2", "3", "r"):
             settled = self._guard(f"window {window}'s settled units",
                                   lambda w=window: plan_inventory.settled_of_lines(self.led["lines"], w), (set(), {}))
             self.ok[window], self.skipped[window] = settled or (set(), {})
+            self.asked[window] = self._guard(f"window {window}'s asks to read again",
+                                             lambda w=window: plan_inventory.open_grants(self.led["lines"], w), {}) or {}
+            self.read_again[window] = self._guard(f"window {window}'s reads again",
+                                                  lambda w=window: plan_inventory.served_reads(self.led["lines"], w), {}) or {}
+            self.withdrawn[window] = self._guard(f"window {window}'s asks taken back",
+                                                 lambda w=window: _withdrawn_units(self.led["lines"], w), set()) or set()
 
     def _guard(self, what: str, read, fallback):
         try:
@@ -658,6 +684,14 @@ class Facts:
         """The package a window 3 unit id belongs to, by its review's unit, where the plan names it."""
         planned = self.plan3["units"].get(_review_of(unit))
         return planned["package"] if planned else "its package"
+
+    def asked_name(self, window: str, unit: str) -> str:
+        """A unit the estimator asked to read again, named as a gap names it."""
+        if window == "3":
+            return self.manual_name(unit)
+        if window == "r" and RETIRE_UNIT_RE.search(unit):
+            return "the items checked for retiring"
+        return self.unit_name(window, unit)
 
     def manual_name(self, unit: str) -> str:
         """A window 3 unit as a gap names it: a manual part by its package, sections and page range."""
@@ -1062,16 +1096,31 @@ def gaps(facts: Facts) -> list[dict]:
                 line += f" Some of {planned['package']}'s standard lines may be missing, and its review added none."
             elif planned and planned["kind"] == "review":
                 line += f" The headings and the order of the items on {planned['package']} were not settled."
+            if unit in facts.withdrawn[window]:
+                line += " You asked for it to be read again, and it could not be read again in this run."
             add(("skipped", window, unit), name, line)
-    # The recheck skips no unit: a sheet whose reads were spent stops it, and is named until read again.
-    for note in led["notes"]:
-        if (note["window"] == "r" and note["kind"] == "unread" and note["unit"] not in facts.ok["r"]
-                and plan_inventory.SKIPPED_NOTE_RE.search(" " + note["clause"])):
-            name = facts.unit_name("r", note["unit"])
-            times = re.search(r" read ([1-9][0-9]*) times, not read again$", " " + note["clause"])
-            add(("skipped", "r", note["unit"]), name,
-                f"{_cap(name)}: the recheck read its rows {times.group(1) if times else 'two'} times "
-                f"and could not confirm what it wrote, and it was not read again before this report.")
+    # A sheet the recheck skipped: nothing on it was retired, and its rows are named under the
+    # recheck. A retire unit skipped: its items are named there for him to check.
+    for unit, clause in facts.skipped["r"].items():
+        times = re.search(r"read ([1-9][0-9]*) times", clause)
+        k = times.group(1) if times else "two"
+        name = facts.asked_name("r", unit)
+        if RETIRE_UNIT_RE.search(unit):
+            line = (f"The items no longer on the new drawings: I tried {k} times to retire them and could "
+                    f"not confirm that they are retired, so check each one; they are named under the "
+                    f"recheck of the new drawings.")
+        else:
+            line = (f"{_cap(name)}: the recheck read its rows {k} times and could not confirm what it found, so "
+                    f"no item on it was retired; its rows are named under the recheck of the new drawings.")
+        add(("skipped", "r", unit), name, line)
+    # Each unit he asked to read again whose asked-for read has not settled.
+    for window in ("1", "2", "3", "r"):
+        for unit in facts.asked.get(window, {}):
+            if unit in facts.ok[window] or unit in facts.skipped[window]:
+                continue
+            name = facts.asked_name(window, unit)
+            add(("asked", window, unit), name,
+                f"You asked for {name} to be read again, and it was not read again before this report.")
     # Every other `unread` note, whatever its clause.
     for note in led["notes"]:
         if note["kind"] != "unread" or plan_inventory.SKIPPED_NOTE_RE.search(" " + note["clause"]):
@@ -1466,6 +1515,10 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             f"I raised {raised} Questions and replied on {replied}. Each trade's page on plumlayer.com "
             f"shows its items, and every item lists the sheets that say what it is."
         )
+        # Each read he asked for whose latest asked-for read settled.
+        asked = [facts.asked_name(window, unit) for window in ("1", "2", "3", "r") for unit in facts.read_again.get(window, {})]
+        if asked:
+            out += ["", f"Read again at your request: {', '.join(dict.fromkeys(asked))}."]
         trade_said = _trade_names(facts.folder)
         short.update(
             read=read, total=total, added=added, raised=raised,
@@ -1958,8 +2011,12 @@ def _recheck_lines(facts: Facts) -> list[str]:
         lines = recheck.report_lines(facts.folder, facts.delivery_plan)
     except Exception as e:  # the recheck's own refusal, named and never a stop
         return [f"The recheck's figures are not available: {str(e)[:200]}."]
-    # The first line is the ledger's own; package ids stay in the run's files.
-    return [re.sub(r" \((?:pkg-[^)\s]+|none)\):", ":", line) for line in lines[1:]]
+    # The first line is the ledger's own; package ids stay in the run's files. A row on a sheet the
+    # recheck skipped is named by its item's subject, said here as the item's name.
+    return [
+        facts.say(said, "the recheck") if said.startswith("not confirmed: ") else said
+        for said in (re.sub(r" \((?:pkg-[^)\s]+|none)\):", ":", line) for line in lines[1:])
+    ]
 
 
 def short_version(short: dict, stopped: str | None, finished: str, took: str | None, report: Path) -> list[str]:
@@ -2018,10 +2075,42 @@ def write(folder: Path, delivery_plan: Path | None, stopped: str | None) -> tupl
     return 0, short_version(short, stopped, finished, took, report)
 
 
+def _withdrawn_units(lines: list[str], window: str) -> set[str]:
+    """Each unit of a window whose latest ask to read it again was taken back by a withdrawal."""
+    cancelled = plan_inventory.cancelled_lines(lines, window)
+    found: set[str] = set()
+    for number, raw in enumerate(lines, 1):
+        parts = raw.strip().split()
+        if len(parts) < 6 or parts[0] != "note" or parts[1] != window or parts[4] != "deviation":
+            continue
+        tail = " " + " ".join(parts[5:])
+        if plan_inventory.WITHDRAWN_NOTE_RE.search(tail) and number in cancelled:
+            found.add(parts[3])
+        elif plan_inventory.GRANTED_NOTE_RE.search(tail) and number not in cancelled:
+            found.discard(parts[3])
+    return found
+
+
+def _unresolved_subjects(folder: Path, led: dict) -> list[str]:
+    """The item subjects of every row on a sheet the recheck skipped, off its rows files."""
+    subjects: list[str] = []
+    try:
+        skipped = plan_inventory.settled_of_lines(led["lines"], "r")[1]
+    except Exception:
+        return subjects
+    for unit in skipped:
+        data = _json(folder / "recheck" / "units" / f"{unit}.json")
+        for row in data.get("rows", []) if isinstance(data, dict) else []:
+            subject = row.get("row", {}).get("subject") if isinstance(row, dict) and isinstance(row.get("row"), dict) else None
+            if isinstance(subject, str) and subject.startswith("scopeItem:") and subject not in subjects:
+                subjects.append(subject)
+    return subjects
+
+
 def ids(folder: Path, project: str) -> list[str]:
     led = read_ledger(folder)
     names = names_known(folder)
-    rows: list[str] = []
+    rows: list[str] = [s for s in _unresolved_subjects(folder, led) if s not in names]
     questions: list[str] = []
     for note in led["notes"]:
         if note["kind"] not in ("anomaly", "grain", "door", "deviation"):

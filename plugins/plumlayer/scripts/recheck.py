@@ -24,7 +24,7 @@ Files, all under `<run folder>/recheck/` except the read plan and the reports:
 
     rows-before/page-NNN.json   compare_delivery_status(kind: "scopeItem", limit: 200, offset: n),
                                 taken once the pass's packages are folded
-    rows-after/page-NNN.json    the same, taken again once every sheet unit is verified
+    rows-after/page-NNN.json    the same, taken again once every sheet unit is settled
     files.json                  list_files, which names each file's delivery
     packages.json               solicitation_list_packages, for each package's name by its trade
     plan.json                   this script's own: each unit id with the sheet or the items it
@@ -60,8 +60,11 @@ Four modes:
 
     sh run.sh recheck.py retire --run <run folder> --delivery-plan <plan.md>
 
-        Once every sheet unit carries a `verified r` line reading ok, reads rows-after and each
-        sheet unit's report. An item each of whose open rows reads removed, none not found, and
+        Once every sheet unit is settled, its `verified r` line reading ok or its two reads spent
+        and skipped as `plan_inventory.settled_units` reads it, reads rows-after and each verified
+        sheet unit's report. Every row of a skipped sheet unit reads `unresolved`, its report never
+        opened, and an item with any such row is his to settle, never retired, since what the
+        recheck found on that sheet is not confirmed. An item each of whose open rows reads removed, none not found, and
         none of whose rows on the replaced pages reads `open: false` or `itemOnCurrentPage: true`
         in rows-after, is retired; `itemOnCurrentPage` is the comparison's answer that the item
         holds a source other than one index_citations wrote on some page of the current set, such
@@ -100,7 +103,10 @@ Four modes:
         boxes it wrote on scope items where that call found none already there and off the rows
         alone otherwise, saying which; re-cited by the pass, a closed row that read the same with
         no carry among them; re-cited by the recheck; rows changed; rows removed, each
-        named; rows left for him, each named. An item on two packages counts in each, and a line
+        named; rows left for him, each named; each row on a sheet the recheck skipped, named
+        `not confirmed:` by its item's subject, which the closing report turns into its name; and
+        each row of an item a skipped retire unit carried, named `retire not confirmed:`, counted
+        as no retire. An item on two packages counts in each, and a line
         says how many do; a line over the project counts each row once. Its first line is the
         `phase: recheck complete` line the lead appends as it prints. Output stops before
         PRINT_CAP characters, its last line naming the command that prints the rest.
@@ -109,7 +115,7 @@ Exit codes:
   0  wrote or printed what the mode names.
   1  a named failure, one line on stderr: a file that is not there or does not parse, a page or
      row refused as above, a plan file not approved or of another delivery, a retire run while a
-     sheet unit is not verified, a report whose outcome lines do not cover its unit's rows or
+     sheet unit is neither verified nor skipped, a report whose outcome lines do not cover its unit's rows or
      items exactly once, and a partition of the open rows by outcome that does not add up.
   2  argparse rejected the invocation.
 
@@ -146,6 +152,9 @@ SOURCES_PER_RETIRE = 10
 # the api counts a string's length, in UTF-16 code units.
 REASON_MAX = 2000
 RETIRE_PASS = "rt"
+# What the retire step reads for every row of a sheet unit the recheck skipped, its two reads
+# spent on checks that failed: what the rechecker found there is not confirmed.
+UNRESOLVED = "unresolved"
 PRINT_CAP = 25_000
 NO_LETTERS = "NONE"
 # The letters a section unit groups under, and its key, so a section never shares a sheet's unit.
@@ -359,8 +368,14 @@ def _state(folder: Path) -> dict:
     return data
 
 
-def _verified(folder: Path) -> set[str]:
-    return plan_inventory._read_ledger_verified(folder / plan_inventory.LEDGER_FILE, WINDOW)
+def _settled(folder: Path) -> tuple[set[str], dict[str, str]]:
+    """The recheck's units verified ok, and its units skipped with their skip notes' clauses."""
+    return plan_inventory.settled_units(folder / plan_inventory.LEDGER_FILE, WINDOW)
+
+
+def _reads_spent(clause: str) -> int:
+    found = re.search(r"read ([1-9][0-9]*) times", clause)
+    return int(found.group(1)) if found else 2
 
 
 # --------------------------------------------------------------------------- #
@@ -396,7 +411,7 @@ def _retire_line(unit: dict) -> str:
 
 def _render(folder: Path, sheet_units: list[dict], retire_units: list[dict], tag: str) -> tuple[str, int, list[str]]:
     """The read plan, sheet passes then retire passes, and its pass count and folds."""
-    verified = _verified(folder)
+    verified, skipped = _settled(folder)
     by_letters: dict[str, list[dict]] = {}
     for unit in sheet_units:
         by_letters.setdefault(unit["letters"], []).append(unit)
@@ -441,7 +456,7 @@ def _render(folder: Path, sheet_units: list[dict], retire_units: list[dict], tag
         lines.append("")
         for unit in units:
             line = _retire_line(unit) if "subjects" in unit else _sheet_line(unit)
-            lines.append(line + (" verified" if unit["id"] in verified else ""))
+            lines.append(line + (" verified" if unit["id"] in verified else " skipped" if unit["id"] in skipped else ""))
         lines.append("")
     lines += [
         "## Deliberately left out",
@@ -722,9 +737,18 @@ def check(report: Path) -> list[str]:
 # --------------------------------------------------------------------------- #
 
 def _sheet_outcomes(folder: Path, sheet_units: list[dict]) -> dict[str, dict]:
-    """Every sheet unit's row outcomes by row key."""
+    """
+    Every sheet unit's row outcomes by row key. A skipped unit's report is never opened: each of
+    its rows reads `unresolved`, with the reads its skip note names.
+    """
     found: dict[str, dict] = {}
+    _verified, skipped = _settled(folder)
     for unit in sheet_units:
+        if unit["id"] in skipped:
+            for row in unit["rows"]:
+                found[row["key"]] = {"kind": "row", "key": row["key"], "outcome": UNRESOLVED, "page": "none",
+                                     "name": None, "what": "", "reads": _reads_spent(skipped[unit["id"]])}
+            continue
         result = unit_outcomes(folder / plan_inventory.REPORTS_FOLDER / f"{unit['id']}.md")
         for outcome in result["outcomes"]:
             found[outcome["key"]] = outcome
@@ -781,6 +805,11 @@ def _selection(folder: Path, run: dict, plan_doc: dict, sheet_units: list[dict])
     kept: dict[str, str] = {}
     for subject, rows in items.items():
         read = [outcome["outcome"] for _unit, _row, outcome in rows]
+        # A row on a sheet the recheck could not confirm holds the item back before anything else:
+        # nothing that depends on that sheet is retired.
+        if UNRESOLVED in read:
+            his[subject] = "a row on a sheet the recheck could not confirm"
+            continue
         if "not found" in read:
             his[subject] = "a row not found"
             continue
@@ -846,12 +875,12 @@ def retire(folder: Path, plan_path: Path) -> str:
     sheet_units = _sheet_units_from_disk(folder, state)
     if not sheet_units:
         return f"nothing to retire: the recheck of {run['deliveryId']} planned no sheet unit, since no row read open"
-    verified = _verified(folder)
-    waiting = [u["id"] for u in sheet_units if u["id"] not in verified]
+    verified, skipped = _settled(folder)
+    waiting = [u["id"] for u in sheet_units if u["id"] not in verified and u["id"] not in skipped]
     if waiting:
         raise PlanError(
-            f"sheet units {_named(waiting)} carry no `verified r` line reading ok; the retire step "
-            f"reads what every sheet unit found"
+            f"sheet units {_named(waiting)} carry no `verified r` line reading ok and are not skipped; "
+            f"the retire step reads what every sheet unit found"
         )
     chosen = _selection(folder, run, plan_doc, sheet_units)
     by_subject = {item["subject"]: item for item in chosen["retire"]}
@@ -938,9 +967,11 @@ CATEGORIES = (
     ("updated", "rows changed"),
     ("removed", "rows removed"),
     ("left", "rows left for you"),
+    ("unresolved", "rows on a sheet the recheck could not confirm"),
     ("kept", "rows read removed, the item kept on a current page"),
     ("held", "rows read removed, the item on your list"),
     ("refused", "rows read removed, the retire refused"),
+    ("unconfirmed", "rows read removed, the retire not confirmed"),
 )
 
 
@@ -955,12 +986,20 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
         "items": {}, "outcomes": {}, "his": {}, "kept": {}, "after": [], "retire": []}
     retired: dict[str, str] = {}
     refused: dict[str, str] = {}
+    # A retire unit whose two reads both failed their check is skipped: its report is never read,
+    # and none of its items counts as retired, since the record may or may not hold the retire.
+    unconfirmed: set[str] = set()
+    _verified, skipped = _settled(folder)
     for unit in state.get("retire", []):
+        if unit["id"] in skipped:
+            unconfirmed.update(unit["subjects"])
+            continue
         result = unit_outcomes(folder / plan_inventory.REPORTS_FOLDER / f"{unit['id']}.md")
         for outcome in result["outcomes"]:
             {"retired": retired, "refused": refused, "kept": chosen["kept"]}[outcome["outcome"]][outcome["subject"]] = outcome["what"]
     unplanned = [item["subject"] for item in chosen["retire"]
-                 if item["subject"] not in retired and item["subject"] not in refused and item["subject"] not in chosen["kept"]]
+                 if item["subject"] not in retired and item["subject"] not in refused and item["subject"] not in chosen["kept"]
+                 and item["subject"] not in unconfirmed]
     if unplanned:
         raise PlanError(f"items {_named(unplanned)} were chosen to retire and no retire unit's report names them; run the retire passes first")
 
@@ -976,7 +1015,11 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
             return found
         if found == "not found":
             return "left"
+        if found == UNRESOLVED:
+            return "unresolved"
         subject = row["subject"]
+        if subject in unconfirmed:
+            return "unconfirmed"
         if subject in retired:
             return "removed"
         if subject in refused:
@@ -1022,7 +1065,20 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
         name = json.dumps(outcome["name"])
         in_packages = ", ".join(names.get(p, p) for p in packages)
         on = row.get("sheetNumber") or unit["sheet"]
-        if cat == "removed":
+        if cat == "unresolved":
+            # The skipped sheet's rows carry no name off a report: the item is named by its
+            # subject, which the closing report turns into its name.
+            times = "twice" if outcome["reads"] == 2 else f"{outcome['reads']} times"
+            named.append(
+                f"not confirmed: {row['subject']} {where}: I read {unit['sheet']} {times} and could not confirm "
+                f"what I found, so I retired nothing on it; {in_packages}"
+            )
+        elif cat == "unconfirmed":
+            named.append(
+                f"retire not confirmed: {name} {where}: read removed; I could not confirm the retire, so "
+                f"check whether it is retired; {in_packages}"
+            )
+        elif cat == "removed":
             gone = f"no longer on {on}" if row.get("new") else f"which {plan_doc['label']} no longer prints"
             named.append(f"removed: {name} {where}, {gone}, shown on {outcome['page']}; {in_packages}")
         elif cat == "left":

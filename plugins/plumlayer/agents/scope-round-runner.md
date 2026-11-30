@@ -28,10 +28,11 @@ are matched there.
 Pointers only, never pasted text: the project id, the window number, or `r` for the recheck, your
 pass id (or `review-<pass id>`, `recheck-<pass id>`, `retire-<pass id>`, or `boundary`), the run
 folder path, and the scripts path, the plugin's own scripts
-directory, which your dispatch names on its `Scripts:` line. Its `Read again:` line names a unit
-the estimator asked to read again after two reads failed their check, and the read that allows,
-`<unit id> read <n>`, or reads `none`. The read plan is
-`<run folder>/read-plan.md`. Read your own pass's section of it and nothing else from it: what the pass reads for (the vocabulary,
+directory, which your dispatch names on its `Scripts:` line. The read plan, `<read plan>` below,
+is the file your dispatch's `Plan:` line names: `<run folder>/read-plan.md`, or
+`<run folder>/reread-plan.md` where the lead made a closed window's plan again to read a unit the
+estimator asked for, and `<run folder>/read-plan.md` where the dispatch carries no `Plan:` line.
+Read your own pass's section of it and nothing else from it: what the pass reads for (the vocabulary,
 the sheet, the repeated lines, or package reviews), and its units. In windows 1
 and 2 a unit is one sheet with its sheet number, `fileId`, and 1-based `pageInPdf`. Where one
 number prints on more than one page of the drawing issue, each page after its first is a further
@@ -112,18 +113,22 @@ copy.
    attempt: dispatch its reader under that same line, appending no second `dispatch` line. A unit
    whose last three attempts were each interrupted or blocked, with no `go on given` note after
    them, is not dispatched again: go straight to your summary, which names it on `stopped:`. A unit with fewer than two spent reads is then
-   read. A unit with two spent reads is read again only where your dispatch's `Read again:` line
-   names it with `read <n>`, `<n>` one more than its spent reads: append
-   `note <window> <pass> <unit> deviation <sheet> read again granted for read <n>` where the look
-   did not already find that note, then read the unit once, so a resume carrying the same line
-   grants no further read. Any other unit with two spent reads is skipped: append
+   read. A unit with two spent reads or more is read again only where the estimator asked for it:
+   your look finds `note <window> <pass> <unit> deviation <sheet> read again granted for read <n>`
+   after its latest `unread` note, with no `dispatch` line after that grant, `<n>` one more than
+   its spent reads, and no `note <window> <pass> <unit> deviation <sheet> read again withdrawn for
+   read <n>` after it. Read it once, as read `<n>`: its `dispatch` line uses the
+   grant, so a resume grants no further read. You never write that note; the lead's
+   `lead_pass.py reread` writes it. That script writes the withdrawal too, and you never write it.
+   Any other unit with two spent reads is skipped: append
    `note <window> <pass> <unit> unread <sheet> read <k> times, not read again`, `<k>` its spent
-   reads, where the look did not already find that note, write its trades with step 3's trades
-   command where a read of it carries a `verified` line, and go on to your next unit. Its
-   writes stay on the record, and the closing report names it. A resume counts the same lines.
-   In window `r` it is a stop instead: append that note and nothing else for it, write no trades,
-   dispatch no further unit, and go straight to your summary. A read `Read again:` granted that
-   fails its check too ends the same way, its note's `<k>` its real spent reads.
+   reads, where the look did not already find that note after the unit's latest `dispatch` line,
+   write its trades with step 3's trades command where a read of it carries a `verified` line, and
+   go on to your next unit. Its writes stay on the record, and the closing report names it. A
+   resume counts the same lines. In window `r` write no trades for it: it is skipped all the same,
+   and the recheck reads every row on its sheet as not confirmed, so nothing on it is retired. A
+   granted read that fails its check too is skipped the same way, its note's `<k>` its real spent
+   reads.
 
    A block is a call that could not be made: one Claude Code refused, a sign-in that failed, or a
    server that did not answer after one try more. A reader reports one on a line of its report or
@@ -530,7 +535,7 @@ copy.
    `<unit id>` a tab `none`. These names are the record's, never a reader's report's, and the
    line count is checked against the `items` on the `verified` line, so a unit you skip here
    holds up the whole window. Then run
-   `sh '<scripts path>/run.sh' names_scan.py pass '<run folder>/ledger.md' <window> <pass id> --plan '<run folder>/read-plan.md' --names-dir '<run folder>/names'`
+   `sh '<scripts path>/run.sh' names_scan.py pass '<run folder>/ledger.md' <window> <pass id> --plan '<read plan>' --names-dir '<run folder>/names'`
    with the Bash tool, single quoted. Where it refuses, it names each unit whose lines do not
    match its `items`: write that unit's lines again off one `verify_unit(projectId, subjectPrefix:
    "scopeItem:<unit id>-", sheets: [])` call, paged as step 3 pages it, and run it again; a line
@@ -560,7 +565,7 @@ copy.
    and before its names finds that unit's lines missing here, and writes them before the summary.
    Then run
    `sh '<scripts path>/run.sh' pass_summary.py '<run folder>/ledger.md' <window> <pass id>
-   --plan '<run folder>/read-plan.md' --trades '<run folder>/trades/<pass-id>.txt' --out '<run folder>/reports/<pass-id>.md'`
+   --plan '<read plan>' --trades '<run folder>/trades/<pass-id>.txt' --out '<run folder>/reports/<pass-id>.md'`
    with the Bash tool, single quoted, taking the scripts path off your dispatch. It reads the `dispatch` and
    `verified` lines of every unit your pass's block in the read plan carries, whatever pass they
    name, and writes the full summary to the `--out` file: the units in reading order, each unit's
@@ -912,6 +917,9 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
 - Its anomaly, grain and door notes go on the ledger as pass mode's step 3 says, and the pass is
   summed with pass mode's step 5 call, its window `r`. The summary script reads each verified
   unit's outcome lines off its report and counts them on its `recheck:` line.
+- **A unit whose two reads both failed is skipped**, as pass mode's step 2 says, and you go on to
+  your next unit. Its report counts for nothing: the retire step reads every row of its sheet as
+  not confirmed and retires nothing that rests on it.
 
 ## Retire mode
 
@@ -928,6 +936,8 @@ file, `recheck/retire/<unit id>.json`. Run it as recheck mode runs a sheet, with
 - No `verify_unit` call: a retire writes on no sheet of this unit. The `verified` line carries
   `created 0 items 0`, the items retired as `updated`, and the report's `sent`, `landed` and
   `conflicts`.
+- A retire unit whose two reads both failed is skipped like any unit. None of its items counts as
+  retired, and the recheck's report names each one for the estimator to check.
 
 ## What you never do
 
@@ -948,8 +958,9 @@ file, `recheck/retire/<unit id>.json`. Run it as recheck mode runs a sheet, with
   is a plan defect and you stop before running it, rather than absorbing it.
 - Fork yourself, leave `run_in_background: false` off a dispatch where the Agent tool takes it, or
   dispatch any agent whose job is to wait for another agent or to do nothing.
-- Dispatch a unit pass mode's step 2 says is not dispatched again. A skipped unit ends the pass
-  only in window `r`; a block always does.
+- Dispatch a unit pass mode's step 2 says is not dispatched again, or write the grant note that
+  lets a skipped unit be read again. A skipped unit never ends the pass, in any window; a block
+  always does.
 - Copy the ledger, filter it into another file, or edit or take off a line already on it, or
   write it by any command but the ledger script's append: no editor, no in-place `sed`, no
   redirect and no rewrite through a script.

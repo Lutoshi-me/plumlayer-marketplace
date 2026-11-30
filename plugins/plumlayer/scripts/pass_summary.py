@@ -44,7 +44,7 @@ lead's record script can show the summary was summed off this ledger and not off
 
 Usage:
 
-    sh run.sh pass_summary.py <run folder>/ledger.md <window> <pass id> --plan <run folder>/read-plan.md
+    sh run.sh pass_summary.py <run folder>/ledger.md <window> <pass id> --plan <run folder>/<plan file>
         --out <run folder>/reports/<pass id>.md [--trades <path>]
 
 The full summary goes to the `--out` file, where the lead's record script and the plan script read
@@ -66,12 +66,14 @@ The hand-back, in this order:
 
 The `notes:` figures count the pass's notes of each kind, and the summary file carries every one.
 
-A unit is skipped, in windows 1, 2 and 3, where `plan_inventory.settled_units` reads it so: an
-`unread` note ending `read <k> times, not read again` after its latest `dispatch` line, and no
-`result ok` after that dispatch. Its `per unit:` line ends `verified skipped`, it is named on
-`skipped:` and not on `unverified:`, and its pass is finished without it. `unverified:` names only a
-unit that is neither verified ok nor skipped, whose pass is dispatched again. The recheck's window
-`r` skips no unit: a unit there whose reads are spent stays on `unverified:`.
+A unit is skipped, in every window, the recheck's `r` among them, where
+`plan_inventory.settled_units` reads it so: an `unread` note ending `read <k> times, not read again`
+after its latest `dispatch` line, and no `result ok` after that dispatch. Its `per unit:` line ends
+`verified skipped`, it is named on `skipped:` and not on `unverified:`, and its pass is finished
+without it. `unverified:` names only a unit that is neither verified ok nor skipped, whose pass is
+dispatched again; a unit the estimator asked to read again, its grant note after its skip note and
+no `dispatch` line since, is one of those until its new read settles it. In window `r` a skipped
+unit's report is not read, so it adds nothing to the `recheck:` line.
 
 A read ends one of three ways when no check confirms it. It failed its check: a `verified` line
 reading mismatch, or a deviation note ending `, read <k>` of any other shape. It was interrupted:
@@ -87,7 +89,9 @@ in a row, whatever ended the last, so the lead stops for the estimator and never
   --out     the summary file, `<run folder>/reports/<pass id>.md` in every window. Written whole
             on every run, so a summary run again replaces the one before it.
 
-  --plan    the read plan the pass runs off, `<run folder>/read-plan.md`. The pass's block there
+  --plan    the read plan the pass runs off, `<run folder>/read-plan.md`, or `reread-plan.md` beside
+            it where a closed window's plan was made again to read a unit the estimator asked
+            for, as the runner's dispatch names it on its `Plan:` line. The pass's block there
             lists the units it carries, under a heading `### <pass id>. <name>`, one unit line each:
             `<unit id>. <sheet number>, ...` in windows 1 and 2, and in window 3 one line per
             manual part, `<n>. <unit id>: <name>, trade <trade>, package <package id>, manual part
@@ -1238,7 +1242,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             review = review_line(reviews, restored)
         elif args.window == RECHECK_WINDOW:
-            read_of = {entry["unit"]: entry["read"] for entry in pass_data["verified"]}
+            # Only a unit verified ok counts what its report found; a skipped unit's last read
+            # failed its check, so its rows read as not confirmed in the retire step instead.
+            read_of = {entry["unit"]: entry["read"] for entry in pass_data["verified"] if entry["unit"] in pass_data["ok"]}
             review_paths = [
                 unit_report(
                     args.ledger.parent / REPORTS_FOLDER, unit, read_of[unit],

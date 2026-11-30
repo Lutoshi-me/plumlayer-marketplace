@@ -12,7 +12,7 @@ It never reads the record. The counts come from the lead, off its own `count_ent
 script compares them with the summary the pass's runner wrote; it never takes a created figure from
 that summary.
 
-Four modes:
+Six modes:
 
     sh run.sh lead_pass.py passes --plan <run folder>/read-plan.md [--running <pass id>,<pass id>]
         [--reported <pass id>]
@@ -30,11 +30,14 @@ Four modes:
 
         A pass is finished where its units verified and its units skipped add up to its `units:`
         and it reads `summed: yes`. A unit is skipped where `plan_inventory.settled_units` reads it
-        so, its two reads spent on failed checks; the recheck's window `r` skips none, so a unit
-        there whose reads are spent leaves its pass unfinished. Those values are taken as a plan run
-        would write them now, off the ledger and the summaries on file, since the plan file is
-        rewritten only by a plan run; a plan with no ledger yet has nothing finished. The prefixes
-        are built from the unit ids the plan block carries, in its order.
+        so, its two reads spent on failed checks, in every window, the recheck's `r` among them. A
+        unit the estimator asked to read again (`reread` below) is neither until its new read
+        settles it, so its pass is offered again. Those values are taken as a plan run would write
+        them now, off the ledger and the summaries on file, since the plan file is rewritten only
+        by a plan run; a plan with no ledger yet has nothing finished. The prefixes are built from
+        the unit ids the plan block carries, in its order. The plan is the window's
+        `read-plan.md`, or `reread-plan.md` beside it where a closed window's plan was made again
+        to read what the estimator asked for.
 
         `--running` is the passes the lead started and has not recorded. `start now:` is the passes
         not finished, not running and with every pass on their `starts after:` line finished, in
@@ -61,13 +64,13 @@ Four modes:
         of this ledger as they stand, so a summary summed off a copy of the ledger, or off a ledger
         a line was taken out of, is refused before any count is compared. A unit the summary reads
         verified whose latest `verified` line after those lines reads mismatch is refused too, since
-        the summary no longer speaks for it.
+        the summary no longer speaks for it, and so is a unit it reads skipped that was asked for
+        again or dispatched again after those lines.
 
-        A unit the summary reads `verified skipped`, in windows 1, 2 and 3, is settled: its writes
-        stay on the record, and its count is held to the `created` of its latest `verified` line as
-        a floor where one is summed, and to nothing where none is. A unit it reads `verified no` is
-        refused, as is a skipped unit in window `r`, since the recheck stops there. It appends one
-        `pass:` line to the ledger and prints it:
+        A unit the summary reads `verified skipped`, in every window, is settled: its writes stay
+        on the record, and its count is held to the `created` of its latest `verified` line as a
+        floor where one is summed, and to nothing where none is. A unit it reads `verified no` is
+        refused. It appends one `pass:` line to the ledger and prints it:
 
             pass: <window> <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> lead-verified yes
             pass: 3 <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> pages-opened <n> searches <n> reports-restored <n> lead-verified yes
@@ -101,6 +104,79 @@ Four modes:
         two polls of a job: a foreground command that returns by itself, under the 300,000
         milliseconds a Bash call allows, so no wait hangs on a notice that may never come.
 
+    sh run.sh lead_pass.py skipped '<run folder>'
+    sh run.sh lead_pass.py skipped --project '<project folder>' --deliveries '<deliveries.json>'
+        [--runs-root '<runs root>']
+
+        The units a run skipped, by the names the closing report gives them, for the lead to
+        match the estimator's words against when he asks for one to be read again. Over a run
+        folder, one line per unit skipped now, in windows 1, 2, 3 and r, then one per unit asked
+        for whose read is not finished: not dispatched yet, dispatched and not settled, or settled
+        and its pass not recorded since (`plan_inventory.open_grants`):
+
+            <unit id>: <name>, read <k> times
+            pending: <unit id>: <name>, read <n> asked for
+
+        or `nothing skipped`. With `--project`, over the passes of the project that closed out,
+        in the folder `plan_inventory.py issue` reads (`--runs-root` finds it as the issue mode
+        does), the newest pass first, each line ending `, in <run folder>`; the recheck's sheets
+        are left off, since its retire step has run. A sheet a later pass of the project read is
+        named as `left out: <name>, in <run folder>: a later pass read <sheet> on newer drawings`,
+        and a review, manual part or standard lines unit of a package a later pass reviewed as
+        `left out: <name>, in <run folder>: a later pass reviewed that package on newer documents`.
+        It refuses while a pass of the project is in flight.
+
+    sh run.sh lead_pass.py reread '<run folder>' <unit id> [--running <pass id>,<pass id>]
+
+        The estimator's ask to read a skipped unit again, written as the one line that records it:
+        `note <window> <pass id> <unit id> deviation <sheet> read again granted for read <n>`, the
+        pass id and the sheet copied off the unit's latest skip note and `<n>` one more than the
+        reads it names, appended through `ledger.py` under its lock. It prints one line:
+
+            granted <unit id> read <n>; now
+            granted <unit id> read <n>; at the end
+
+        `now` where the unit's window is the one `read-plan.md` holds and that window is not
+        complete (for the recheck, no `phase: recheck complete` line), so the lead lists the
+        passes and starts what `start now:` names; `at the end` where its window is closed, or the
+        run closed out, so it is read after window 3 completes, before the packages are amended,
+        or when a closed run is picked up again. It refuses, writing nothing, a unit that is not
+        skipped now (verified ok, never planned, or asked for and its read not finished), one
+        whose pass is on `--running`, a recheck sheet once `recheck/rows-after/` holds a page (the
+        retire step has begun), a window 3 unit that `read-plan.md`, holding window 3's plan, no
+        longer carries, or whose package `plan/close/packages.json` no longer lists where that
+        copy is on file, a manual part while its package's review pass is on `--running`, and, on
+        a run that closed out, any unit while another pass of the project is in flight, a sheet a
+        later pass of the project read on newer drawings, and a review, manual part or standard
+        lines unit of a package a later pass of the project reviewed (its window 3 `dispatch` line
+        on the review its `plan/window-3.json` names for that package).
+
+    sh run.sh lead_pass.py reread '<run folder>' --withdraw <unit id>
+
+        Takes back an ask no read has started on, where step 2 of the skill's reading-again
+        section cannot read it (a plan made again that moved it to another pass): appends
+        `note <window> <pass id> <unit id> deviation <sheet> read again withdrawn for read <n>`
+        through `ledger.py` under its lock, so the unit is skipped again and the closing report
+        names it under what could not be read. It prints
+        `withdrawn <unit id> read <n>; skipped, named in the closing report`, and refuses, writing
+        nothing, a unit not asked for and one whose read has started.
+
+    sh run.sh lead_pass.py reread '<run folder>' --due [--plan <plan file>]
+
+        What the estimator asked for whose read is not finished, by window, as the lead reads it
+        after window 3 completes or on a closed run picked up again: not dispatched yet, dispatched
+        and not settled, or settled and its pass not summed and recorded since, so a stop at any
+        of those points leaves it named here:
+
+            window <w>: <unit id>: <name>, read <n>
+            plan: window <w>: <the plan to read it off>
+
+        then `index: due` where a `verified` line of window 1, 2 or 3 sits after the last
+        `phase: index built` line, and `index: not due` otherwise; `nothing asked for` heads it
+        where nothing is pending. With `--plan`, it first holds that plan to the skip notes: each
+        unit asked for in the plan's window has to sit in the pass that skipped it, so a unit is
+        never counted under two passes, and a plan that moved one is refused by name.
+
     sh run.sh lead_pass.py seen '<run folder>' <key> '<signature>'
 
         Remembers how long one answer has stood, across polls and sessions, so a bound the skill
@@ -128,9 +204,10 @@ The recheck, window r:
     The recheck of a new delivery runs its passes as window `r` (`record <ledger> r <pass id>`).
     Its units create nothing, so the lead's counts read 0 under every prefix, and its `pass:` line
     carries, after the figures every window carries, what its units found, copied off the
-    summary's `recheck:` line, which the summary script counts off each unit's own report:
+    summary's `recheck:` line, which the summary script counts off the own report of each unit
+    verified ok; a skipped unit adds nothing to it:
 
-        pass: r <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped 0 recited <n> rows-changed <n> removed <n> not-found <n> retired <n> kept <n> refused <n> lead-verified yes
+        pass: r <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> recited <n> rows-changed <n> removed <n> not-found <n> retired <n> kept <n> refused <n> lead-verified yes
 
     A pass names its sheets as `<n> sheets rechecked (<sheet numbers>)`, and a retire pass its units
     as `<n> items checked for retiring`; the line under a recorded pass says the rows re-cited,
@@ -150,11 +227,14 @@ Exit codes:
      prefixes with whole numbers or whose prefixes are not exactly the plan block's, each once, a
      summary of another window or pass, one with no `ledger lines:` line or whose line does not
      name this ledger's first lines, one naming other units than the plan block carries, one
-     with a unit it reads `verified no`, or in window `r` `verified skipped`, one with a unit it
-     reads verified whose latest `verified` line past those lines reads mismatch, or one with no
+     with a unit it reads `verified no`, one with a unit it reads verified whose latest
+     `verified` line past those lines reads mismatch, one with a unit it reads skipped that was
+     asked for again or dispatched again past those lines, or one with no
      totals line, no trades line in its shape or one summed with no trades file, or in window 3
      no `review:` line, or in window r no `recheck:` line.
-     In seen mode, a run folder that is not there, or a file that cannot be written.
+     In seen mode, a run folder that is not there, or a file that cannot be written. In skipped
+     and reread modes, a ledger that is not there, and each refusal named above, the withdrawal's
+     among them.
   2  argparse rejected the invocation, a mode this script does not have among them.
 
 Grounding role: reads files and copies byte values, and adds the counts it is given. Nothing here
@@ -309,8 +389,7 @@ def passes_lines(
         prefixes = [f"scopeItem:{unit}-" for unit in block["units"]]
         prefixes_of[pass_id] = f"{pass_id} prefixes: {json.dumps(prefixes)}"
         lines.append(prefixes_of[pass_id])
-        # Settled is verified or skipped; a skipped unit holds its pass open nowhere but window r,
-        # whose units are never skipped.
+        # Settled is verified or skipped; a unit asked for again is neither until it is read again.
         if not (verified + skipped == len(block["units"]) and summed == "yes"):
             to_dispatch.append(pass_id)
     finished = len(pass_ids) - len(to_dispatch)
@@ -505,6 +584,30 @@ def _mismatched_since(data: bytes, lines: int, window: int, units: list[str]) ->
     return [unit for unit in units if latest.get(unit) is False]
 
 
+def _reopened_since(data: bytes, lines: int, window, units: list[str]) -> list[str]:
+    """
+    The units, of those given, that a `dispatch` line or a grant note of this window names past the
+    ledger's first `lines` lines: a unit the summary reads skipped that the estimator asked for
+    again, or that was dispatched again, after the summary was written, so it no longer speaks for
+    that unit. A grant a withdrawal took back counts as never written.
+    """
+    whole = data[: data.rfind(b"\n") + 1]
+    cancelled = plan_inventory.cancelled_lines(whole.decode("utf-8", errors="replace").splitlines(), window)
+    later = whole.split(b"\n")[lines:]
+    found: list[str] = []
+    for number, raw in enumerate(later, lines + 1):
+        parts = raw.decode("utf-8", errors="replace").strip().split()
+        if (len(parts) < 4 or parts[1] != str(window) or parts[3] not in units or parts[3] in found
+                or number in cancelled):
+            continue
+        if parts[0] == "dispatch" or (
+            parts[0] == "note" and len(parts) > 5 and parts[4] == "deviation"
+            and plan_inventory.GRANTED_NOTE_RE.search(" " + " ".join(parts[5:]))
+        ):
+            found.append(parts[3])
+    return found
+
+
 def heal_ledger(ledger: Path) -> list[str]:
     """
     Hold the ledger to the run's own copy before reading it, as `ledger.py` does before every
@@ -550,19 +653,22 @@ def record(ledger: Path, window: int, pass_id: str, plan_path: Path, counts_text
             f"{summary_path} reads other units than the plan block carries: "
             + "; ".join(differences) + "; the pass is dispatched again for a new summary"
         )
-    # A skipped unit is settled in windows 1, 2 and 3: its writes stay on the record and its pass is
-    # finished without it. In window r no unit is skipped, and one whose reads are spent stops the
-    # recheck, so it is refused here as any unit not verified is.
-    skipped = [
-        unit for unit in units
-        if summary["perUnit"][unit][1] == "skipped" and window != RECHECK_WINDOW
-    ]
+    # A skipped unit is settled in every window: its writes stay on the record and its pass is
+    # finished without it. In window r its rows read as not confirmed, and nothing on its sheet is
+    # retired.
+    skipped = [unit for unit in units if summary["perUnit"][unit][1] == "skipped"]
     unverified = [unit for unit in units if summary["perUnit"][unit][1] != "yes" and unit not in skipped]
     if unverified:
         raise LeadPassError(
             f"{summary_path} reads verified no for {_named(unverified)}, so the pass gets no "
             f"pass line until its runner verifies every unit"
-            + (", and in the recheck a unit whose reads are spent stops it" if window == RECHECK_WINDOW else "")
+        )
+    asked_again = _reopened_since(data, summary["ledgerLines"], window, skipped)
+    if asked_again:
+        raise LeadPassError(
+            f"{summary_path} reads skipped for {_named(asked_again)}, and the estimator asked for it "
+            f"to be read again, or it was dispatched again, after that summary was written, so the "
+            f"pass gets no pass line until its runner reads it and sums the pass again"
         )
     checked_again = _mismatched_since(data, summary["ledgerLines"], window, [u for u in units if u not in skipped])
     if checked_again:
@@ -654,21 +760,16 @@ def _trades_of(line: str) -> dict[str, int] | None:
 
 def _verified_ok(ledger: Path, window: int) -> set[str]:
     """
-    This window's unit ids whose latest `verified` line reads `result ok`, whatever pass it names,
-    the way the plan script reads them: a unit read again carries a line for each check, and the
-    last one says whether it is finished. The ledger is where a runner writes it; the read plan
-    carries it only once the window is planned again, which the lead does not do between passes.
+    This window's unit ids verified ok, whatever pass names them, the way the plan script reads
+    them (`plan_inventory.settled_units`): a unit read again carries a line for each check, the
+    last one says whether it is finished, and a `dispatch` line after it makes it unfinished until
+    it is checked again. The ledger is where a runner writes it; the read plan carries it only
+    once the window is planned again, which the lead does not do between passes.
     """
     try:
-        text = ledger.read_text(encoding="utf-8")
-    except OSError:
+        return plan_inventory.settled_units(ledger, window)[0]
+    except plan_inventory.PlanError:
         return set()
-    last_ok: dict[str, bool] = {}
-    for raw in text.splitlines():
-        parts = raw.strip().split()
-        if len(parts) >= 4 and parts[0] == "verified" and parts[1] == str(window):
-            last_ok[parts[3]] = "result" in parts and parts[parts.index("result") + 1:][:1] == ["ok"]
-    return {unit for unit, ok in last_ok.items() if ok}
 
 
 def _counts_off_restored(run_folder: Path, unit: str) -> bool:
@@ -881,6 +982,469 @@ def _said_recheck(figures: dict[str, int]) -> str:
 
 
 # --------------------------------------------------------------------------- #
+# skipped and reread: reading again what was skipped, when the estimator asks
+# --------------------------------------------------------------------------- #
+
+WINDOWS = ("1", "2", "3", RECHECK_WINDOW)
+# The runner's skip note: the window, the pass, the unit, the sheet (a package's name in window 3,
+# which carries spaces) and the reads spent.
+_SKIP_NOTE_RE = re.compile(r"^note (\S+) (\S+) (\S+) unread (.+) read ([1-9][0-9]*) times, not read again$")
+# A retire unit of the recheck, which reads items rather than a sheet.
+_RETIRE_UNIT_RE = re.compile(r"-rt-[1-9][0-9]*$")
+# Where a closed window's plan is made again to read what the estimator asked for.
+REREAD_PLAN = "reread-plan.md"
+# The phase line that closes each window, after which a unit of it is read at the end.
+_COMPLETE = {"1": ("phase: window 1 complete", "phase: window 1 skipped"), "2": ("phase: window 2 complete",),
+             "3": ("phase: window 3 complete",), RECHECK_WINDOW: ("phase: recheck complete",)}
+
+
+def _run_lines(run_folder: Path) -> tuple[Path, list[str]]:
+    """The run folder's ledger, held to its own copy, and its whole lines."""
+    ledger = run_folder / plan_inventory.LEDGER_FILE
+    if not ledger.is_file():
+        raise LeadPassError(f"no ledger at {ledger}, so this folder holds no run to read again")
+    heal_ledger(ledger)
+    try:
+        return ledger, plan_inventory.ledger_whole_lines(ledger)
+    except plan_inventory.PlanError as e:
+        raise LeadPassError(str(e)) from None
+
+
+def _namer(run_folder: Path):
+    """A unit's name as the closing report gives it, for the lead to match his words against."""
+    import close_report
+
+    facts = close_report.Facts(run_folder, None)
+
+    def name(window: str, unit: str) -> str:
+        if window == RECHECK_WINDOW and _RETIRE_UNIT_RE.search(unit):
+            return "the items checked for retiring"
+        if window == "3":
+            return facts.manual_name(unit)
+        return facts.unit_name(window, unit)
+
+    return name
+
+
+def _skip_note(lines: list[str], window: str, unit: str) -> tuple[str, str, int] | None:
+    """The pass id, the sheet and the reads spent off a unit's latest skip note."""
+    found = None
+    for raw in lines:
+        note = _SKIP_NOTE_RE.match(raw.strip())
+        if note and note.group(1) == window and note.group(3) == unit:
+            found = (note.group(2), note.group(4), int(note.group(5)))
+    return found
+
+
+def _reads_of(clause: str) -> str:
+    found = re.search(r"read ([1-9][0-9]*) times", clause)
+    return found.group(1) if found else "2"
+
+
+def _plan_window(plan_path: Path) -> str | None:
+    """The window a read plan holds, as the ledger writes it, or None where it is no read plan."""
+    try:
+        window, _passes = pass_summary.plan_passes(plan_path)
+    except pass_summary.SummaryError:
+        return None
+    return str(window)
+
+
+def _pass_holding(plan_path: Path, window: str, unit: str) -> str | None:
+    """The pass of a read plan whose block carries the unit, or None."""
+    try:
+        plan_window, pass_ids = pass_summary.plan_passes(plan_path)
+        for pass_id in pass_ids:
+            if unit in pass_summary.read_plan(plan_path, plan_window, pass_id)["units"]:
+                return pass_id
+    except pass_summary.SummaryError as e:
+        raise LeadPassError(str(e)) from None
+    return None
+
+
+def _sheets_dispatched(lines: list[str]) -> set[str]:
+    """Every sheet number a `dispatch` line of windows 1 and 2 names."""
+    sheets: set[str] = set()
+    for raw in lines:
+        parts = raw.strip().split()
+        if len(parts) > 5 and parts[0] == "dispatch" and parts[1] in ("1", "2") and parts[4] == "sheets":
+            rest = parts[5:]
+            rest = rest[: rest.index("purpose")] if "purpose" in rest else rest
+            sheets.update(s.strip() for s in " ".join(rest).split(",") if s.strip() and s.strip() != "none")
+    return sheets
+
+
+def _unit_sheets(lines: list[str], window: str, unit: str) -> list[str]:
+    """The sheet numbers a unit's latest `dispatch` line names."""
+    found: list[str] = []
+    for raw in lines:
+        parts = raw.strip().split()
+        if len(parts) > 5 and parts[0] == "dispatch" and parts[1] == window and parts[3] == unit and parts[4] == "sheets":
+            rest = parts[5:]
+            rest = rest[: rest.index("purpose")] if "purpose" in rest else rest
+            found = [s.strip() for s in " ".join(rest).split(",") if s.strip() and s.strip() != "none"]
+    return found
+
+
+def _tag_number(run: dict | None) -> int:
+    tag = run.get("unitTag") if isinstance(run, dict) else None
+    return int(tag[1:]) if isinstance(tag, str) and tag[1:].isdigit() else 0
+
+
+def _project_runs(folder: Path) -> list[tuple[Path, int]]:
+    """Each pass of a project folder with its unit tag's number, the old layout's own ledger as 0."""
+    runs: list[tuple[Path, int]] = []
+    if (folder / plan_inventory.LEDGER_FILE).is_file():
+        runs.append((folder, 0))
+    for child in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if child.is_dir() and (child / plan_inventory.RUN_FILE).is_file():
+            run = plan_inventory._json_or_none(child / plan_inventory.RUN_FILE)
+            runs.append((child, _tag_number(run)))
+    return runs
+
+
+def _project_of(run_folder: Path) -> Path:
+    """The project folder a run folder sits in; a pass of the old layout is the project folder itself."""
+    return run_folder.parent if (run_folder / plan_inventory.RUN_FILE).is_file() else run_folder
+
+
+def _newer_sheets(run_folder: Path) -> dict[str, Path]:
+    """Each sheet number a later pass of the run folder's project dispatched, with that pass's folder."""
+    project = _project_of(run_folder)
+    own = _tag_number(plan_inventory._json_or_none(run_folder / plan_inventory.RUN_FILE))
+    found: dict[str, Path] = {}
+    for folder, number in _project_runs(project):
+        if folder.resolve() == run_folder.resolve() or number <= own:
+            continue
+        for sheet in _sheets_dispatched(plan_inventory.ledger_whole_lines(folder / plan_inventory.LEDGER_FILE)):
+            found.setdefault(sheet, folder)
+    return found
+
+
+def _window3_units(folder: Path) -> dict[str, tuple[str, str, str]]:
+    """
+    Each window 3 unit a pass's `plan/window-3.json` names, as its package id, its kind (`review`,
+    `manual` or `standard lines`) and its package's review id. A file that is not there, or in no
+    shape the plan script writes, names none.
+    """
+    data = plan_inventory._json_or_none(folder / "plan" / "window-3.json")
+    found: dict[str, tuple[str, str, str]] = {}
+    if not isinstance(data, dict):
+        return found
+    for entry in data.get("units") or []:
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str) and isinstance(entry.get("packageId"), str):
+            found[entry["id"]] = (entry["packageId"], plan_inventory.REVIEW_KIND, entry["id"])
+    for chain in data.get("chains") or []:
+        if not isinstance(chain, dict) or not isinstance(chain.get("packageId"), str):
+            continue
+        review = chain.get("review") if isinstance(chain.get("review"), str) else ""
+        if review:
+            found.setdefault(review, (chain["packageId"], plan_inventory.REVIEW_KIND, review))
+        for unit in chain.get("units") or []:
+            if isinstance(unit, dict) and isinstance(unit.get("id"), str) and isinstance(unit.get("kind"), str):
+                found[unit["id"]] = (chain["packageId"], unit["kind"], review)
+    return found
+
+
+def _newer_packages(run_folder: Path) -> dict[str, Path]:
+    """
+    Each package id a later pass of the run folder's project reviewed, a window 3 `dispatch` line
+    on its review, with that pass's folder.
+    """
+    project = _project_of(run_folder)
+    own = _tag_number(plan_inventory._json_or_none(run_folder / plan_inventory.RUN_FILE))
+    found: dict[str, Path] = {}
+    for folder, number in _project_runs(project):
+        if folder.resolve() == run_folder.resolve() or number <= own:
+            continue
+        for package in _reviewed_packages(folder):
+            found.setdefault(package, folder)
+    return found
+
+
+def _reviewed_packages(folder: Path) -> set[str]:
+    """The package ids whose review a pass dispatched, off its window 3 plan file and its ledger."""
+    units = _window3_units(folder)
+    found: set[str] = set()
+    for raw in plan_inventory.ledger_whole_lines(folder / plan_inventory.LEDGER_FILE):
+        parts = raw.strip().split()
+        if len(parts) > 3 and parts[0] == "dispatch" and parts[1] == "3" and parts[3] in units:
+            package, kind, _review = units[parts[3]]
+            if kind == plan_inventory.REVIEW_KIND:
+                found.add(package)
+    return found
+
+
+def _in_flight(project: Path, but: Path | None = None) -> list[Path]:
+    """The passes of a project folder that have not closed out, a reopened one among them."""
+    return [
+        folder for folder, _number in _project_runs(project)
+        if (but is None or folder.resolve() != but.resolve())
+        and not plan_inventory._closed_out(folder / plan_inventory.LEDGER_FILE)
+    ]
+
+
+def skipped_lines(run_folder: Path) -> list[str]:
+    _ledger, lines = _run_lines(run_folder)
+    name = _namer(run_folder)
+    out: list[str] = []
+    pending: list[str] = []
+    for window in WINDOWS:
+        _ok, skipped, _grants = plan_inventory.settled_with_grants(lines, window)
+        asked = plan_inventory.open_grants(lines, window)
+        out.extend(
+            f"{unit}: {name(window, unit)}, read {_reads_of(clause)} times"
+            for unit, clause in skipped.items() if unit not in asked
+        )
+        pending.extend(f"pending: {unit}: {name(window, unit)}, read {read} asked for" for unit, read in asked.items())
+    return out + pending or ["nothing skipped"]
+
+
+def skipped_in_project(project: Path, deliveries: Path, runs_root: Path | None) -> list[str]:
+    try:
+        folder = plan_inventory._project_folder(project, deliveries, runs_root) if runs_root is not None else project
+        flying = _in_flight(folder)
+    except plan_inventory.PlanError as e:
+        raise LeadPassError(str(e)) from None
+    if flying:
+        raise LeadPassError(
+            f"the pass in {flying[0]} has not closed out; a sheet it skipped is listed with "
+            f"`skipped '{flying[0]}'` while it runs, and one of an earlier pass once it closes out"
+        )
+    runs = sorted(_project_runs(folder), key=lambda pair: -pair[1])
+    out: list[str] = []
+    for at, (run_folder, number) in enumerate(runs):
+        lines = plan_inventory.ledger_whole_lines(run_folder / plan_inventory.LEDGER_FILE)
+        newer: dict[str, Path] = {}
+        reviewed: dict[str, Path] = {}
+        for later, _n in runs[:at]:
+            for sheet in _sheets_dispatched(plan_inventory.ledger_whole_lines(later / plan_inventory.LEDGER_FILE)):
+                newer.setdefault(sheet, later)
+            for package in _reviewed_packages(later):
+                reviewed.setdefault(package, later)
+        units3 = _window3_units(run_folder)
+        name = None
+        for window in ("1", "2", "3"):
+            _ok, skipped, _grants = plan_inventory.settled_with_grants(lines, window)
+            for unit, clause in skipped.items():
+                name = name or _namer(run_folder)
+                read_later = [s for s in _unit_sheets(lines, window, unit) if s in newer]
+                package = units3.get(unit, ("", "", ""))[0] if window == "3" else ""
+                if read_later:
+                    out.append(
+                        f"left out: {name(window, unit)}, in {run_folder}: a later pass read "
+                        f"{read_later[0]} on newer drawings"
+                    )
+                elif package and package in reviewed:
+                    out.append(
+                        f"left out: {name(window, unit)}, in {run_folder}: a later pass reviewed that "
+                        f"package on newer documents"
+                    )
+                else:
+                    out.append(f"{unit}: {name(window, unit)}, read {_reads_of(clause)} times, in {run_folder}")
+    return out or ["nothing skipped"]
+
+
+def _plan_unit_line(plan_path: Path, unit: str) -> str:
+    """A unit's line on a window 3 read plan, or empty where the plan carries none."""
+    try:
+        text = plan_path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return next((raw.strip() for raw in text.splitlines()
+                 if re.match(rf"^[1-9][0-9]*\. {re.escape(unit)}: ", raw.strip())), "")
+
+
+def reread(run_folder: Path, unit: str, running: list[str]) -> list[str]:
+    ledger, lines = _run_lines(run_folder)
+    # After close, the pass is picked up again only while no other pass of the project is in
+    # flight, since a project runs one pass at a time.
+    closed_once = any(line.strip() == plan_inventory.CLOSED_OUT_LINE for line in lines)
+    try:
+        flying = _in_flight(_project_of(run_folder), but=run_folder) if closed_once else []
+        newer = _newer_sheets(run_folder) if closed_once else {}
+        reviewed = _newer_packages(run_folder) if closed_once else {}
+    except plan_inventory.PlanError as e:
+        raise LeadPassError(str(e)) from None
+    if flying:
+        raise LeadPassError(
+            f"the pass in {flying[0]} has not closed out, and a project runs one pass at a time; ask "
+            f"again once that pass closes out, and nothing was written"
+        )
+    name = _namer(run_folder)
+    window = None
+    for each in WINDOWS:
+        ok, skipped, _grants = plan_inventory.settled_with_grants(lines, each)
+        asked = plan_inventory.open_grants(lines, each)
+        if unit in asked:
+            raise LeadPassError(
+                f"{name(each, unit)} is already asked for, read {asked[unit]}, and that read is not "
+                f"finished yet; nothing was written"
+            )
+        if unit in skipped:
+            window = each
+            break
+        if unit in ok:
+            raise LeadPassError(f"{name(each, unit)} was read and checked, so there is nothing to read again")
+    if window is None:
+        raise LeadPassError(
+            f"{unit} is no unit this run skipped; take the id off the `skipped` listing, and nothing was written"
+        )
+    said = name(window, unit)
+    note = _skip_note(lines, window, unit)
+    if note is None:
+        raise LeadPassError(f"{said} carries no skip note on {ledger}, so nothing was written")
+    pass_id, sheet, spent = note
+    plan_path = run_folder / "read-plan.md"
+    plan_window = _plan_window(plan_path)
+    holding = _pass_holding(plan_path, window, unit) if plan_window == window else None
+    out_now = [p for p in dict.fromkeys([pass_id, holding]) if p and p in running]
+    if out_now:
+        raise LeadPassError(
+            f"{said}: its pass {out_now[0]} is still out; record that pass, then ask again, and nothing "
+            f"was written"
+        )
+    if closed_once:
+        read_later = [s for s in _unit_sheets(lines, window, unit) if s in newer]
+        if read_later:
+            raise LeadPassError(
+                f"{said}: a later pass, in {newer[read_later[0]]}, read {read_later[0]} on newer "
+                f"drawings, so this one is not read again; nothing was written"
+            )
+    units3 = _window3_units(run_folder) if window == "3" else {}
+    if window == "3" and closed_once:
+        package = units3.get(unit, ("", "", ""))[0]
+        if package and package in reviewed:
+            raise LeadPassError(
+                f"{said}: a later pass, in {reviewed[package]}, reviewed that package on newer "
+                f"documents, so this one is not read again; nothing was written"
+            )
+    if window == RECHECK_WINDOW:
+        rows_after = run_folder / "recheck" / "rows-after"
+        if rows_after.is_dir() and any(rows_after.iterdir()):
+            raise LeadPassError(
+                f"{said}: the recheck's retire step has begun, so its rows stay not confirmed and "
+                f"are named in the closing report; nothing was written"
+            )
+    gone = (f"{said}: its package is no longer on the project's package list, so it cannot be read "
+            f"again; nothing was written")
+    if window == "3" and plan_window == "3":
+        # A unit the window 3 plan no longer carries is one whose package left the package list.
+        if holding is None:
+            raise LeadPassError(gone)
+        copy = run_folder / "plan" / "close" / "packages.json"
+        package = re.search(r", package ([^\s,]+)", _plan_unit_line(plan_path, unit))
+        if copy.is_file() and package:
+            try:
+                data = json.loads(copy.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                data = None
+            rows = data.get("packages") if isinstance(data, dict) else data
+            ids = {row.get("id") for row in rows or [] if isinstance(row, dict)} if isinstance(rows, list) else None
+            if ids is not None and package.group(1) not in ids:
+                raise LeadPassError(gone)
+        # A manual part or standard lines unit read while its package's review is out would write
+        # to the package beside the review.
+        _package, kind, review = units3.get(unit, ("", "", ""))
+        writes_beside_review = kind in (plan_inventory.MANUAL_KIND, plan_inventory.STANDARD_LINES_KIND)
+        review_pass = _pass_holding(plan_path, "3", review) if writes_beside_review and review else None
+        if review_pass and review_pass in running:
+            found = _REVIEW_LINE_RE.match(_plan_unit_line(plan_path, review))
+            called = f"the {found.group(2)} review" if found else "its package's review"
+            raise LeadPassError(f"{called} is running now; ask again once it finishes, and nothing was written")
+    now = (
+        not closed_once and plan_window == window
+        and not any(line.strip().startswith(_COMPLETE[window]) for line in lines)
+    )
+    if window == "r" and not now:
+        # Nothing at the end of a run reads a recheck sheet again, so an ask left for then is never served.
+        raise LeadPassError("the recheck of the new drawings has moved past its sheets, so this sheet "
+                            "is not read again; the closing report names its rows, and nothing was written")
+    read = spent + 1
+    try:
+        ledger_script.append_lines(ledger, [
+            f"note {window} {pass_id} {unit} deviation {sheet} read again granted for read {read}"
+        ])
+    except ledger_script.LedgerError as e:
+        raise LeadPassError(f"cannot append to the ledger at {ledger}: {e}") from None
+    return [f"granted {unit} read {read}; {'now' if now else 'at the end'}"]
+
+
+def withdraw(run_folder: Path, unit: str) -> list[str]:
+    ledger, lines = _run_lines(run_folder)
+    name = _namer(run_folder)
+    for window in WINDOWS:
+        _ok, _skipped, grants = plan_inventory.settled_with_grants(lines, window)
+        asked = plan_inventory.open_grants(lines, window)
+        if unit not in asked:
+            continue
+        said = name(window, unit)
+        if unit not in grants:
+            raise LeadPassError(
+                f"{said} is being read again already; finish its pass as the listing says, and "
+                f"nothing was written"
+            )
+        note = _skip_note(lines, window, unit)
+        if note is None:
+            raise LeadPassError(f"{said} carries no skip note on {ledger}, so nothing was written")
+        pass_id, sheet, _spent = note
+        try:
+            ledger_script.append_lines(ledger, [
+                f"note {window} {pass_id} {unit} deviation {sheet} read again withdrawn for read {asked[unit]}"
+            ])
+        except ledger_script.LedgerError as e:
+            raise LeadPassError(f"cannot append to the ledger at {ledger}: {e}") from None
+        return [f"withdrawn {unit} read {asked[unit]}; skipped, named in the closing report"]
+    raise LeadPassError(f"{unit} is not asked for, so there is nothing to withdraw, and nothing was written")
+
+
+def due(run_folder: Path, plan_path: Path | None) -> list[str]:
+    _ledger, lines = _run_lines(run_folder)
+    name = _namer(run_folder)
+    asked = {window: plan_inventory.open_grants(lines, window) for window in ("1", "2", "3")}
+    out: list[str] = []
+    if plan_path is not None:
+        window = _plan_window(plan_path)
+        if window is None:
+            raise LeadPassError(f"{plan_path} is no read plan")
+        moved: list[str] = []
+        for unit in asked.get(window, {}):
+            note = _skip_note(lines, window, unit)
+            holding = _pass_holding(plan_path, window, unit)
+            if note is None or holding != note[0]:
+                moved.append(
+                    f"{name(window, unit)} ({unit}) in pass {holding or 'none'}, skipped in pass "
+                    f"{note[0] if note else 'none'}"
+                )
+        if moved:
+            raise LeadPassError(
+                f"{plan_path} puts {'; '.join(moved)}, so it would count under two passes; the "
+                f"window cannot be read again off this plan"
+            )
+        out.append(f"checked: {plan_path} keeps each unit asked for in window {window} in the pass that skipped it")
+    for window in ("1", "2", "3"):
+        if not asked[window]:
+            continue
+        out.extend(f"window {window}: {unit}: {name(window, unit)}, read {read}" for unit, read in asked[window].items())
+        if window == "3":
+            out.append(f"plan: window 3: {run_folder / 'read-plan.md'} already holds window 3's plan")
+        else:
+            out.append(
+                f"plan: window {window}: the window {window} plan again, with the arguments on "
+                f"plan/window-{window}.json, into {run_folder / REREAD_PLAN}"
+            )
+    if not any(asked.values()):
+        out.append("nothing asked for")
+    last_index = max((i for i, line in enumerate(lines) if line.strip().startswith("phase: index built")), default=-1)
+    later = any(
+        line.split()[:1] == ["verified"] and line.split()[1:2] in (["1"], ["2"], ["3"])
+        for line in lines[last_index + 1:]
+    )
+    out.append(f"index: {'due' if later else 'not due'}")
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # seen: how long one answer has stood
 # --------------------------------------------------------------------------- #
 
@@ -970,7 +1534,7 @@ def main(argv: list[str] | None = None) -> int:
     modes = parser.add_subparsers(dest="mode", required=True)
 
     passes = modes.add_parser("passes", help="every pass the read plan carries and its prefixes")
-    passes.add_argument("--plan", type=Path, required=True, help="the window's read-plan.md")
+    passes.add_argument("--plan", type=Path, required=True, help="the window's read-plan.md, or reread-plan.md beside it")
     passes.add_argument(
         "--running", default="",
         help="the passes you started and have not recorded, comma separated",
@@ -984,11 +1548,25 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("ledger", type=Path, help="the run folder's ledger.md")
     rec.add_argument("window", type=pass_summary.parse_window, help="the window the pass belongs to: 1, 2, 3, or r")
     rec.add_argument("pass_id", metavar="pass", help="the pass id, exactly as the plan spells it")
-    rec.add_argument("--plan", type=Path, required=True, help="the window's read-plan.md")
+    rec.add_argument("--plan", type=Path, required=True, help="the window's read-plan.md, or reread-plan.md beside it")
     rec.add_argument(
         "--counts-json", required=True,
         help="the `counts` array of the `count_entries` answer for the pass, as it came back",
     )
+
+    skip = modes.add_parser("skipped", help="the units a run skipped, by name, or a project's closed passes'")
+    skip.add_argument("run_folder", type=Path, nargs="?", help="the run folder")
+    skip.add_argument("--project", type=Path, help="the project folder, to list its closed passes' skipped units")
+    skip.add_argument("--deliveries", type=Path, help="the project's deliveries.json, with --project")
+    skip.add_argument("--runs-root", type=Path, help="the runs root, with --project, as the issue mode takes it")
+
+    again = modes.add_parser("reread", help="ask for a skipped unit to be read again, or list what is asked for")
+    again.add_argument("run_folder", type=Path, help="the run folder")
+    again.add_argument("unit", nargs="?", help="the unit id, as the skipped listing prints it")
+    again.add_argument("--running", default="", help="the passes you started and have not recorded, comma separated")
+    again.add_argument("--due", action="store_true", help="list what is asked for and not yet read, by window")
+    again.add_argument("--plan", type=Path, help="with --due: the plan made again, held to the skip notes")
+    again.add_argument("--withdraw", metavar="UNIT", help="take back the ask for this unit, where no read of it has started")
 
     wait = modes.add_parser("wait", help=f"wait up to {WAIT_CAP} seconds, then print one line")
     wait.add_argument("seconds", type=int, help=f"how long to wait, at most {WAIT_CAP}")
@@ -1016,6 +1594,31 @@ def main(argv: list[str] | None = None) -> int:
             lines = record(args.ledger, args.window, args.pass_id, args.plan, args.counts_json)
         elif args.mode == "seen":
             lines = [seen(args.run_folder, args.key, args.signature)]
+        elif args.mode == "skipped":
+            if args.project is not None:
+                if args.deliveries is None or args.run_folder is not None:
+                    raise LeadPassError("--project takes --deliveries and no run folder")
+                lines = skipped_in_project(args.project, args.deliveries, args.runs_root)
+            elif args.run_folder is None:
+                raise LeadPassError("name the run folder, or --project with --deliveries")
+            else:
+                lines = skipped_lines(args.run_folder)
+        elif args.mode == "reread":
+            if sum((args.due, args.unit is not None, args.withdraw is not None)) != 1:
+                raise LeadPassError("name the unit to read again, or --due, or --withdraw with its unit, and only one")
+            if args.withdraw is not None:
+                if args.plan is not None or args.running:
+                    raise LeadPassError("--withdraw takes no --plan and no --running")
+                lines = withdraw(args.run_folder, args.withdraw)
+            elif args.due:
+                lines = due(args.run_folder, args.plan)
+            else:
+                if args.plan is not None:
+                    raise LeadPassError("--plan goes with --due")
+                lines = reread(
+                    args.run_folder, args.unit,
+                    [pass_id.strip() for pass_id in args.running.split(",") if pass_id.strip()],
+                )
     except LeadPassError as e:
         print(f"lead_pass: {e}", file=sys.stderr)
         return 1

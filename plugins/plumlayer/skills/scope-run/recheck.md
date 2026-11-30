@@ -92,29 +92,19 @@ Project: <projectId>. Window: r.
 Pass: <"recheck-<pass id>" or "retire-<pass id>">.
 Delivery: <deliveryId>, label <the delivery's label>. Plan file: <plan file>.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
-Read again: <"<unit id> read <n>", only after the stop below, the unit the user said to read again and one more than the reads its unread note names, or none>.
 Run your pass as your definition says.
 ```
 
 `recheck-<pass id>` runs a pass whose `reads for:` reads `the recheck`; `retire-<pass id>` one that
 reads `retiring`.
 
-Here, unlike the windows, a unit whose two reads both failed their check is never skipped: the
-retires rest on every sheet's outcome, so its pass stays unfinished, its hand-back names it on
-`unverified:`, and the record script refuses the pass. That stops the run. Write the closing report
-so far as the skill's stops section says, and say:
-
-<!-- user-facing -->
-"Rechecking <sheet> failed its check <n> times, so the recheck cannot tell which items the new
-drawings removed, and I stopped after <what finished>. Look at its items on <sheet>, then tell me
-to read it once more."
-<!-- /user-facing -->
-
-`<n>` is the reads its unread note names, three or more where a read granted after this stop
-failed too, which stops the run the same way.
-
-On that go-ahead, dispatch the pass again with `Read again: <unit id> read <n>`, `<n>` one more than
-the reads its unread note names; its runner reads the unit once more and then the ones after it.
+As in the windows, a unit whose two reads both failed their check is skipped, its hand-back names
+it on `skipped:`, and the record script records its pass with it among the units skipped. The
+recheck goes on. Every row on that sheet reads as not confirmed: step 5 retires no item with a
+row there, and the recheck's report names each such row for them. Where they ask for that sheet to
+be read again before step 5 begins, ask for it as the skill's section on reading again what was
+skipped says; once the rows are copied again for step 5, it is not read again, and those rows
+stay named as not confirmed.
 
 <!-- user-facing -->
 As each pass is recorded, tell the user one line naming the sheets in plain words with the line
@@ -137,10 +127,13 @@ which says the item holds a source other than one index_citations wrote on some 
 current set, such as a sheet its work moved to. Those items count with the items kept on a current
 page. Where rows-after holds rows the comparison wrote before it gave `itemOnCurrentPage`, the
 bounds line counts them, and for those rows only `open: false` keeps an item off the retire. An
-item with a row not found is never retired, and goes on the list for them. Each retire carries their approval's words as its basis, the reason naming the sheet
+item with a row not found is never retired, and goes on the list for them, and so is an item with a
+row on a sheet step 4 skipped, since what the recheck found there is not confirmed. Every sheet
+unit is settled, verified or skipped, before it runs. Each retire carries their approval's words as its basis, the reason naming the sheet
 it was on and the delivery that dropped it, and the sheet that shows the removal as its source.
 List the passes again and run the retire passes as step 4 runs the sheet passes, with
-`retire-<pass id>`.
+`retire-<pass id>`. A retire unit whose two reads both failed is skipped too: none of its items
+counts as retired, and the report names each for them to check.
 
 ## 6. Close the recheck
 
@@ -169,6 +162,6 @@ On a start, the ledger's lines say where the recheck stands:
 - A `dispatch r` or `pass: r` line and no `phase: recheck complete`: run step 3's plan again with
   the same arguments, which keeps every id and marks the units verified; where
   `<run folder>/recheck/rows-after/` holds pages, run step 5's retire again after it. Then list the
-  passes and start what the listing names. A pass already summed is not run again, and a pass
-  holding a unit whose two reads both failed brings back step 4's stop.
+  passes and start what the listing names. A pass already summed is not run again, and a unit
+  whose two reads both failed stays skipped unless they asked for it to be read again.
 - `phase: recheck complete`: stage 7 step 1, after the folder's recheck mode where step 6 says.

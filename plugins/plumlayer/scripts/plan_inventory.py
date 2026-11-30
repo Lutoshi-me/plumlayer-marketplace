@@ -236,7 +236,7 @@ Units already verified, in every window:
   `ok` marks nothing, and one naming an id this plan neither carries nor holds is ignored rather
   than refused. A held unit verified ok counts as read earlier in a window 2 slice.
 
-Units skipped, in windows 1, 2 and 3:
+Units skipped, in windows 1, 2, 3 and r:
 
   A unit is settled where it is verified ok or skipped (`settled_units`). It is skipped where a
   `note <window> <pass> <unit> unread <sheet> read <k> times, not read again` line sits after its
@@ -245,8 +245,20 @@ Units skipped, in windows 1, 2 and 3:
   A later `dispatch` line makes the unit unsettled until it settles again. A unit line whose id
   is skipped ends with ` skipped`, and every pass block says `units skipped: <s>` under
   `units verified:`, so a pass is finished where its verified and skipped units are all its units.
-  The recheck's window `r` counts no unit skipped: a unit there whose reads are spent stops the
-  recheck.
+  The recheck's window `r` skips a unit the same way, and its retire step reads every row of a
+  skipped sheet as not confirmed.
+
+  The estimator can ask for a skipped unit to be read again. `lead_pass.py reread` then appends
+  `note <window> <pass> <unit> deviation <sheet> read again granted for read <n>`, `<n>` one more
+  than the reads the skip note names. A grant note after the unit's latest skip note, with no
+  `dispatch` line after the grant, takes the unit off the skipped units without making it
+  verified, so its pass is offered again until the read the grant allows settles it. The grant
+  stays open (`open_grants`) until that read has settled and a `pass:` line of the pass that read
+  it follows, so a stop after the read's dispatch, or after its check and before its pass is
+  summed and recorded, leaves it asked for. `lead_pass.py reread --withdraw` appends
+  `note <window> <pass> <unit> deviation <sheet> read again withdrawn for read <n>`, which takes
+  back a grant no `dispatch` line followed: the unit is skipped again, and the two notes count as
+  never written.
 
 Passes already summed, in every window:
 
@@ -265,8 +277,14 @@ Passes already summed, in every window:
       summed: no, no summary on file
       summed: no, the summary on file reads other units: without <ids>; beyond <ids>
       summed: no, the summary on file carries no totals line
+      summed: no, the summary on file names no ledger lines it was summed off
+      summed: no, a unit of the pass was read again after its summary
       summed: no, no pass line on the ledger
       summed: no, the last pass line does not carry the summary on file
+
+  A summary goes stale where a unit of the pass was read again after it was written: its
+  `ledger lines: <n>` line has to count every `dispatch` and `verified` line, skip note and grant
+  note of the window naming one of the pass's units.
 
 Passes under three units, in windows 1 and 2:
 
@@ -1939,63 +1957,195 @@ def _read_plan_file_units(path: Path, window: int) -> dict[str, str]:
 
 def _read_ledger_verified(path: Path, window: int) -> set[str]:
     """
-    This window's unit ids whose last `verified <window> <pass> <unit> ... result <ok|mismatch>`
-    line reads `result ok`: the units a runner already finished, which the plan marks so a pass is
-    finished unit by unit rather than by its `pass:` line. A unit read again after a mismatch carries
-    a line for each check, and the last one says whether it is finished. An id no planned or held
+    This window's unit ids verified ok, as `settled_units` reads them: the units a runner already
+    finished, which the plan marks so a pass is finished unit by unit rather than by its `pass:`
+    line. A unit read again after a mismatch carries a line for each check, and the last one says
+    whether it is finished; a `dispatch` line after a unit's `result ok` line, as for a read the
+    estimator asked for, makes it unfinished again until its next check. An id no planned or held
     unit carries is ignored here, since the pass summary is where a `verified` line is judged. A
     missing ledger is nothing verified.
     """
-    if not path.is_file():
-        return set()
-    try:
-        text = path.read_text(encoding="utf-8")
-    except Exception as e:
-        raise PlanError(f"cannot read the run ledger at {path}: {e}") from e
-    last_ok: dict[str, bool] = {}
-    for raw in text.splitlines():
-        parts = raw.strip().split()
-        if len(parts) < 4 or parts[0] != "verified" or parts[1] != str(window):
-            continue
-        last_ok[parts[3]] = "result" in parts and parts[parts.index("result") + 1:][:1] == ["ok"]
-    return {unit for unit, ok in last_ok.items() if ok}
+    return settled_units(path, window)[0]
 
 
 # The ending of the one note a runner writes when a unit's two reads both failed their check. A
 # note of another shape (`unread file ...`, `unread section ...`) never matches it.
 SKIPPED_NOTE_RE = re.compile(r" read [1-9][0-9]* times, not read again$")
+# The ending of the `deviation` note `lead_pass.py reread` appends when the estimator asks for a
+# skipped unit to be read again, the read it allows after `for read`.
+GRANTED_NOTE_RE = re.compile(r" read again granted for read ([1-9][0-9]*)$")
+# The ending of the `deviation` note `lead_pass.py reread --withdraw` appends to take back a grant
+# no read has started on, the read the grant allowed after `for read`.
+WITHDRAWN_NOTE_RE = re.compile(r" read again withdrawn for read ([1-9][0-9]*)$")
+
+
+def _walk_asked(lines, window) -> dict:
+    """
+    One walk of a window's ledger lines, as `settled_with_grants` and `open_grants` read them:
+    each unit's latest check, its skip note, its grant not yet dispatched, and the course of its
+    latest grant (the read it allows, whether a `dispatch` line followed it and under which pass,
+    the line that settled that read, and whether a `pass:` line of that pass followed the settle).
+    A grant counts only on a unit skipped and not verified ok when it lands, so one that lands
+    after a `dispatch` is ignored. A withdrawal counts only on a grant no `dispatch` line followed:
+    it puts the unit back on the skipped units with its skip note's clause, and both notes are
+    then as if never written, the unit's grant before it, where it had one, its latest again.
+    """
+    want = str(window)
+    ok: dict[str, bool] = {}
+    skipped: dict[str, str] = {}
+    clause_of: dict[str, str] = {}
+    grants: dict[str, int] = {}
+    asked: dict[str, dict] = {}
+    cancelled: set[int] = set()
+    for number, raw in enumerate(lines, 1):
+        parts = raw.strip().split()
+        if len(parts) >= 3 and parts[0] == "pass:" and parts[1] == want:
+            for course in asked.values():
+                if course["settled"] and course["pass"] == parts[2]:
+                    course["recorded"] = True
+            continue
+        if len(parts) < 4 or parts[1] != want or parts[0] not in ("dispatch", "verified", "note"):
+            continue
+        unit = parts[3]
+        course = asked.get(unit)
+        # A grant whose read settled and whose pass was recorded is served, and nothing after it
+        # changes that; a later ask is a grant of its own.
+        if course is not None and course["settled"] and course["recorded"]:
+            course = None
+        if parts[0] == "dispatch":
+            ok[unit] = False
+            skipped.pop(unit, None)
+            grants.pop(unit, None)
+            if course is not None:
+                course.update(dispatched=True, settled=0, recorded=False)
+                course["pass"] = parts[2]
+        elif parts[0] == "verified":
+            ok[unit] = "result" in parts and parts[parts.index("result") + 1:][:1] == ["ok"]
+            if course is not None and course["dispatched"] and ok[unit]:
+                course.update(settled=number, recorded=False)
+        elif len(parts) > 5 and parts[4] == "unread" and unit != "-":
+            clause = " ".join(parts[5:])
+            if SKIPPED_NOTE_RE.search(" " + clause):
+                skipped[unit] = clause
+                clause_of[unit] = clause
+                grants.pop(unit, None)
+                if course is not None and course["dispatched"]:
+                    course.update(settled=number, recorded=False)
+        elif len(parts) > 5 and parts[4] == "deviation":
+            tail = " " + " ".join(parts[5:])
+            granted = GRANTED_NOTE_RE.search(tail)
+            withdrawn = WITHDRAWN_NOTE_RE.search(tail)
+            if granted and unit in skipped and not ok.get(unit):
+                skipped.pop(unit)
+                grants[unit] = int(granted.group(1))
+                asked[unit] = {"read": int(granted.group(1)), "line": number, "pass": parts[2],
+                               "dispatched": False, "settled": 0, "recorded": False,
+                               "before": course}
+            elif withdrawn and unit in grants and course is not None and not course["dispatched"]:
+                grants.pop(unit)
+                skipped[unit] = clause_of.get(unit, "read 2 times, not read again")
+                cancelled.update((course["line"], number))
+                if course["before"] is None:
+                    asked.pop(unit)
+                else:
+                    asked[unit] = course["before"]
+    verified = {unit for unit, good in ok.items() if good}
+    return {"verified": verified, "skipped": skipped, "grants": grants, "asked": asked, "cancelled": cancelled}
+
+
+def settled_with_grants(lines, window) -> tuple[set[str], dict[str, str], dict[str, int]]:
+    """
+    Off ledger lines, this window's units verified ok, its units skipped, each with its `unread`
+    note's clause, and its units asked for again and not dispatched since, each with the read its
+    grant allows. A unit is verified ok where its latest `verified` line after its latest `dispatch`
+    line reads `result ok`, and skipped where an `unread` note ending `read <k> times, not read
+    again` sits after its latest `dispatch` line and no `result ok` follows that dispatch. A grant
+    note after a skipped unit's latest skip note, with no `dispatch` line after the grant, takes it
+    off the skipped units and puts it on the grants: it is neither verified nor skipped until the
+    read it allows settles it. A later `dispatch` line unsettles a unit until it settles again. A
+    withdrawal note after a grant no `dispatch` line followed puts the unit back on the skipped
+    units. Every window reads the same way, the recheck's `r` among them.
+    """
+    walked = _walk_asked(lines, window)
+    verified = walked["verified"]
+    return (
+        verified,
+        {unit: clause for unit, clause in walked["skipped"].items() if unit not in verified},
+        {unit: read for unit, read in walked["grants"].items() if unit not in verified},
+    )
+
+
+def open_grants(lines, window) -> dict[str, int]:
+    """
+    Each unit of a window whose latest grant is not served yet, with the read it allows: no read
+    has been dispatched on it, or the read dispatched has not settled (verified ok, or skipped
+    again), or it settled and no `pass:` line of the pass that read it followed. A grant stays open
+    across a stop at any of those points, so the end of the run, and a closed run picked up again,
+    read the unit or finish its pass before the run closes out. A withdrawn grant is not open.
+    """
+    return {
+        unit: course["read"] for unit, course in _walk_asked(lines, window)["asked"].items()
+        if not (course["settled"] and course["recorded"])
+    }
+
+
+def served_reads(lines, window) -> dict[str, int]:
+    """
+    Each unit of a window whose latest grant's read has settled, verified ok or skipped again, with
+    the number of the ledger line, counted from 1, that settled it.
+    """
+    return {unit: course["settled"] for unit, course in _walk_asked(lines, window)["asked"].items() if course["settled"]}
+
+
+def cancelled_lines(lines, window) -> set[int]:
+    """The numbers, counted from 1, of each grant note a withdrawal took back and of that withdrawal."""
+    return _walk_asked(lines, window)["cancelled"]
 
 
 def settled_of_lines(lines, window) -> tuple[set[str], dict[str, str]]:
     """
     Off ledger lines, this window's units verified ok and its units skipped, each skipped unit with
-    its `unread` note's clause. A unit is verified ok where its latest `verified` line after its
-    latest `dispatch` line reads `result ok`, and skipped where an `unread` note ending
-    `read <k> times, not read again` sits after its latest `dispatch` line and no `result ok`
-    follows that dispatch. A later `dispatch` line unsettles a unit until it settles again. The
-    recheck's window `r` skips no unit, so there the skipped set is always empty.
+    its `unread` note's clause, as `settled_with_grants` reads them. A unit asked for again and not
+    yet read again is in neither.
+    """
+    verified, skipped, _grants = settled_with_grants(lines, window)
+    return verified, skipped
+
+
+def ledger_whole_lines(ledger: Path) -> list[str]:
+    """The ledger's whole lines, each that ended in a newline, as the summary script reads them."""
+    if not ledger.is_file():
+        return []
+    try:
+        data = ledger.read_bytes()
+    except OSError as e:
+        raise PlanError(f"cannot read the run ledger at {ledger}: {e}") from e
+    return data[: data.rfind(b"\n") + 1].decode("utf-8", "replace").splitlines()
+
+
+def last_read_lines(lines: list[str], window) -> dict[str, int]:
+    """
+    For each unit of a window, the number of the last whole ledger line, counted from 1, that reads
+    or settles it: a `dispatch` or `verified` line, a skip note or a grant note. A grant a
+    withdrawal took back, and that withdrawal, count as never written. A summary whose `ledger
+    lines:` count falls short of it was written before that unit was read again.
     """
     want = str(window)
-    ok: dict[str, bool] = {}
-    skipped: dict[str, str] = {}
-    for raw in lines:
+    cancelled = cancelled_lines(lines, window)
+    last: dict[str, int] = {}
+    for number, raw in enumerate(lines, 1):
         parts = raw.strip().split()
-        if len(parts) < 4 or parts[1] != want or parts[0] not in ("dispatch", "verified", "note"):
+        if len(parts) < 4 or parts[1] != want or number in cancelled:
             continue
-        unit = parts[3]
-        if parts[0] == "dispatch":
-            ok[unit] = False
-            skipped.pop(unit, None)
-        elif parts[0] == "verified":
-            ok[unit] = "result" in parts and parts[parts.index("result") + 1:][:1] == ["ok"]
-        elif len(parts) > 5 and parts[4] == "unread" and unit != "-":
-            clause = " ".join(parts[5:])
-            if SKIPPED_NOTE_RE.search(" " + clause):
-                skipped[unit] = clause
-    verified = {unit for unit, good in ok.items() if good}
-    if want == "r":
-        return verified, {}
-    return verified, {unit: clause for unit, clause in skipped.items() if unit not in verified}
+        if parts[0] in ("dispatch", "verified"):
+            last[parts[3]] = number
+        elif parts[0] == "note" and len(parts) > 5 and parts[3] != "-":
+            clause = " " + " ".join(parts[5:])
+            if (parts[4] == "unread" and SKIPPED_NOTE_RE.search(clause)) or (
+                parts[4] == "deviation" and GRANTED_NOTE_RE.search(clause)
+            ):
+                last[parts[3]] = number
+    return last
 
 
 def settled_units(ledger: Path, window) -> tuple[set[str], dict[str, str]]:
@@ -2005,14 +2155,7 @@ def settled_units(ledger: Path, window) -> tuple[set[str], dict[str, str]]:
     is the one predicate a later stage waits on: a stage starts once every unit of the stage before
     it is in one of the two.
     """
-    if not ledger.is_file():
-        return set(), {}
-    try:
-        data = ledger.read_bytes()
-        text = data[: data.rfind(b"\n") + 1].decode("utf-8", "replace")
-    except OSError as e:
-        raise PlanError(f"cannot read the run ledger at {ledger}: {e}") from e
-    return settled_of_lines(text.splitlines(), window)
+    return settled_of_lines(ledger_whole_lines(ledger), window)
 
 
 def _read_ledger_pass_lines(path: Path, window: int) -> dict[str, list[str]]:
@@ -2039,14 +2182,19 @@ def _figure(parts: list[str], field: str) -> str | None:
     return parts[at + 1] if at + 1 < len(parts) else None
 
 
+_SUMMARY_LEDGER_LINES_RE = re.compile(r"^ledger lines: (\d+) sha256 [0-9a-f]{64}$")
+
+
 def _summed(
     window: int, runner_passes: list[list[dict]], run_folder: Path, pass_lines: dict[str, list[str]]
 ) -> dict[str, str]:
     """
     Each pass's `summed:` value: `yes` where its summary on file names exactly the unit ids it now
-    carries and its last `pass:` line carries that summary's figures, otherwise `no` and why.
+    carries, was summed after the last line that read or settled any of them, and its last `pass:`
+    line carries that summary's figures, otherwise `no` and why.
     """
     summed: dict[str, str] = {}
+    last_read = last_read_lines(ledger_whole_lines(run_folder / LEDGER_FILE), window)
     for runner_pass in runner_passes:
         pass_id = _host(runner_pass)["id"]
         unit_ids = [
@@ -2064,6 +2212,7 @@ def _summed(
         named: list[str] = []
         skipped: set[str] = set()
         totals = None
+        counted = None
         for line in text.splitlines():
             parts = line.split()
             if parts[:2] == ["per", "unit:"] and len(parts) > 2 and parts[2] not in named:
@@ -2072,6 +2221,9 @@ def _summed(
                     skipped.add(parts[2])
             elif line.startswith("totals verified:"):
                 totals = _SUMMARY_TOTALS_RE.search(line)
+            elif line.startswith("ledger lines:"):
+                found = _SUMMARY_LEDGER_LINES_RE.match(line.strip())
+                counted = int(found.group(1)) if found else None
         without = [unit_id for unit_id in unit_ids if unit_id not in named]
         beyond = [unit_id for unit_id in named if unit_id not in unit_ids]
         if without or beyond:
@@ -2082,6 +2234,12 @@ def _summed(
             continue
         if totals is None:
             summed[pass_id] = "no, the summary on file carries no totals line"
+            continue
+        if counted is None:
+            summed[pass_id] = "no, the summary on file names no ledger lines it was summed off"
+            continue
+        if any(last_read.get(unit_id, 0) > counted for unit_id in unit_ids):
+            summed[pass_id] = "no, a unit of the pass was read again after its summary"
             continue
         line = pass_lines.get(pass_id)
         if line is None:
@@ -2126,7 +2284,8 @@ def live_pass_state(
 def live_pass_skipped(window, units_by_pass: dict[str, list[str]], run_folder: Path) -> dict[str, int]:
     """
     Each pass's units skipped as a plan run would count them now, beside `live_pass_state`, whose
-    shape the recheck's script reads and which stays as it is. Window `r` skips none.
+    shape the recheck's script reads and which stays as it is. A unit asked for again counts in
+    neither until its read settles it.
     """
     _verified, skipped = settled_units(run_folder / LEDGER_FILE, window)
     return {pass_id: sum(1 for unit in units if unit in skipped) for pass_id, units in units_by_pass.items()}
@@ -4559,9 +4718,27 @@ def _folder_passes(folder: Path, ours: set[str]) -> list[tuple[Path, set[str]]]:
     return passes
 
 
+def _reopened(ledger: Path) -> bool:
+    """
+    True where a pass's ledger carries the closed-out line and a grant note after its last one: the
+    estimator asked for a skipped unit to be read again after the pass closed, so the pass resumes
+    until it closes out again.
+    """
+    lines = [line.strip() for line in ledger_whole_lines(ledger)]
+    at = max((i for i, line in enumerate(lines) if line == CLOSED_OUT_LINE), default=-1)
+    return at >= 0 and any(
+        line.split()[:1] == ["note"] and len(line.split()) > 5 and line.split()[4] == "deviation"
+        and GRANTED_NOTE_RE.search(line) is not None
+        for line in lines[at + 1:]
+    )
+
+
 def _closed_out(ledger: Path) -> bool:
-    """True when a pass's ledger carries the closed-out line, so the pass can never resume."""
-    return any(line == CLOSED_OUT_LINE for line in (_phase_lines(ledger) or []))
+    """
+    True when a pass's ledger carries the closed-out line and no grant note after its last one, so
+    the pass does not resume. A grant after it reopens the pass until it closes out again.
+    """
+    return any(line == CLOSED_OUT_LINE for line in (_phase_lines(ledger) or [])) and not _reopened(ledger)
 
 
 def _project_folder(runs: Path, deliveries_path: Path, runs_root: Path) -> Path:
@@ -4576,7 +4753,7 @@ def _project_folder(runs: Path, deliveries_path: Path, runs_root: Path) -> Path:
     does, the same pass included, is one two projects shared, and is refused. So is one holding a
     pass whose files name no delivery beside a pass of this project's, unless that pass is closed
     out: nothing shows that pass is this project's, so it is never resumed as one, and a closed one
-    can never resume at all. A folder whose passes all name no delivery
+    does not resume. A folder whose passes all name no delivery
     belongs to no one project and is passed over.
     """
     ours = _listed_ids(deliveries_path)
@@ -4643,7 +4820,10 @@ def _issue_in(runs: Path, deliveries_path: Path) -> str:
       resume  a pass in flight, whatever has landed since, since a later delivery never interrupts
               a pass. A pass on one drawing issue is in flight from its run file until its ledger
               closes out; the old layout's own ledger, in the project folder itself, is in flight
-              from its first `phase:` line until it closes out. Two in flight is a refusal.
+              from its first `phase:` line until it closes out. A pass closed out and then asked
+              to read again what it skipped, a grant note after its last `phase: closed out`
+              line, is in flight again until it closes out again, and its line says it was
+              reopened. Two in flight is a refusal.
       wait    a delivery still being read for its sheet numbers, which a pass cannot read yet.
       start   the latest set, where no pass names it, or else the earliest addendum of it no pass
               read, with the run folder and the next unit tag.
@@ -4659,8 +4839,7 @@ def _issue_in(runs: Path, deliveries_path: Path) -> str:
     root_phases = _phase_lines(runs / LEDGER_FILE)
     root_state = None
     if root_phases:
-        closed = any(line == CLOSED_OUT_LINE for line in root_phases)
-        root_state = "closed" if closed else "open"
+        root_state = "closed" if _closed_out(runs / LEDGER_FILE) else "open"
 
     passes: list[tuple[Path, dict, bool]] = []
     if runs.is_dir():
@@ -4675,8 +4854,7 @@ def _issue_in(runs: Path, deliveries_path: Path) -> str:
                         f"drawing issue its pass read"
                     )
                 continue
-            phases = _phase_lines(child / LEDGER_FILE) or []
-            passes.append((child, run, any(line == CLOSED_OUT_LINE for line in phases)))
+            passes.append((child, run, _closed_out(child / LEDGER_FILE)))
 
     in_flight = [f"{run['deliveryId']} in {child}" for child, run, closed in passes if not closed]
     if root_state == "open":
@@ -4693,6 +4871,7 @@ def _issue_in(runs: Path, deliveries_path: Path) -> str:
             return (
                 f"resume {child}: the pass on drawing issue {run['deliveryId']}, {run['label']}, "
                 f"a {run['issue']}, unit tag {run['unitTag']}"
+                + (", reopened to read again what it skipped" if _reopened(child / LEDGER_FILE) else "")
             )
 
     deliveries = _read_deliveries(deliveries_path)

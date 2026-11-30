@@ -4775,18 +4775,29 @@ def check_plan_inventory(plugin_path: Path, marketplace_root: Path) -> Result:
                         f"{skip_label}: a `pass:` line {'without' if wanted == 'no' else 'with'} its "
                         f"`skipped 1` figure reads `summed: {got}`, expected {wanted}: {err}"
                     )
-        # Window r reads a spent unit as not settled: its two failed reads stop the recheck.
+        # Window r skips a spent unit as the windows do, and the retire step reads its rows as not
+        # confirmed. A grant note after the skip note takes it off the skipped units without making
+        # it verified, until a dispatch line uses the grant and a check settles it again.
         r_ledger = skip_dir / "recheck-ledger.md"
-        r_ledger.write_text("".join(f"{line}\n" for line in (
+        r_lines = [
             "dispatch r RA RA-1 sheets x purpose recheck",
             "verified r RA RA-1 created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result mismatch",
             "dispatch r RA RA-1 sheets x purpose recheck",
             "note r RA RA-1 deviation x recheck report refused, read 2",
             "note r RA RA-1 unread x read 2 times, not read again",
-        )), encoding="utf-8")
+        ]
+        r_ledger.write_text("".join(f"{line}\n" for line in r_lines), encoding="utf-8")
         r_settled = module.settled_units(r_ledger, "r")
-        if r_settled != (set(), {}):
-            errors.append(f"{skip_label}: window r reads a spent unit as settled: {r_settled}")
+        if r_settled != (set(), {"RA-1": "x read 2 times, not read again"}):
+            errors.append(f"{skip_label}: window r does not read a spent unit as skipped: {r_settled}")
+        granted = r_lines + ["note r RA RA-1 deviation x read again granted for read 3"]
+        if module.settled_with_grants(granted, "r") != (set(), {}, {"RA-1": 3}):
+            errors.append(f"{skip_label}: a grant after the skip note does not unsettle the unit: "
+                          f"{module.settled_with_grants(granted, 'r')}")
+        if module.settled_with_grants(granted + ["dispatch r RA RA-1 sheets x purpose recheck"], "r") != (set(), {}, {}):
+            errors.append(f"{skip_label}: a dispatch after the grant does not use it")
+        if module.settled_with_grants(r_lines[:2] + ["note r RA RA-1 deviation x read again granted for read 3"], "r")[2]:
+            errors.append(f"{skip_label}: a grant on a unit not skipped is read as a grant")
         w1_settled = module.settled_units(skip_dir / "ledger.md", 1)
         if skipped_unit not in w1_settled[1] or skipped_unit in w1_settled[0]:
             errors.append(f"{skip_label}: the settled units read {w1_settled}, without {skipped_unit} skipped")
@@ -5957,8 +5968,9 @@ def check_plan_inventory(plugin_path: Path, marketplace_root: Path) -> Result:
     detail += (
         "; a unit read twice with both checks failed and its unread note after them read skipped, "
         "`units skipped: 1` on its block and ` skipped` on its line, the pass after it no longer "
-        "waiting, its pass summed only off a `pass:` line carrying `skipped 1`, and window r "
-        "reading such a unit as not settled"
+        "waiting, its pass summed only off a `pass:` line carrying `skipped 1`, window r "
+        "reading such a unit skipped too, and a grant note after its skip note unsettling it "
+        "until a dispatch line uses the grant, and never on a unit not skipped"
     )
     detail += "; bound: invented fixtures, not a real grid or a real packages read"
     if errors:
@@ -9277,6 +9289,15 @@ def check_drawing_issue_passes(plugin_path: Path, marketplace_root: Path) -> Res
     run_d3 = _issue_run("deliv-d3", ["deliv-d3"], "i2")
     verdict("a project with no pass", "start", "deliv-d3", "i1", "<runs>")
     verdict("the first set's pass closed", "start", "deliv-d3", "i2", folders={"deliv-d1": (run_d1, closed)})
+    # A closed pass asked to read a sheet again after it closed out is in flight again until it
+    # closes out again; a grant before its close-out line reopens nothing.
+    granted = "note 2 i1-A2 i1-A2-1 deviation A-1.01 read again granted for read 3\n"
+    verdict("the first set's pass closed, then asked to read a sheet again", "resume", "deliv-d1",
+            "reopened to read again what it skipped", folders={"deliv-d1": (run_d1, closed + granted)})
+    verdict("a grant before the close-out line", "start", "deliv-d3", "i2",
+            folders={"deliv-d1": (run_d1, "phase: plan approved\n" + granted + "phase: closed out\n")})
+    verdict("a pass reopened and closed out again", "start", "deliv-d3", "i2",
+            folders={"deliv-d1": (run_d1, closed + granted + "phase: closed out\n")})
     verdict("the first set's pass in flight", "resume", "deliv-d1", folders={"deliv-d1": (run_d1, open_ledger)})
     verdict("the first set's pass planned and not yet approved", "resume", "deliv-d1", folders={"deliv-d1": (run_d1, None)})
     verdict("a pass in the old layout in flight", "resume", "<runs>", root_ledger=open_ledger)
@@ -9849,9 +9870,11 @@ def check_drawing_issue_passes(plugin_path: Path, marketplace_root: Path) -> Res
         f"another issue, other deliveries or none, window 2 under another tag than window 1's, "
         f"window 3 in a pass folder that lost its run.json, two passes in flight, a stray ledger, "
         f"a bad listing, a stillReading that is not true or false), another pass's broken run.json "
-        f"never stopping a plan; the pass chosen over 14 project folders (a pass in flight resumed "
+        f"never stopping a plan; the pass chosen over 17 project folders (a pass in flight resumed "
         f"before any other and before the listing is read, the old layout resumed, a closed pass "
-        f"never resumed and only an exact close-out line closing one, the latest set started with "
+        f"never resumed and only an exact close-out line closing one, a closed pass asked to read a "
+        f"sheet again after its close-out line resumed as reopened until it closes out again, a grant "
+        f"before the close-out line reopening nothing, the latest set started with "
         f"the next tag and a closed old layout pass named on the line, a delivery still being read "
         f"waited on, an addendum after its set's pass started, earliest first); an addendum's "
         f"pass reading its own sheets only, its revised schedule in window 1, an empty window 1 "
@@ -11575,10 +11598,11 @@ def check_lead_pass(plugin_path: Path, marketplace_root: Path) -> Result:
     skill_text = skill.read_text(encoding="utf-8").replace("\\\n", " ") if skill.is_file() else ""
     commands = re.findall(r"sh '<plugin root>/scripts/run\.sh' lead_pass\.py (\w+)([^\n]*)", skill_text)
     modes = sorted(mode for mode, _rest in commands)
-    if modes != ["passes", "passes", "record", "wait"]:
+    if modes != ["passes", "passes", "record", "reread", "reread", "reread", "reread", "skipped", "skipped", "wait"]:
         errors.append(
             f"the skill carries the lead_pass commands {modes}, expected one record, passes "
-            f"twice, whole and with --reported, and the wait between tries"
+            f"twice, whole and with --reported, the wait between tries, skipped over a run folder and "
+            f"over a project, and reread for a unit, with --due, with --due over a plan, and with --withdraw"
         )
     # The skill names the line an empty window prints, so the lead reads it as a window with
     # nothing to run.
@@ -11602,6 +11626,16 @@ def check_lead_pass(plugin_path: Path, marketplace_root: Path) -> Result:
             if argv[1:] != ["280"]:
                 errors.append(f"the skill's wait command reads {argv}, not a wait of 280 seconds")
             argv = ["wait", "0"]
+        if mode in ("skipped", "reread"):
+            # Reading again what was skipped: this folder skipped nothing, so a named refusal is the
+            # right answer; the command is held to taking its arguments, and check 62 runs it whole.
+            filled = filled.split("`", 1)[0].replace("<unit id>", "A1-1").replace("<that plan>", str(folder / "read-plan.md"))
+            filled = filled.replace("<project folder>", str(folder)).replace("<runs root>", str(folder.parent))
+            argv = [mode, *[token.strip("'") for token in re.findall(r"'[^']*'|\S+", filled)]]
+            code, _out, err = run(lead, argv)
+            if code not in (0, 1) or (code == 1 and not err.startswith("lead_pass: ")):
+                errors.append(f"the skill's {mode} command, filled in, is not taken: exit {code}, {argv}, {err}")
+            continue
         code, _out, err = run(lead, argv)
         if code != 0:
             errors.append(f"the skill's {mode} command, filled in, exits {code}: {argv}, {err}")
@@ -16290,11 +16324,11 @@ _RECHECK_PINS: tuple[tuple[str, str], ...] = (
     (RECHECK_SKILL_FILE, 'compare_delivery_status(projectId: "<projectId>", deliveryId: "<deliveryId>", kind: "scopeItem", limit: 200, offset: 0)'),
     (RECHECK_SKILL_FILE, "Nothing else goes in the ledger"),
     # The resume reads the ledger's phase and pass lines, and a sheet whose two reads both failed
-    # stops the run here, never skipped, since the retires rest on every sheet's outcome.
+    # is skipped as in the windows, every row on it read as not confirmed and nothing on it retired.
     (RECHECK_SKILL_FILE, "- `phase: packages folded` and no line of window `r`: the recheck starts at step 1."),
     (RECHECK_SKILL_FILE, "- A `dispatch r` or `pass: r` line and no `phase: recheck complete`: run step 3's plan again"),
     (RECHECK_SKILL_FILE, "- `phase: recheck complete`: stage 7 step 1"),
-    (RECHECK_SKILL_FILE, "Here, unlike the windows, a unit whose two reads both failed their check is never skipped"),
+    (RECHECK_SKILL_FILE, "As in the windows, a unit whose two reads both failed their check is skipped"),
     (RECHECK_SKILL_FILE, "the closing report takes the recheck's figures by package off the same script"),
 )
 # A current page read off a sheet number: an unnumbered current page then reads as not current.
@@ -16681,14 +16715,15 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
     write(spent_at / "ledger.md", "\n".join(spent_lines) + "\n")
     code, hand_back, err = run(summary_module, [str(spent_at / "ledger.md"), "r", "i2-RA", "--plan", str(spent_at / "read-plan.md"),
                                                 "--trades", str(spent_at / "trades" / "i2-RA.txt"), "--out", str(spent_at / "reports" / "i2-RA.md")])
-    if code != 0 or "skipped: none" not in hand_back.splitlines() or not any(
-        l.startswith(f"unverified: {first_unit}") for l in hand_back.splitlines()
+    # A recheck unit whose two reads are spent is skipped, as in the windows: the summary hands it
+    # back on `skipped:` and leaves its report out of the counts, and the record writes `skipped 1`.
+    if code != 0 or f"skipped: {first_unit} x read 2 times, not read again" not in hand_back.splitlines() or (
+        "unverified: none" not in hand_back.splitlines()
     ):
-        errors.append(f"a recheck unit whose reads are spent is not handed back unverified: exit {code}, {err or hand_back!r}")
-    before = (spent_at / "ledger.md").read_bytes()
+        errors.append(f"a recheck unit whose reads are spent is not handed back skipped: exit {code}, {err or hand_back!r}")
     code, out, err = run(lead, ["record", str(spent_at / "ledger.md"), "r", "i2-RA", "--plan", str(spent_at / "read-plan.md"), "--counts-json", counts])
-    if code != 1 or "a unit whose reads are spent stops it" not in err or (spent_at / "ledger.md").read_bytes() != before:
-        errors.append(f"a recheck pass with a unit whose reads are spent is recorded, or refused for another reason: exit {code}, {err or out!r}")
+    if code != 0 or not out.startswith("pass: r i2-RA units 4 created 0 ") or " skipped 1 recited 0 " not in out.splitlines()[0]:
+        errors.append(f"a recheck pass with a unit whose reads are spent is not recorded with skipped 1: exit {code}, {err or out!r}")
 
     # A unit whose check found a mismatch, its report renamed for a read that wrote none: its latest
     # dispatch line has no verified line after it, so it is named with that read and its outcomes
@@ -16725,12 +16760,12 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
         "--trades", str(renamed / "trades" / "i2-RA.txt"), "--out", str(renamed / "reports" / "i2-RA.md"),
     ])
     rest_line = recheck_line_of([u for u in reports if u != first_unit])
-    if code != 0 or f"unverified: {first_unit} read 2 no verified line" not in out.splitlines() or (
+    if code != 0 or f"skipped: {first_unit} A-101 read 2 times, not read again" not in out.splitlines() or (
         rest_line not in out.splitlines()
     ):
         errors.append(
-            f"a window r unit dispatched again after its mismatch, with no verified line since, is "
-            f"not named with that read and left out of the counts: exit {code}, {err or out!r}"
+            f"a window r unit dispatched again after its mismatch, its reads spent, is not skipped "
+            f"and left out of the counts: exit {code}, {err or out!r}"
         )
     shutil.rmtree(renamed, ignore_errors=True)
     # Read 2's report refused by the check, then read 3 granted and its reader writing none: no
@@ -16757,12 +16792,12 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
         str(archived / "ledger.md"), "r", "i2-RA", "--plan", str(archived / "read-plan.md"),
         "--trades", str(archived / "trades" / "i2-RA.txt"), "--out", str(archived / "reports" / "i2-RA.md"),
     ])
-    if code != 0 or f"unverified: {first_unit} read 3 no verified line" not in out.splitlines() or (
+    if code != 0 or f"skipped: {first_unit} A-101 read 3 times, not read again" not in out.splitlines() or (
         rest_line not in out.splitlines()
     ):
         errors.append(
             f"a window r unit with two renamed reports and no verified line since its third dispatch "
-            f"is summed off a renamed report: exit {code}, {err or out!r}"
+            f"is summed off a renamed report, or not skipped: exit {code}, {err or out!r}"
         )
     shutil.rmtree(archived, ignore_errors=True)
 
@@ -16871,7 +16906,7 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
     code, out, err = run(recheck, ["report", "--run", str(main), "--delivery-plan", str(main / "plan.md")])
     lines = out.splitlines()
     want = (
-        "phase: recheck complete carried 2 pass 1 recited 1 updated 1 removed 2 left 2 kept 1 held 1 refused 0",
+        "phase: recheck complete carried 2 pass 1 recited 1 updated 1 removed 2 left 2 unresolved 0 kept 1 held 1 refused 0 unconfirmed 0",
         "carried forward 2, against 2 the carry wrote and found there on scope items: equal",
         "package Invented package one (09 99 99): carried forward 2, re-cited by the pass 1, re-cited by the recheck 1, rows changed 0, rows removed 1, rows left for you 0, rows read removed, the item kept on a current page 1",
         "package Invented package two (09 99 98): carried forward 0, re-cited by the pass 0, re-cited by the recheck 1, rows changed 1, rows removed 0, rows left for you 2, rows read removed, the item on your list 1",
@@ -17496,23 +17531,25 @@ _READ_AGAIN_PINS: tuple[tuple[str, str], ...] = (
      "counted"),
     (READ_AGAIN_RUNNER, "Read: <the number of this read, as pass mode's step 2 gives it>."),
     (READ_AGAIN_RUNNER, "`Read: <k>` as pass mode's step 2 gives it"),
-    # A `Read again:` read granted once by the read it allows; any other spent unit skipped, and
-    # the runner going on to its next unit.
-    (READ_AGAIN_RUNNER, "A unit with two spent reads is read again only where your dispatch's "
-     "`Read again:` line names it with `read <n>`, `<n>` one more than its spent reads"),
+    # A read the estimator asked for, granted once by the lead's note on the ledger and used by the
+    # read's own dispatch line; any other spent unit skipped, and the runner going on to its next unit.
+    (READ_AGAIN_RUNNER, "A unit with two spent reads or more is read again only where the estimator "
+     "asked for it"),
     (READ_AGAIN_RUNNER, "`note <window> <pass> <unit> deviation <sheet> read again granted for read <n>` "
-     "where the look did not already find that note"),
-    (READ_AGAIN_RUNNER, "then read the unit once, so a resume carrying the same line grants no "
-     "further read."),
+     "after its latest `unread` note, with no `dispatch` line after that grant, `<n>` one more than "
+     "its spent reads"),
+    (READ_AGAIN_RUNNER, "Read it once, as read `<n>`: its `dispatch` line uses the grant, so a resume "
+     "grants no further read."),
     (READ_AGAIN_RUNNER, "Any other unit with two spent reads is skipped"),
     (READ_AGAIN_RUNNER, "`note <window> <pass> <unit> unread <sheet> read <k> times, not read again`"),
     (READ_AGAIN_RUNNER, "and go on to your next unit. Its writes stay on the record, and the closing "
      "report names it. A resume counts the same lines."),
     (READ_AGAIN_RUNNER, "`note <window> <pass> <unit> deviation <sheet> reader stopped answering, read <k>`"),
     (READ_AGAIN_RUNNER, "`note r <pass> <unit> deviation <sheet> recheck report refused, read <k>`"),
-    # The never-do list points at step 2's rule, and says the recheck's skip is a stop.
-    (READ_AGAIN_RUNNER, "Dispatch a unit pass mode's step 2 says is not dispatched again. A skipped "
-     "unit ends the pass only in window `r`; a block always does."),
+    # The never-do list points at step 2's rule, and says a skip ends no pass in any window.
+    (READ_AGAIN_RUNNER, "Dispatch a unit pass mode's step 2 says is not dispatched again, or write the "
+     "grant note that lets a skipped unit be read again. A skipped unit never ends the pass, in any "
+     "window; a block always does."),
     # A unit is checked against its own prefix alone.
     (READ_AGAIN_RUNNER, "A unit's first dispatch holds 0. A later read of a unit with no"),
     (READ_AGAIN_RUNNER, "`verify_unit` call against its prefix with `sheets: []`, since an earlier read of it can have"),
@@ -17552,18 +17589,16 @@ _READ_AGAIN_PINS: tuple[tuple[str, str], ...] = (
     ("skills/scope-run/SKILL.md", "created subjects: <the subject of every row created, each under "
      "the unit's prefix, or \"none\">"),
     ("skills/scope-run/SKILL.md", "Read: <the number of this read of the unit, its own dispatch line counted>."),
-    # The skill takes a skipped unit as settled and never reads it again in windows 1, 2 and 3;
-    # the recheck alone stops on one and reads it again on the estimator's go-ahead.
+    # The skill takes a skipped unit as settled in every window, the recheck's among them, and reads
+    # it again only on the estimator's ask, which the lead's script writes on the ledger.
     ("skills/scope-run/SKILL.md", "A `skipped:` line names a unit whose two reads both failed their "
      "check: its writes stay on the record, the closing report names it with the reason off its "
-     "last read, and its pass is finished without it; you never dispatch it again"),
-    ("skills/scope-run/SKILL.md", "Read again: none."),
-    ("skills/scope-run/SKILL.md", "`Read again:` reads `none` in windows 1, 2 and 3: a skipped unit is "
-     "never read again by this run."),
-    ("skills/scope-run/recheck.md", "Read again: <\"<unit id> read <n>\", only after the stop below, "
-     "the unit the user said to read again and one more than the reads its unread note names, or none>."),
-    ("skills/scope-run/recheck.md", "On that go-ahead, dispatch the pass again with `Read again: <unit "
-     "id> read <n>`, `<n>` one more than the reads its unread note names"),
+     "last read, and its pass is finished without it. Its pass is dispatched again only where he "
+     "asks for that unit to be read again"),
+    ("skills/scope-run/SKILL.md", "A unit he asked to read again needs nothing more on the dispatch: the "
+     "runner finds his ask on the ledger, the note `lead_pass.py reread` wrote."),
+    ("skills/scope-run/recheck.md", "As in the windows, a unit whose two reads both failed their check is "
+     "skipped, its hand-back names it on `skipped:`"),
 )
 # The wording of the old rules, which counted a retry by what failed and let a unit claim rows
 # outside its prefix by name: none may come back.
@@ -17594,6 +17629,17 @@ _READ_AGAIN_RETIRED: tuple[tuple[str, str], ...] = (
     (READ_AGAIN_RUNNER, "the read after the first that ends any of those ways ends the pass"),
     ("skills/scope-run/SKILL.md", "Start no further pass, and check in at once"),
     ("skills/scope-run/SKILL.md", "Every read counts the same, whatever ended it"),
+    # The lead's `Read again:` dispatch line, which the ledger's grant note replaced in every window.
+    ("skills/scope-run/SKILL.md", "Read again: none."),
+    ("skills/scope-run/SKILL.md", "`Read again:` reads `none` in windows 1, 2 and 3: a skipped unit is "
+     "never read again by this run."),
+    ("skills/scope-run/SKILL.md", "you never dispatch it again"),
+    ("skills/scope-run/recheck.md", "Read again: <\"<unit id> read <n>\", only after the stop below, "
+     "the unit the user said to read again and one more than the reads its unread note names, or none>."),
+    ("skills/scope-run/recheck.md", "On that go-ahead, dispatch the pass again with `Read again: <unit "
+     "id> read <n>`, `<n>` one more than the reads its unread note names"),
+    (READ_AGAIN_RUNNER, "A unit with two spent reads is read again only where your dispatch's "
+     "`Read again:` line names it with `read <n>`"),
 )
 # Each report shape names its created subjects on the line right after its counts, where the
 # runner reads the counts.
@@ -17611,13 +17657,12 @@ _READ_AGAIN_NAMES_UNIT = re.compile(r"Read again:\s*`?<?\"?(?:<unit id>|[A-Za-z0
 def _read_again_errors(texts: dict[str, str]) -> list[str]:
     errors = [f"{label} does not read {phrase!r}" for label, phrase in _READ_AGAIN_PINS
               if phrase not in _collapsed(texts[label])]
-    # Both sides of the lead's `Read again:` line: in windows 1, 2 and 3 the skill never names a
-    # unit on it, and recheck.md still does after its stop on a unit whose reads are spent.
-    naming = [m.group(0) for m in _READ_AGAIN_NAMES_UNIT.finditer(texts["skills/scope-run/SKILL.md"])]
-    if naming:
-        errors.append(f"skills/scope-run/SKILL.md names a unit on `Read again:` for windows 1, 2 and 3: {naming}")
-    if len(_READ_AGAIN_NAMES_UNIT.findall(texts["skills/scope-run/recheck.md"])) < 2:
-        errors.append("skills/scope-run/recheck.md no longer names the unit on `Read again:` after its stop, in its template and its go-ahead")
+    # No file hands a unit to read again on a `Read again:` dispatch line any more, in any window:
+    # the estimator's ask is the grant note on the ledger, which the runner reads.
+    for label in ("skills/scope-run/SKILL.md", "skills/scope-run/recheck.md", READ_AGAIN_RUNNER):
+        naming = [m.group(0) for m in _READ_AGAIN_NAMES_UNIT.finditer(texts[label])]
+        if naming or "Read again:" in texts[label]:
+            errors.append(f"{label} still carries a `Read again:` line: {naming or 'Read again:'}")
     errors += [f"{label} still reads {phrase!r}" for label, phrase in _READ_AGAIN_RETIRED
                if phrase in _collapsed(texts[label])]
     for label in _READ_AGAIN_SHAPES:
@@ -17654,12 +17699,17 @@ def check_read_again(plugin_path: Path, marketplace_root: Path) -> Result:
             mutations.append((f"{label} with its `created subjects:` line dropped", {**texts, label: dropped}))
         skill = "skills/scope-run/SKILL.md"
         mutations.append(("the skill's runner dispatch naming a unit to read again", {**texts, skill: texts[skill].replace(
-            "Read again: none.", 'Read again: <"<unit id> read <n>", the unit the user said to read again, or none>.', 1)}))
+            "Run your pass as your definition says.\n```",
+            'Read again: <"<unit id> read <n>", the unit the user said to read again, or none>.\n'
+            "Run your pass as your definition says.\n```", 1)}))
         mutations.append(("the skill telling the lead to send a unit's id on `Read again:`", {
             **texts, skill: texts[skill] + "\nOn the go-ahead, dispatch the pass with `Read again: A2b-3 read 3`.\n"}))
         recheck = "skills/scope-run/recheck.md"
-        mutations.append(("recheck.md's go-ahead naming no unit to read again", {**texts, recheck: texts[recheck].replace(
-            "`Read again: <unit id> read <n>`", "`Read again: none`")}))
+        mutations.append(("recheck.md's runner dispatch carrying a `Read again:` line again", {
+            **texts, recheck: texts[recheck].replace("Run your pass as your definition says.\n```",
+                                                     "Read again: none.\nRun your pass as your definition says.\n```", 1)}))
+        mutations.append(("the runner reading a `Read again:` dispatch line again", {
+            **texts, READ_AGAIN_RUNNER: texts[READ_AGAIN_RUNNER] + "\nIts `Read again:` line names a unit to read again.\n"}))
         for what, broken in mutations:
             if broken == texts:
                 errors.append(f"the case {what} changed nothing")
@@ -17674,9 +17724,9 @@ def check_read_again(plugin_path: Path, marketplace_root: Path) -> Result:
         f"started after each, the reader's `.started` file the mark and a line with none no attempt, "
         f"a read spent only on a failed check and a read cut off or blocked spending nothing, a unit "
         f"with two spent reads skipped and the runner going on to its next unit, three cut off or "
-        f"blocked in a row not dispatched again, a `Read again:` read granted once by its number with "
-        f"one note, the skill's runner dispatch for windows 1 to 3 naming no unit on `Read again:` and "
-        f"recheck.md naming one in its template and after its stop, and a resume "
+        f"blocked in a row not dispatched again, a read the estimator asked for granted once by the "
+        f"lead's note on the ledger and used by its own dispatch line, no `Read again:` dispatch line "
+        f"left in the skill, recheck.md or the runner, and a resume "
         f"counting the same lines; a "
         f"unit checked against its own prefix alone, its first dispatch holding 0, a report with no "
         f"`created subjects:` line or one naming a row outside the prefix a mismatch with each such "
@@ -21202,18 +21252,21 @@ _REPAIR_PINS: tuple[tuple[str, str, str], ...] = (
     ("V2", _REPAIR_SKILL, "and once they succeed, `amended:` with that text. On resume, hold each `amending:` "
      "line no `amended:` line follows to a fresh `solicitation_list_packages`, finish what is missing, then "
      "append its `amended:` line"),
-    ("V2", _REPAIR_SKILL, "| `window 3 complete`, no `packages amended` | stage 8 from its start; each `amending:` "
-     "line no `amended:` line follows is finished against the live packages, its `amended:` appended |"),
+    # The reads the estimator asked for come before stage 8, so the V2 row names that section first.
+    ("V2", _REPAIR_SKILL, "| `window 3 complete`, no `packages amended` | Reading again what was skipped, from its "
+     "step 2, then stage 8 from its start; each `amending:` line no `amended:` line follows is finished against "
+     "the live packages, its `amended:` appended |"),
     ("U7", _REPAIR_SKILL, "a create is done where a live package carries the new name and its trade; a split "
      "where every package the line names is live with the trades and sections the line gives it; a "
      "collapse where the folded package is gone and the keeping package carries its trade as its "
      "`tradeCode` or in its `codes`; a rename where a live package carries the new name and none the old."),
     ("U7", _REPAIR_SKILL, "A session that stops after the short version and before the line says the short "
      "version again, which is accepted."),
-    ("U8", _REPAIR_RUNNER, "In window `r` it is a stop instead: append that note and nothing else for it, write "
-     "no trades, dispatch no further unit, and go straight to your summary."),
-    ("U8", _REPAIR_RUNNER, "A read `Read again:` granted that fails its check too ends the same way, its note's "
-     "`<k>` its real spent reads."),
+    # A spent unit in window r is skipped as in the windows, and the recheck goes on (it once stopped).
+    ("U8", _REPAIR_RUNNER, "In window `r` write no trades for it: it is skipped all the same, and the recheck "
+     "reads every row on its sheet as not confirmed, so nothing on it is retired."),
+    ("U8", _REPAIR_RUNNER, "A granted read that fails its check too is skipped the same way, its note's `<k>` its "
+     "real spent reads."),
     ("U9", _REPAIR_SKILL, "and the three closing lines, and it refuses a pass the plan does not carry"),
     ("U9", _REPAIR_SKILL, "Say the short version only after it exits 0."),
     ("U9", _REPAIR_SKILL, "goes on by itself once the limit resets, while this session stays open and the "
@@ -21238,6 +21291,8 @@ _REPAIR_RETIRED: tuple[tuple[str, str, str], ...] = (
     ("U9", _REPAIR_SKILL, "and the five closing lines"),
     ("U9", _REPAIR_SKILL, "lets it run on its own"),
     ("U9", _REPAIR_RUNNER, "the reads so far"),
+    ("U8", _REPAIR_RUNNER, "In window `r` it is a stop instead"),
+    ("U8", _REPAIR_SKILL, "In the recheck of a new delivery, a sheet whose two reads both failed their check"),
 )
 
 
@@ -21274,6 +21329,11 @@ def _resume_state(folder: Path, sized: bool, listing: str) -> str:
     lines = [l.strip() for l in (folder / "ledger.md").read_text(encoding="utf-8").splitlines()] if (
         folder / "ledger.md").is_file() else []
     phases = [l for l in lines if l.startswith("phase:")]
+    # A run closed out and then asked to read again what it skipped: a grant note after its last
+    # close-out line reopens it until it closes out again.
+    closed_at = max((i for i, l in enumerate(lines) if l == "phase: closed out"), default=-1)
+    if closed_at >= 0 and any(l.startswith("note ") and " read again granted for read " in l for l in lines[closed_at + 1:]):
+        return _ASKED_REOPENED_ROW
 
     def after(marker: str, wanted: str) -> bool:
         at = max((i for i, l in enumerate(lines) if l.startswith(marker)), default=-1)
@@ -21677,6 +21737,10 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         snapshot("`packages amended`, no `closing-report.md` or one headed as stopped")
         run(close_mod, ["write", str(base)])
         snapshot("`closing-report.md` finished, no `closed out`")
+        # A run closed out and then asked to read a sheet again: the grant note reopens it.
+        append(base, "phase: closed out",
+               f"note 2 {w2[0]} {slice_unit} deviation A-2.01 read again granted for read 3")
+        snapshot(_ASKED_REOPENED_ROW)
         table = _resume_table(texts[_REPAIR_SKILL])
         wanted_next = {
             "no `phase:` line": "stage 3 from step 1",
@@ -21698,9 +21762,11 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
             "a window 3 `dispatch` line, no `window 3 complete`": "window 3: its plan again",
             "every window 3 pass finished, no `index built` after them": "stage 7 step 4",
             "`index built` after window 3's passes, no `window 3 complete`": "append `window 3 complete`",
-            "`window 3 complete`, no `packages amended`": "each `amending:` line no `amended:` line follows is finished",
+            "`window 3 complete`, no `packages amended`": "Reading again what was skipped, from its step 2, then stage 8 "
+                                                          "from its start; each `amending:` line no `amended:` line follows is finished",
             "`packages amended`, no `closing-report.md` or one headed as stopped": "stage 9 step 1",
             "`closing-report.md` finished, no `closed out`": "stage 9 step 2",
+            _ASKED_REOPENED_ROW: "Reading again what was skipped, from its step 2",
         }
         for label, (copy, sized, listed) in states.items():
             row = _resume_state(copy, sized, listed)
@@ -21762,7 +21828,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
     arms.append(("U7", arm_5))
 
     # ------------------------------------------------------------------ #
-    # U8: in the recheck a unit whose reads are spent stops the run
+    # U8: in the recheck a unit whose reads are spent is skipped, as in the windows
     # ------------------------------------------------------------------ #
     def arm_6() -> None:
         at = folder("u8-recheck")
@@ -21777,13 +21843,14 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         append(at, "note r RC1 RC1-1 unread A-1.01 read 2 times, not read again")
         code, hand_back, err = run(summary_mod, [str(at / "ledger.md"), "r", "RC1", "--plan", str(at / "read-plan.md"),
                                                  "--out", str(at / "reports" / "RC1.md")])
-        expect("U8", "a recheck unit whose reads are spent reads skipped, or is not left unverified with its note",
-               code == 0 and "skipped: none" in hand_back.splitlines() and "unverified: RC1-1 read 2 no verified line" in hand_back
-               and "unread: RC1-1 A-1.01 read 2 times, not read again" in hand_back, hand_back or err)
-        code, out, err = run(close_mod, ["write", str(at), "--stopped", "a sheet of the recheck failed its check twice"])
+        expect("U8", "a recheck unit whose reads are spent is not handed back skipped with its note, as in the windows",
+               code == 0 and "skipped: RC1-1 A-1.01 read 2 times, not read again" in hand_back.splitlines()
+               and "unverified: none" in hand_back.splitlines(), hand_back or err)
+        code, out, err = run(close_mod, ["write", str(at)])
         text = (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
-        expect("U8", "the report so far at the recheck's stop does not name the sheet whose reads were spent",
-               code == 0 and "A-1.01: the recheck read its rows 2 times and could not confirm what it wrote" in text, text[:400])
+        expect("U8", "the report does not name the recheck sheet whose reads were spent, with nothing on it retired",
+               code == 0 and "A-1.01: the recheck read its rows 2 times and could not confirm what it found, so no item on it "
+               "was retired" in text, text[:400])
 
     arms.append(("U8", arm_6))
 
@@ -22313,7 +22380,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         f"package; U6 the wait mode returning and capped at 280; U7 a slice paused before its index refused a plan "
         f"and one after it planned, and {len(seen.get('states', {}))} folders, each as a stop leaves it, matched to the skill's resume "
         f"table row that names its next step, and where that step is a script call (the plan again and the listing, "
-        f"the index guard, the report) its output held; U8 the recheck's spent unit left unverified and named; U9 a "
+        f"the index guard, the report) its output held; U8 the recheck's spent unit skipped and named; U9 a "
         f"quoted `blocked: ` taken, a list run.json and a string count said not available, an "
         f"unwritable report exiting 1; U1 and U2 one collection of what could not be done printed in the report and "
         f"counted in the short version naming its first five, an entry kept after a skip and dropped once the later "
@@ -26289,6 +26356,932 @@ def check_names_alike_by_place(plugin_path: Path, marketplace_root: Path) -> Res
     return Result(name, passed=not errors, detail=detail)
 
 
+# --------------------------------------------------------------------------- #
+# Check: read again what a scope run skipped, when the estimator asks
+# --------------------------------------------------------------------------- #
+#
+# A unit whose two reads both failed their check is skipped and its pass finishes without it. The
+# estimator can ask for it to be read again, during the run or after it closed: `lead_pass.py
+# reread` writes the one grant note, the unit's pass is offered again, the summary on file goes
+# stale until the pass is summed again, the closing report follows the new read, and a closed run
+# is reopened until it closes out again. In the recheck of a new delivery a sheet whose reads are
+# spent is skipped too: every row on it reads unresolved, nothing that depends on it is retired,
+# and the report names those rows. The scripts run in-process over invented run folders, every
+# ledger line through `ledger.py`, and the skill's and the runner's text is pinned.
+
+_ASKED_SKILL = "skills/scope-run/SKILL.md"
+_ASKED_RECHECK = "skills/scope-run/recheck.md"
+_ASKED_RUNNER = "agents/scope-round-runner.md"
+_ASKED_REOPENED_ROW = "`closed out` with a `read again granted` note after it"
+
+
+def check_read_again_asked(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "read-again-asked"
+    scripts = plugin_path / "scripts"
+    fixtures = marketplace_root / "harness" / "fixtures"
+    try:
+        ledger_mod = _load_script_module(scripts / "ledger.py", "ledger")
+        report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+        summary_mod = _load_script_module(scripts / "pass_summary.py", "pass_summary")
+        plan_mod = _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+        lead_mod = _load_script_module(scripts / "lead_pass.py", "lead_pass")
+        close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+        recheck_mod = _load_script_module(scripts / "recheck.py", "recheck")
+        grid_rows = json.loads((fixtures / "set-grid-fixture.json").read_text(encoding="utf-8"))["sheets"]
+        packages_fixture = json.loads((fixtures / "packages-fixture.json").read_text(encoding="utf-8"))
+        recheck_fixture = json.loads((fixtures / "recheck-rows-fixture.json").read_text(encoding="utf-8"))
+        recheck_plan = (fixtures / "recheck-plan-fixture.md").read_text(encoding="utf-8")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the scripts or their fixtures: {e}")
+    errors: list[str] = []
+    held: dict[str, int] = {}
+    seen: dict = {}
+    root = Path(__file__).parent / ".test-results" / "read-again-asked"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    ok_fields = "created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0"
+
+    def expect(item: str, label: str, ok: bool, shown: object = "") -> None:
+        held[item] = held.get(item, 0) + 1
+        if not ok:
+            errors.append(f"{item}: {label}" + (f": {str(shown)[:600]}" if shown != "" else ""))
+
+    def run(module, argv: list[str]) -> tuple[int, str, str]:
+        try:
+            return _run_script_main(module, argv)
+        except SystemExit as e:
+            return (e.code if isinstance(e.code, int) else 2), "", "argparse exit"
+        except Exception as e:
+            return 99, "", f"raised {type(e).__name__}: {e}"
+
+    def write(path: Path, payload) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(payload if isinstance(payload, str) else json.dumps(payload, indent=2), encoding="utf-8")
+        return path
+
+    def append(at: Path, *lines: str) -> None:
+        ledger_mod.append_lines(at / "ledger.md", list(lines))
+
+    def ledger_bytes(at: Path) -> bytes:
+        return (at / "ledger.md").read_bytes() if (at / "ledger.md").is_file() else b""
+
+    def plan_line(at: Path, unit: str, plan: str = "read-plan.md") -> str:
+        for raw in (at / plan).read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if line.startswith(f"{unit}. ") or re.match(rf"^[1-9][0-9]*\. {re.escape(unit)}: ", line):
+                return line
+        raise AssertionError(f"{unit} is on no line of {plan}")
+
+    def label_of(at: Path, window, unit: str, plan: str = "read-plan.md") -> str:
+        """What the runner writes after the note kind: the sheet, the file, or the package's name."""
+        line = plan_line(at, unit, plan)
+        review = re.match(rf"^[1-9][0-9]*\. {re.escape(unit)}: (.+?), trade ", line)
+        if review:
+            return review.group(1)
+        what = line[len(unit) + 2:].split(", ", 1)[0]
+        return what
+
+    def dispatch_of(at: Path, window, pass_id: str, unit: str, plan: str = "read-plan.md") -> str:
+        line = plan_line(at, unit, plan)
+        review = re.match(rf"^[1-9][0-9]*\. {re.escape(unit)}: (.+?), trade ", line)
+        if review:
+            return f"dispatch {window} {pass_id} {unit} sheets none purpose review {review.group(1)}"
+        what = line[len(unit) + 2:].split(", ", 1)[0]
+        if what.startswith("file "):
+            return f"dispatch {window} {pass_id} {unit} sheets none purpose repeated lines of {what}"
+        if window == "r":
+            return f"dispatch r {pass_id} {unit} sheets {what} purpose recheck the rows on {what}"
+        return f"dispatch {window} {pass_id} {unit} sheets {what} purpose an invented sheet"
+
+    def settle_ok(at: Path, window, pass_id: str, unit: str, plan: str = "read-plan.md", created: int = 0,
+                  trade: str | None = None, report: str | None = None) -> None:
+        append(at, dispatch_of(at, window, pass_id, unit, plan))
+        fields = ok_fields if not created else (
+            f"created {created} items {created} updated 0 questions 0 replied 0 sent {created} landed {created} conflicts 0")
+        if window == 3:
+            (at / "reports" / f"{unit}.md").write_text(report or _whole_review_report(unit), encoding="utf-8")
+        append(at, f"verified {window} {pass_id} {unit} {fields} result ok")
+        if window != "r":
+            report_mod.write_trades(at, pass_id, unit, f"{unit} trade {trade} {created}\n" if trade and created else "none\n")
+
+    def settle_skipped(at: Path, window, pass_id: str, unit: str, plan: str = "read-plan.md") -> None:
+        """Two reads that failed their check, then the runner's skip note, as a runner writes them."""
+        label = label_of(at, window, unit, plan)
+        append(at, dispatch_of(at, window, pass_id, unit, plan),
+               f"verified {window} {pass_id} {unit} {ok_fields} result mismatch",
+               f"note {window} {pass_id} {unit} deviation {label} created 0 under the prefix, reader created 1, read 1")
+        append(at, dispatch_of(at, window, pass_id, unit, plan),
+               f"note {window} {pass_id} {unit} deviation {label} no report, read 2",
+               f"note {window} {pass_id} {unit} unread {label} read 2 times, not read again")
+        if window != "r":
+            report_mod.write_trades(at, pass_id, unit, "none\n")
+
+    def sum_pass(at: Path, window, pass_id: str, plan: str = "read-plan.md") -> tuple[int, str, str]:
+        return run(summary_mod, [str(at / "ledger.md"), str(window), pass_id, "--plan", str(at / plan),
+                                 "--trades", str(at / "trades" / f"{pass_id}.txt"),
+                                 "--out", str(at / "reports" / f"{pass_id}.md")])
+
+    def record(at: Path, window, pass_id: str, plan: str = "read-plan.md", counts: dict | None = None) -> tuple[int, str, str]:
+        units = summary_mod.read_plan(at / plan, window, pass_id)["units"]
+        given = json.dumps([{"subjectPrefix": f"scopeItem:{u}-", "entryCount": (counts or {}).get(u, 0)} for u in units])
+        return run(lead_mod, ["record", str(at / "ledger.md"), str(window), pass_id, "--plan", str(at / plan),
+                              "--counts-json", given])
+
+    def finish(at: Path, window, pass_id: str, plan: str = "read-plan.md", skip: tuple = ()) -> tuple[int, str, str]:
+        units = summary_mod.read_plan(at / plan, window, pass_id)["units"]
+        done, skipped = plan_mod.settled_units(at / "ledger.md", window)
+        for unit in units:
+            if unit in done or unit in skipped:
+                continue
+            (settle_skipped if unit in skip else settle_ok)(at, window, pass_id, unit, plan)
+        code, out, err = sum_pass(at, window, pass_id, plan)
+        if code != 0:
+            return code, out, err
+        return record(at, window, pass_id, plan)
+
+    def passes_of(at: Path, plan: str = "read-plan.md") -> list[str]:
+        return summary_mod.plan_passes(at / plan)[1]
+
+    def listing(at: Path, plan: str = "read-plan.md", running: str = "") -> str:
+        argv = ["passes", "--plan", str(at / plan)] + (["--running", running] if running else [])
+        code, out, err = run(lead_mod, argv)
+        return out if code == 0 else f"exit {code}: {err}"
+
+    def listed_line(listed: str, pass_id: str) -> str:
+        return next((l for l in listed.splitlines() if l.startswith(f"{pass_id}: units ")), "")
+
+    def start_now(listed: str) -> list[str]:
+        line = next((l for l in listed.splitlines() if l.startswith("start now: ")), "start now: none")
+        rest = line.split(": ", 1)[1]
+        return [] if rest == "none" else rest.split(", ")
+
+    def report_text(at: Path) -> str:
+        return (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
+
+    def could_not(text: str) -> list[str]:
+        return [l[2:] for l in text.split("## What I could not read", 1)[-1].split("\n## ", 1)[0].splitlines() if l.startswith("- ")]
+
+    def items_added(text: str) -> int | None:
+        found = re.search(r"I added (\d+) items", text)
+        return int(found.group(1)) if found else None
+
+    def refused(item: str, at: Path, argv: list[str], case: str, needle: str = "") -> None:
+        before = ledger_bytes(at)
+        code, out, err = run(lead_mod, argv)
+        expect(item, f"{case}: not refused in one line with nothing written",
+               code == 1 and not out and len(err.splitlines()) == 1 and ledger_bytes(at) == before
+               and (needle in err), f"exit {code}, {out!r}, {err!r}")
+
+    stale = "no, a unit of the pass was read again after its summary"
+
+    # ------------------------------------------------------------------ #
+    # R1 and R2: a closed run that skipped a window 2 sheet, reopened on his ask, read, closed again
+    # ------------------------------------------------------------------ #
+    def arm_r1() -> None:
+        project = root / "r1-project"
+        at = project / "deliv-s1"
+        s1 = _issue_ref("deliv-s1", "set", "deliv-s1", len(grid_rows))
+        write(at / "run.json", _issue_run("deliv-s1", ["deliv-s1"], "i1"))
+        for sub in ("reports", "trades", "plan", "names"):
+            (at / sub).mkdir(parents=True, exist_ok=True)
+        deliveries = write(project / "deliveries.json", {"count": 1, "deliveries": [{
+            "id": "deliv-s1", "label": "Label of deliv-s1", "deliveryKind": "revision", "issuedOn": None,
+            "sequence": None, "issue": "set", "setId": "deliv-s1", "sheetCount": len(grid_rows), "stillReading": False}]})
+        grid = write(at / "grid" / "page-000.json", _issue_grid(grid_rows, s1, [s1], "deliv-s1"))
+        code, _o, err = run(plan_mod, ["inventory", "--grid", str(grid), "--expect-count", str(len(grid_rows)), "--out-dir", str(at)])
+        expect("R1", "the inventory of the invented set is refused", code == 0, err)
+        code, _o, err = run(plan_mod, ["plan", "--window", "1", "--inventory", str(at / "inventory.json"), "--out", str(at / "read-plan.md")])
+        expect("R1", "window 1 is not planned", code == 0, err)
+        append(at, "phase: reading started 2026-01-31T22:10:00Z")
+        for pass_id in passes_of(at):
+            code, out, err = finish(at, 1, pass_id)
+            expect("R1", f"window 1 pass {pass_id} is not recorded", code == 0, err or out)
+        append(at, "phase: window 1 complete units 1 created 0", "phase: index built unmatchedTag 0 codeNoLocation 0")
+        w2_args = ["plan", "--window", "2", "--inventory", str(at / "inventory.json"), "--window-1", str(at / "plan" / "window-1.json")]
+        code, _o, err = run(plan_mod, w2_args + ["--out", str(at / "read-plan.md")])
+        expect("R1", "window 2 is not planned", code == 0, err)
+        w2 = passes_of(at)
+        skip_pass = w2[0]
+        skip_unit = summary_mod.read_plan(at / "read-plan.md", 2, skip_pass)["units"][0]
+        sheet = label_of(at, 2, skip_unit)
+        seen["r1-sheet"] = (skip_pass, skip_unit, sheet)
+        for pass_id in w2:
+            code, out, err = finish(at, 2, pass_id, skip=(skip_unit,))
+            expect("R1", f"window 2 pass {pass_id} is not recorded", code == 0, err or out)
+        append(at, "phase: window 2 complete units 30 created 0", "phase: index built unmatchedTag 0 codeNoLocation 0",
+               "phase: packages folded")
+        write(at / "plan" / "packages.json", {"packages": packages_fixture["packages"][:2]})
+        code, _o, err = run(plan_mod, ["plan", "--window", "3", "--packages", str(at / "plan" / "packages.json"),
+                                       *_no_sections(), "--out", str(at / "read-plan.md")])
+        expect("R1", "window 3 is not planned", code == 0, err)
+        for pass_id in passes_of(at):
+            code, out, err = finish(at, 3, pass_id)
+            expect("R1", f"window 3 pass {pass_id} is not recorded", code == 0, err or out)
+        append(at, "phase: index built unmatchedTag 0 codeNoLocation 0", "phase: window 3 complete units 2 created 0",
+               "phase: packages amended")
+        code, _short, err = run(close_mod, ["write", str(at)])
+        first = report_text(at)
+        expect("R1", "the closing report does not name the skipped sheet under what could not be read",
+               code == 0 and any(entry.startswith(f"{sheet}: I read it 2 times") for entry in could_not(first)), could_not(first))
+        added_before = items_added(first)
+        append(at, "phase: closed out")
+        issue_argv = ["issue", "--runs", str(project), "--deliveries", str(deliveries)]
+        code, out, err = run(plan_mod, issue_argv)
+        expect("R1", "the issue mode resumes a closed run", code == 0 and not out.startswith("resume"), out or err)
+
+        # His ask, after close: the project's skipped units, then the grant.
+        code, out, err = run(lead_mod, ["skipped", "--project", str(project), "--deliveries", str(deliveries)])
+        seen["r1-skipped"] = out or err
+        expect("R1", "the project listing does not name the skipped sheet with its run folder",
+               code == 0 and any(l.startswith(f"{skip_unit}: {sheet}, read 2 times") and str(at) in l for l in out.splitlines()),
+               out or err)
+        before = ledger_bytes(at)
+        code, out, err = run(lead_mod, ["reread", str(at), skip_unit])
+        grown = ledger_bytes(at)[len(before):].decode("utf-8")
+        expect("R1", "the grant after close is not `at the end`, or does not append exactly one grant note",
+               code == 0 and out == f"granted {skip_unit} read 3; at the end" and ledger_bytes(at).startswith(before)
+               and grown == f"note 2 {skip_pass} {skip_unit} deviation {sheet} read again granted for read 3\n",
+               f"exit {code}, {out!r}, {err!r}, {grown!r}")
+        expect("R1", "the ledger's own copy does not match the ledger after the grant",
+               (at / "ledger.shadow").read_bytes() == ledger_bytes(at))
+        listed = listing(at)
+        code, out, err = run(plan_mod, issue_argv)
+        expect("R1", "the issue mode does not resume the reopened run", code == 0 and out.startswith(f"resume {at}")
+               and "reopened" in out, out or err)
+        table = _resume_table((plugin_path / _ASKED_SKILL).read_text(encoding="utf-8"))
+        state = _resume_state(at, False, listed)
+        expect("R1", "the reopened folder matches no row of the resume table that sends the lead to the reading-again section",
+               state == _ASKED_REOPENED_ROW and "Reading again what was skipped" in table.get(state, ""), f"{state!r}: {table.get(state)!r}")
+
+        # At the end: the window to read again, its plan again into reread-plan.md, and its pass.
+        code, out, err = run(lead_mod, ["reread", str(at), "--due"])
+        seen["r1-due"] = out or err
+        expect("R1", "--due does not name window 2 with the unit and say the index is not due",
+               code == 0 and f"window 2: {skip_unit}: {sheet}, read 3" in out.splitlines()
+               and any(l.startswith("plan: window 2: ") for l in out.splitlines()) and out.splitlines()[-1] == "index: not due",
+               out or err)
+        code, _o, err = run(plan_mod, w2_args + ["--out", str(at / "reread-plan.md")])
+        expect("R1", "window 2 is not planned again into reread-plan.md at the end", code == 0, err)
+        code, out, err = run(lead_mod, ["reread", str(at), "--due", "--plan", str(at / "reread-plan.md")])
+        expect("R1", "--due refuses the window 2 plan made again", code == 0, out or err)
+        listed = listing(at, "reread-plan.md")
+        # R2: the grant alone makes the pass's summary stale, before anything is read.
+        expect("R2", "after the grant the pass's summary still reads summed", stale in listed_line(listed, skip_pass), listed)
+
+        def resume_after_stop(here: Path, when: str, read: bool) -> None:
+            """
+            A session stopped at `when` on the --due path. The ask stays due and pending, a second
+            ask is refused as already asked for, the closing report written at the stop does not
+            say the sheet was read again unless its read settled, and the resume's listing starts
+            the pass: its runner reads the unit again where `read`, then the pass is summed and
+            recorded, and only then is nothing due.
+            """
+            code, out, err = run(lead_mod, ["reread", str(here), "--due"])
+            expect("R2", f"{when}: --due does not still name the sheet asked for under window 2",
+                   code == 0 and f"window 2: {skip_unit}: {sheet}, read 3" in out.splitlines()
+                   and any(l.startswith("plan: window 2: ") for l in out.splitlines()), out or err)
+            code, out, err = run(lead_mod, ["skipped", str(here)])
+            expect("R2", f"{when}: the run's listing does not name the ask as pending",
+                   code == 0 and any(l.startswith(f"pending: {skip_unit}: {sheet}, read 3") for l in out.splitlines()), out or err)
+            refused("R2", here, ["reread", str(here), skip_unit], f"{when}: a second ask", "already asked for")
+            run(close_mod, ["write", str(here), "--stopped", "an invented stop"])
+            stopped_text = report_text(here)
+            said_read = f"Read again at your request: {sheet}." in stopped_text
+            said_not = f"You asked for {sheet} to be read again, and it was not read again before this report." in could_not(stopped_text)
+            expect("R8", f"{when}: the report written at the stop says the sheet was read again and was not, or neither",
+                   (said_read and not said_not) if not read
+                   else (said_not and "Read again at your request" not in stopped_text), stopped_text[:1500])
+            code, _o, err = run(plan_mod, ["plan", "--window", "2", "--inventory", str(here / "inventory.json"),
+                                           "--window-1", str(here / "plan" / "window-1.json"),
+                                           "--out", str(here / "reread-plan.md")])
+            expect("R2", f"{when}: window 2 is not planned again on the resume", code == 0, err)
+            code, out, err = run(lead_mod, ["reread", str(here), "--due", "--plan", str(here / "reread-plan.md")])
+            expect("R2", f"{when}: --due refuses the plan made again on the resume", code == 0, out or err)
+            listed_here = listing(here, "reread-plan.md")
+            expect("R2", f"{when}: the resume's listing does not start the pass of the sheet asked for, alone",
+                   start_now(listed_here) == [skip_pass], listed_here)
+            if read:
+                append(here, dispatch_of(here, 2, skip_pass, skip_unit, "reread-plan.md"),
+                       f"verified 2 {skip_pass} {skip_unit} created 3 items 3 updated 0 questions 0 replied 0 sent 3 "
+                       f"landed 3 conflicts 0 result ok")
+                report_mod.write_trades(here, skip_pass, skip_unit, f"{skip_unit} trade 09 21 16 3\n")
+            code, out, err = sum_pass(here, 2, skip_pass, "reread-plan.md")
+            expect("R2", f"{when}: the resume does not sum the pass", code == 0 and "skipped: none" in out.splitlines(), out or err)
+            code, out, err = run(lead_mod, ["reread", str(here), "--due"])
+            expect("R2", f"{when}: summed and not recorded, --due no longer names the sheet",
+                   code == 0 and f"window 2: {skip_unit}: {sheet}, read 3" in out.splitlines(), out or err)
+            code, out, err = record(here, 2, skip_pass, "reread-plan.md", {skip_unit: 3})
+            expect("R2", f"{when}: the resume does not record the pass with skipped 0",
+                   code == 0 and " skipped 0 " in (out.splitlines() or [""])[0], out or err)
+            code, out, err = run(lead_mod, ["reread", str(here), "--due"])
+            expect("R2", f"{when}: once the pass is recorded, --due still names something",
+                   code == 0 and "nothing asked for" in out.splitlines(), out or err)
+            expect("R2", f"{when}: once the pass is recorded, the listing does not read finished",
+                   "to dispatch: none" in listing(here, "reread-plan.md"), listing(here, "reread-plan.md"))
+
+        # R9: an ask no read has started on is taken back, and the run goes on with the sheet skipped.
+        taken = root / "r9-withdrawn" / "deliv-s1"
+        shutil.copytree(at, taken)
+        before = ledger_bytes(taken)
+        code, out, err = run(lead_mod, ["reread", str(taken), "--withdraw", skip_unit])
+        grown = ledger_bytes(taken)[len(before):].decode("utf-8")
+        expect("R9", "the withdrawal does not append exactly one note and say so",
+               code == 0 and out == f"withdrawn {skip_unit} read 3; skipped, named in the closing report"
+               and grown == f"note 2 {skip_pass} {skip_unit} deviation {sheet} read again withdrawn for read 3\n",
+               f"exit {code}, {out!r}, {err!r}, {grown!r}")
+        expect("R9", "the ledger's own copy does not match the ledger after the withdrawal",
+               (taken / "ledger.shadow").read_bytes() == ledger_bytes(taken))
+        code, out, err = run(lead_mod, ["reread", str(taken), "--due"])
+        expect("R9", "--due after the withdrawal still names the sheet",
+               code == 0 and "nothing asked for" in out.splitlines(), out or err)
+        code, out, err = run(lead_mod, ["skipped", str(taken)])
+        expect("R9", "the run's listing after the withdrawal does not name the sheet as skipped again",
+               code == 0 and f"{skip_unit}: {sheet}, read 2 times" in out.splitlines()
+               and not any(l.startswith("pending: ") for l in out.splitlines()), out or err)
+        listed_taken = listing(taken, "reread-plan.md")
+        expect("R9", "after the withdrawal the sheet's pass is offered again", "to dispatch: none" in listed_taken, listed_taken)
+        refused("R9", taken, ["reread", str(taken), "--withdraw", skip_unit], "a second withdrawal", "not asked for")
+        run(close_mod, ["write", str(taken)])
+        taken_gaps = could_not(report_text(taken))
+        expect("R9", "the closing report after the withdrawal does not name the sheet as asked for and not read again",
+               any(entry.startswith(f"{sheet}: I read it 2 times") and entry.endswith(
+                   "You asked for it to be read again, and it could not be read again in this run.") for entry in taken_gaps)
+               and "Read again at your request" not in report_text(taken), taken_gaps)
+        code, out, err = run(lead_mod, ["reread", str(taken), skip_unit])
+        expect("R9", "after the withdrawal he cannot ask for the sheet again",
+               code == 0 and out == f"granted {skip_unit} read 3; at the end", f"exit {code}, {out!r}, {err!r}")
+        expect("R1", "the listing over the plan made again does not start the skipped sheet's pass alone",
+               start_now(listed) == [skip_pass] and listed.count("to dispatch: ") == 1
+               and listed.split("to dispatch: ", 1)[1].splitlines()[0] == skip_pass, listed)
+        # R2: the reread's dispatch, then its verified line, before the new summary: still stale.
+        append(at, dispatch_of(at, 2, skip_pass, skip_unit, "reread-plan.md"))
+        listed = listing(at, "reread-plan.md")
+        expect("R2", "after the reread's dispatch the pass is finished or reads summed",
+               stale in listed_line(listed, skip_pass) and skip_pass in start_now(listed), listed)
+        # R2 on the --due path: the session stops right after the reread's dispatch.
+        stop_at = root / "r2-stop-dispatch" / "deliv-s1"
+        shutil.copytree(at, stop_at)
+        resume_after_stop(stop_at, "a stop after the reread's dispatch", read=True)
+        refused("R9", at, ["reread", str(at), "--withdraw", skip_unit], "a withdrawal once the read was dispatched",
+                "being read again")
+        append(at, f"verified 2 {skip_pass} {skip_unit} created 3 items 3 updated 0 questions 0 replied 0 sent 3 landed 3 conflicts 0 result ok")
+        report_mod.write_trades(at, skip_pass, skip_unit, f"{skip_unit} trade 09 21 16 3\n")
+        listed = listing(at, "reread-plan.md")
+        expect("R2", "after the reread's verified line, before its summary, the pass is finished or reads summed",
+               stale in listed_line(listed, skip_pass) and skip_pass in start_now(listed), listed)
+        # R2 on the --due path: the session stops right after the reread's verified line.
+        stop_at = root / "r2-stop-verified" / "deliv-s1"
+        shutil.copytree(at, stop_at)
+        resume_after_stop(stop_at, "a stop after the reread's verified line", read=False)
+        code, out, err = sum_pass(at, 2, skip_pass, "reread-plan.md")
+        expect("R1", "the reread pass is not summed off reread-plan.md", code == 0 and "skipped: none" in out.splitlines(), out or err)
+        code, out, err = record(at, 2, skip_pass, "reread-plan.md", {skip_unit: 3})
+        expect("R1", "the reread pass's new pass line does not read skipped 0",
+               code == 0 and out.splitlines()[:1] and out.splitlines()[0].startswith(f"pass: 2 {skip_pass} ")
+               and " created 3 " in out.splitlines()[0] and " skipped 0 " in out.splitlines()[0], out or err)
+        listed = listing(at, "reread-plan.md")
+        expect("R2", "after record the listing does not read finished", "to dispatch: none" in listed, listed)
+        code, out, err = run(lead_mod, ["reread", str(at), "--due"])
+        expect("R1", "--due after the reread does not say nothing is asked for and the index is due",
+               code == 0 and out.splitlines()[-1:] == ["index: due"] and not any(l.startswith("window ") for l in out.splitlines()),
+               out or err)
+        append(at, "phase: index built unmatchedTag 0 codeNoLocation 0")
+        code, _short, err = run(close_mod, ["write", str(at)])
+        second = report_text(at)
+        seen["r1-report"] = second[:1200]
+        expect("R1", "the report written again still names the sheet under what could not be read",
+               code == 0 and not any(entry.startswith(f"{sheet}:") for entry in could_not(second)), could_not(second))
+        expect("R1", "the report written again does not count the reread's 3 items",
+               added_before is not None and items_added(second) == added_before + 3, (added_before, items_added(second)))
+        expect("R1", "the report written again does not say what was read again at his request",
+               f"Read again at your request: {sheet}." in second, second[:800])
+        expect("R1", "the report written again does not keep its first finished time",
+               re.search(r"<!-- finished (\S+) -->", first) and re.search(r"<!-- finished (\S+) -->", second)
+               and re.search(r"<!-- finished (\S+) -->", first).group(1) == re.search(r"<!-- finished (\S+) -->", second).group(1))
+        # R8: the line names the read once and carries no date, since no ledger line carries one.
+        expect("R8", "the report written again dates the read again or names it more than once",
+               second.count("Read again at your request") == 1 and "Read again at your request on " not in second,
+               second[:1200])
+        append(at, "phase: closed out")
+        code, out, err = run(plan_mod, issue_argv)
+        expect("R1", "the issue mode still resumes the run closed again", code == 0 and not out.startswith("resume"), out or err)
+
+        # R3, after close: a second pass of the project in flight refuses a grant on this one.
+        other = project / "deliv-s2"
+        write(other / "run.json", _issue_run("deliv-s2", ["deliv-s2"], "i2"))
+        write(other / "ledger.md", "phase: reading started 2026-02-01T10:00:00Z\n")
+        settled = summary_mod.read_plan(at / "read-plan.md", 3, passes_of(at)[0])["units"][0]
+        refused("R3", at, ["reread", str(at), settled], "a grant after close while another pass of the project is in flight",
+                "deliv-s2")
+        code, out, err = run(lead_mod, ["skipped", "--project", str(project), "--deliveries", str(deliveries)])
+        expect("R3", "the project listing is not refused while a pass of the project is in flight",
+               code == 1 and "deliv-s2" in err, out or err)
+        shutil.rmtree(other)
+        # R3: a unit verified ok is not skipped, so nothing is granted.
+        refused("R3", at, ["reread", str(at), skip_unit], "a grant on a unit verified ok")
+        # R3: a plan that put the unit in another pass than the one that skipped it is refused at --due.
+        r3 = root / "r3-other-pass" / "deliv-s1"
+        shutil.copytree(at, r3)
+        # The read he asked for failed too, so the sheet is skipped again, and he asks once more.
+        append(r3, dispatch_of(r3, 2, skip_pass, skip_unit, "reread-plan.md"),
+               f"note 2 {skip_pass} {skip_unit} deviation {sheet} no report, read 4",
+               f"note 2 {skip_pass} {skip_unit} unread {sheet} read 3 times, not read again")
+        code, out, err = run(lead_mod, ["reread", str(r3), skip_unit])
+        expect("R3", "a sheet skipped again after the read he asked for is not granted once more",
+               code == 0 and out == f"granted {skip_unit} read 4; at the end", f"exit {code}, {out!r}, {err!r}")
+        moved = (r3 / "reread-plan.md").read_text(encoding="utf-8").replace(f"### {skip_pass}.", f"### {skip_pass}z.", 1)
+        write(r3 / "reread-moved.md", moved)
+        refused("R3", r3, ["reread", str(r3), "--due", "--plan", str(r3 / "reread-moved.md")],
+                "--due over a plan that put the unit in another pass", skip_pass)
+        # R3: a second grant while one is pending.
+        refused("R3", r3, ["reread", str(r3), skip_unit], "a second grant while one is pending")
+
+    # ------------------------------------------------------------------ #
+    # R4: a grant in the window being read, while other passes are out
+    # ------------------------------------------------------------------ #
+    def arm_r4() -> None:
+        at = root / "r4-run"
+        for sub in ("reports", "trades", "plan", "names", "grid"):
+            (at / sub).mkdir(parents=True, exist_ok=True)
+        shutil.copy(fixtures / "set-grid-fixture.json", at / "grid" / "page-000.json")
+        run(plan_mod, ["inventory", "--grid", str(at / "grid"), "--expect-count", str(len(grid_rows)), "--out-dir", str(at)])
+        run(plan_mod, ["plan", "--window", "1", "--inventory", str(at / "inventory.json"), "--out", str(at / "read-plan.md")])
+        append(at, "phase: reading started 2026-01-31T22:10:00Z")
+        for pass_id in passes_of(at):
+            finish(at, 1, pass_id)
+        append(at, "phase: window 1 complete units 1 created 0", "phase: index built unmatchedTag 0 codeNoLocation 0")
+        code, _o, err = run(plan_mod, ["plan", "--window", "2", "--inventory", str(at / "inventory.json"),
+                                       "--window-1", str(at / "plan" / "window-1.json"), "--out", str(at / "read-plan.md")])
+        w2 = passes_of(at)
+        expect("R4", "window 2 is not planned with three passes or more", code == 0 and len(w2) >= 3, err or w2)
+        if len(w2) < 3:
+            return
+        first, second, third = w2[:3]
+        first_unit = summary_mod.read_plan(at / "read-plan.md", 2, first)["units"][0]
+        second_unit = summary_mod.read_plan(at / "read-plan.md", 2, second)["units"][0]
+        code, out, err = finish(at, 2, first, skip=(first_unit,))
+        expect("R4", "the first pass with its skipped unit is not recorded", code == 0, err or out)
+        code, out, err = finish(at, 2, third)
+        expect("R4", "the third pass is not recorded", code == 0, err or out)
+        lines_before = [l for l in (at / "ledger.md").read_text(encoding="utf-8").splitlines() if l.startswith(f"pass: 2 {third} ")]
+        # The second pass is out: its runner skipped its first unit and has not handed back.
+        settle_skipped(at, 2, second, second_unit)
+        refused("R3", at, ["reread", str(at), second_unit, "--running", second], "a grant while the unit's pass is out", second)
+        code, out, err = run(lead_mod, ["skipped", str(at)])
+        expect("R4", "the run's listing does not name both skipped sheets",
+               code == 0 and any(l.startswith(f"{first_unit}: ") and l.endswith("read 2 times") for l in out.splitlines())
+               and any(l.startswith(f"{second_unit}: ") for l in out.splitlines()), out or err)
+        code, out, err = run(lead_mod, ["reread", str(at), first_unit, "--running", second])
+        expect("R4", "the grant in the window being read is not `now`", code == 0 and out == f"granted {first_unit} read 3; now",
+               f"exit {code}, {out!r}, {err!r}")
+        code, out, err = run(lead_mod, ["skipped", str(at)])
+        expect("R4", "the run's listing does not name the grant as pending",
+               code == 0 and any(l.startswith(f"pending: {first_unit}: ") for l in out.splitlines()), out or err)
+        listed = listing(at, running=second)
+        expect("R4", "the listing does not offer the first pass again, and only it",
+               start_now(listed)[:1] == [first] and third not in listed.split("to dispatch: ", 1)[1].splitlines()[0].split(", "),
+               listed)
+        append(at, dispatch_of(at, 2, first, first_unit),
+               f"verified 2 {first} {first_unit} created 2 items 2 updated 0 questions 0 replied 0 sent 2 landed 2 conflicts 0 result ok")
+        report_mod.write_trades(at, first, first_unit, f"{first_unit} trade 09 21 16 2\n")
+        code, out, err = sum_pass(at, 2, first)
+        code2, out2, err2 = record(at, 2, first, counts={first_unit: 2})
+        expect("R4", "the first pass read again is not recorded with skipped 0",
+               code == 0 and code2 == 0 and " skipped 0 " in out2.splitlines()[0], f"{out or err} | {out2 or err2}")
+        lines_after = [l for l in (at / "ledger.md").read_text(encoding="utf-8").splitlines() if l.startswith(f"pass: 2 {third} ")]
+        expect("R4", "recording the pass read again touched another pass's line", lines_after == lines_before, lines_after)
+        listed = listing(at, running=second)
+        expect("R4", "after record the first pass is offered again", first not in listed.split("to dispatch: ", 1)[1].splitlines()[0].split(", "),
+               listed)
+
+    # ------------------------------------------------------------------ #
+    # R5: a window 3 manual part read again at the end, its section no longer named as not read
+    # ------------------------------------------------------------------ #
+    def arm_r5() -> None:
+        at = root / "r5-run"
+        for sub in ("reports", "trades", "plan", "names"):
+            (at / sub).mkdir(parents=True, exist_ok=True)
+        write(at / "plan" / "packages.json", {"packages": [
+            {"id": "pkg-r5", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116"]}]})
+        write(at / "plan" / "spec-sections.json", {"count": 1, "unparsedDivisions": 0, "residueSections": 0, "truncated": False,
+                                                   "sections": [{"csi": "092116", "title": "Invented gypsum board", "division": "09",
+                                                                 "fileId": "file-m1", "pageStart": 10, "pageEnd": 13}]})
+        w3_args = ["plan", "--window", "3", "--packages", str(at / "plan" / "packages.json"),
+                   "--sections", str(at / "plan" / "spec-sections.json"), "--out", str(at / "read-plan.md")]
+        append(at, "phase: reading started 2026-01-31T22:10:00Z", "phase: packages folded")
+        code, _o, err = run(plan_mod, w3_args)
+        expect("R5", "window 3 with one manual section is not planned", code == 0, err)
+        stage_a = [p for p in passes_of(at) if "-M" in p]
+        part = next((u for p in stage_a for u in summary_mod.read_plan(at / "read-plan.md", 3, p)["units"] if re.search(r"c-1$", u)), "")
+        part_pass = next((p for p in stage_a if part in summary_mod.read_plan(at / "read-plan.md", 3, p)["units"]), "")
+        expect("R5", "the plan carries no manual part", bool(part), stage_a)
+        if not part:
+            return
+        for pass_id in passes_of(at):
+            code, out, err = finish(at, 3, pass_id, skip=(part,))
+            expect("R5", f"window 3 pass {pass_id} is not recorded", code == 0, err or out)
+        run(plan_mod, w3_args)
+        plan_before = (at / "read-plan.md").read_text(encoding="utf-8")
+        expect("R5", "the plan made again does not name the section as not read for its skipped part",
+               "092116" in plan_before.split("## Manual sections not read", 1)[-1].split("\n## ", 1)[0], plan_before[-800:])
+        append(at, "phase: index built unmatchedTag 0 codeNoLocation 0", "phase: window 3 complete units 3 created 0")
+        run(close_mod, ["write", str(at)])
+        gap = [e for e in could_not(report_text(at)) if "092116" in e]
+        expect("R5", "the report does not name the skipped part's pages as not read", bool(gap), could_not(report_text(at)))
+        code, out, err = run(lead_mod, ["reread", str(at), part])
+        expect("R5", "the grant on the manual part after window 3 is not `at the end`",
+               code == 0 and out == f"granted {part} read 3; at the end", f"exit {code}, {out!r}, {err!r}")
+        code, out, err = run(lead_mod, ["reread", str(at), "--due"])
+        expect("R5", "--due does not name window 3", code == 0 and any(l.startswith("plan: window 3: ") for l in out.splitlines()),
+               out or err)
+        listed = listing(at)
+        expect("R5", "the listing does not start the manual part's pass alone", start_now(listed) == [part_pass], listed)
+        span = re.search(r", reads (.+?)(?: skipped| verified)?$", plan_line(at, part)).group(1)
+        report = _filled_report("manual", part, report_mod.LABELS["manual"], **{"spans read": span})
+        settle_ok(at, 3, part_pass, part, report=report)
+        code, out, err = sum_pass(at, 3, part_pass)
+        code2, out2, err2 = record(at, 3, part_pass)
+        expect("R5", "the manual part read again is not recorded", code == 0 and code2 == 0, f"{out or err} | {out2 or err2}")
+        code, _o, err = run(plan_mod, w3_args)
+        plan_after = (at / "read-plan.md").read_text(encoding="utf-8")
+        expect("R5", "the plan made again still names the section as not read",
+               code == 0 and "092116" not in plan_after.split("## Manual sections not read", 1)[-1].split("\n## ", 1)[0],
+               plan_after[-800:])
+        append(at, "phase: index built unmatchedTag 0 codeNoLocation 0")
+        run(close_mod, ["write", str(at)])
+        gap = [e for e in could_not(report_text(at)) if "092116" in e]
+        expect("R5", "the report written again still names the part's pages as not read", not gap, gap)
+
+    # ------------------------------------------------------------------ #
+    # R10: a manual part asked for in window 3: its package's review out, its package gone from
+    # the plan or the package list, and a later pass that reviewed its package
+    # ------------------------------------------------------------------ #
+    drywall = {"id": "pkg-r5", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116"]}
+
+    def w3_folder(at: Path, run_file: dict | None = None) -> tuple[str, str, str]:
+        """
+        A window 3 run over one drywall package with one manual section, its manual part skipped
+        and the rest of its pass read: the part, its pass, and the pass of the package's review.
+        """
+        for sub in ("reports", "trades", "plan", "names"):
+            (at / sub).mkdir(parents=True, exist_ok=True)
+        if run_file is not None:
+            write(at / "run.json", run_file)
+        write(at / "plan" / "packages.json", {"packages": [drywall]})
+        write(at / "plan" / "spec-sections.json", {"count": 1, "unparsedDivisions": 0, "residueSections": 0, "truncated": False,
+                                                   "sections": [{"csi": "092116", "title": "Invented gypsum board", "division": "09",
+                                                                 "fileId": "file-m1", "pageStart": 10, "pageEnd": 13}]})
+        append(at, "phase: reading started 2026-01-31T22:10:00Z", "phase: packages folded")
+        code, _o, err = run(plan_mod, ["plan", "--window", "3", "--packages", str(at / "plan" / "packages.json"),
+                                       "--sections", str(at / "plan" / "spec-sections.json"), "--out", str(at / "read-plan.md")])
+        expect("R10", f"{at.name}: window 3 with one manual section is not planned", code == 0, err)
+        stage_a = [p for p in passes_of(at) if "-M" in p]
+        part = next((u for p in stage_a for u in summary_mod.read_plan(at / "read-plan.md", 3, p)["units"] if re.search(r"c-1$", u)), "")
+        part_pass = next((p for p in stage_a if part in summary_mod.read_plan(at / "read-plan.md", 3, p)["units"]), "")
+        review_pass = next((p for p in passes_of(at) if "-M" not in p), "")
+        code, out, err = finish(at, 3, part_pass, skip=(part,))
+        expect("R10", f"{at.name}: the pass of the skipped manual part is not recorded", code == 0 and bool(review_pass), err or out)
+        return part, part_pass, review_pass
+
+    def w3_closed(at: Path, review_pass: str, close_copy: list[dict] | None) -> None:
+        """The review read, window 3 complete, the packages amended, the package list copied, closed out."""
+        code, out, err = finish(at, 3, review_pass)
+        expect("R10", f"{at.name}: the review pass is not recorded", code == 0, err or out)
+        append(at, "phase: index built unmatchedTag 0 codeNoLocation 0", "phase: window 3 complete units 3 created 0",
+               "phase: packages amended")
+        if close_copy is not None:
+            write(at / "plan" / "close" / "packages.json", {"packages": close_copy})
+        append(at, "phase: closed out")
+
+    def arm_r10() -> None:
+        # The package's review is out: the manual part waits for it.
+        at = root / "r10-review-out"
+        part, part_pass, review_pass = w3_folder(at)
+        if not (part and review_pass):
+            return
+        refused("R10", at, ["reread", str(at), part, "--running", review_pass],
+                "a manual part while its package's review pass is out", "the Invented drywall review is running now")
+        code, out, err = run(lead_mod, ["reread", str(at), part])
+        expect("R10", "the manual part is not granted `now` once its package's review is not out",
+               code == 0 and out == f"granted {part} read 3; now", f"exit {code}, {out!r}, {err!r}")
+
+        # After close, with the package list copied: the package on it, then off it.
+        for case, copy, wanted in (("on", [drywall], True), ("off", [dict(drywall, id="pkg-other")], False)):
+            here = root / f"r10-close-{case}"
+            part, _part_pass, review_pass = w3_folder(here)
+            w3_closed(here, review_pass, copy)
+            if wanted:
+                code, out, err = run(lead_mod, ["reread", str(here), part])
+                expect("R10", "after close, a manual part of a package on the package list is not granted",
+                       code == 0 and out == f"granted {part} read 3; at the end", f"exit {code}, {out!r}, {err!r}")
+            else:
+                refused("R10", here, ["reread", str(here), part],
+                        "after close, a manual part of a package off the package list", "no longer on the project's package list")
+
+        # The window 3 plan made again without the package: the part is on no line of it.
+        here = root / "r10-plan-gone"
+        part, _part_pass, review_pass = w3_folder(here)
+        w3_closed(here, review_pass, None)
+        write(here / "plan" / "packages-later.json", {"packages": [
+            {"id": "pkg-r5b", "tradeCode": "09 91 00", "name": "Invented paint", "manualSections": []}]})
+        code, _o, err = run(plan_mod, ["plan", "--window", "3", "--packages", str(here / "plan" / "packages-later.json"),
+                                       "--sections", str(here / "plan" / "spec-sections.json"), "--out", str(here / "read-plan.md")])
+        expect("R10", "window 3 is not planned again without the package's units",
+               code == 0 and not re.search(rf"^[1-9][0-9]*\. {re.escape(part)}: ", (here / "read-plan.md").read_text(encoding="utf-8"), re.M),
+               err)
+        refused("R10", here, ["reread", str(here), part],
+                "a manual part whose package the window 3 plan no longer carries", "no longer on the project's package list")
+
+        # A later pass of the project reviewed the package on newer documents.
+        project = root / "r10-project"
+        first = project / "deliv-a"
+        part, _part_pass, review_pass = w3_folder(first, _issue_run("deliv-a", ["deliv-a"], "i1"))
+        w3_closed(first, review_pass, None)
+        later = project / "deliv-b"
+        write(later / "run.json", _issue_run("deliv-b", ["deliv-b"], "i2"))
+        write(later / "plan" / "window-3.json", {"window": 3, "format": 2, "units": [{"id": "i2-rev-092116-1", "packageId": "pkg-r5"}],
+                                                 "retired": [], "chains": [{"review": "i2-rev-092116-1", "packageId": "pkg-r5", "units": []}],
+                                                 "notRead": []})
+        append(later, "phase: reading started 2026-02-01T10:00:00Z",
+               "dispatch 3 W3-1 i2-rev-092116-1 sheets none purpose review Invented drywall", "phase: closed out")
+        refused("R10", first, ["reread", str(first), part], "a manual part of a package a later pass reviewed",
+                "reviewed that package on newer documents")
+        code, out, err = run(lead_mod, ["skipped", "--project", str(project), "--deliveries", str(project / "deliveries.json")])
+        expect("R10", "the project listing does not name the manual part as left out for the later review",
+               code == 0 and any(l.startswith("left out: ") and l.endswith("a later pass reviewed that package on newer documents")
+                                 and str(first) in l for l in out.splitlines()), out or err)
+
+    # ------------------------------------------------------------------ #
+    # R6: in the recheck a sheet whose reads are spent is skipped; nothing on it is retired
+    # ------------------------------------------------------------------ #
+    page = recheck_fixture["page"]
+    reports = {
+        "i2-RA-1": [
+            'row: i2-RA-1.1 | recited | A-101 file-0202 p3 | "Invented item three" | box [101, 50, 151, 60] INVENTED WORDS',
+            'row: i2-RA-1.2 | removed | A-101 file-0202 p3 | "Invented item four" | box [200, 10, 250, 20] ITEM FOUR DELETED',
+            'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | whole sheet: the plan shows no item eight',
+        ],
+        "i2-RA-2": [
+            'row: i2-RA-2.1 | not found | none | "Invented item five" | searched the set for ITEM FIVE and found it nowhere',
+            'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | whole sheet: the plan shows no item six',
+            'row: i2-RA-2.3 | updated | A-102 file-0202 p4 | "Invented item seven" | box [200, 100, 250, 110] SIZE 12',
+        ],
+        "i2-RS-1": ['row: i2-RS-1.1 | removed | S-201 file-0202 p6 | "Invented structural item" | box [5, 5, 50, 15] ITEM REMOVED'],
+    }
+    skipped_sheet_unit = "i2-RA-3"
+
+    def recheck_report(at: Path, unit: str, lines: list[str]) -> None:
+        cited = sum(1 for l in lines if "| recited |" in l or "| updated |" in l)
+        write(at / "reports" / f"{unit}.md", f"unit: {unit}   pass: i2-RA   window: r\n" + "\n".join(lines)
+              + f"\ncreated: 0   updated: {cited}   questions raised: 0   questions replied: 0\n"
+              + f"sent: {cited}   landed: {cited}   conflicts: none\nanomalies: none\n")
+
+    def recheck_folder(case: str) -> Path:
+        project = root / "r6" / case
+        write(project / "deliveries.json", recheck_fixture["deliveries"])
+        at = project / "deliv-0002"
+        for sub in ("reports", "trades", "plan", "names"):
+            (at / sub).mkdir(parents=True, exist_ok=True)
+        write(at / "run.json", dict(_issue_run("deliv-0002", ["deliv-0002"], "i2"), issue="addendum", label="Invented set two"))
+        write(at / "recheck" / "rows-before" / "page-000.json", page)
+        write(at / "recheck" / "files.json", recheck_fixture["files"])
+        write(at / "recheck" / "packages.json", recheck_fixture["packages"])
+        write(at / "plan.md", recheck_plan)
+        code, _o, err = run(recheck_mod, ["plan", "--run", str(at), "--delivery-plan", str(at / "plan.md"),
+                                          "--deliveries", str(project / "deliveries.json")])
+        expect("R6", f"{case}: the recheck plan refused the fixture", code == 0, err)
+        append(at, "phase: reading started 2026-01-31T22:10:00Z", "phase: packages folded")
+        for unit, lines in reports.items():
+            recheck_report(at, unit, lines)
+            updated = sum(1 for l in lines if "| recited |" in l or "| updated |" in l)
+            append(at, f"dispatch r i2-RA {unit} sheets x purpose recheck",
+                   f"verified r i2-RA {unit} created 0 items 0 updated {updated} questions 0 replied 0 sent {updated} landed {updated} conflicts 0 result ok")
+        append(at, f"dispatch r i2-RA {skipped_sheet_unit} sheets A-103 purpose recheck",
+               f"note r i2-RA {skipped_sheet_unit} deviation A-103 recheck report refused, read 1",
+               f"dispatch r i2-RA {skipped_sheet_unit} sheets A-103 purpose recheck",
+               f"note r i2-RA {skipped_sheet_unit} deviation A-103 recheck report refused, read 2",
+               f"note r i2-RA {skipped_sheet_unit} unread A-103 read 2 times, not read again")
+        write(at / "trades" / "i2-RA.txt", "")
+        return at
+
+    def arm_r6() -> None:
+        at = recheck_folder("main")
+        units = summary_mod.read_plan(at / "read-plan.md", "r", "i2-RA")["units"]
+        expect("R6", "the fixture's recheck pass does not carry the sheet to skip", skipped_sheet_unit in units, units)
+        # Before the retire step a grant on a recheck sheet reads `now`; it is taken out again here.
+        probe = root / "r6" / "probe" / "deliv-0002"
+        shutil.copytree(at, probe)
+        code, out, err = run(lead_mod, ["reread", str(probe), skipped_sheet_unit])
+        expect("R6", "a grant on a recheck sheet before the retire step is not `now`",
+               code == 0 and out == f"granted {skipped_sheet_unit} read 3; now", f"exit {code}, {out!r}, {err!r}")
+        code, hand_back, err = sum_pass(at, "r", "i2-RA")
+        expect("R6", "the summary does not hand the spent recheck sheet back on `skipped:`",
+               code == 0 and f"skipped: {skipped_sheet_unit} A-103 read 2 times, not read again" in hand_back.splitlines()
+               and "unverified: none" in hand_back.splitlines(), hand_back or err)
+        code, out, err = record(at, "r", "i2-RA")
+        expect("R6", "the record does not take the pass with skipped 1",
+               code == 0 and out.splitlines()[:1] and " skipped 1 " in out.splitlines()[0], out or err)
+        expect("R6", "the listing does not read the recheck pass finished", "to dispatch: none" in listing(at), listing(at))
+        after = json.loads(json.dumps(page))
+        for r in after["referenceRows"]["rows"]:
+            if r["subject"] in ("scopeItem:i1-A1-1-3", "scopeItem:i1-A1-1-7"):
+                r["open"] = False
+        write(at / "recheck" / "rows-after" / "page-000.json", after)
+        # R3: once rows-after is copied, the retire step has begun, and no recheck sheet is granted.
+        refused("R3", at, ["reread", str(at), skipped_sheet_unit], "a grant on a recheck sheet after rows-after is copied")
+        code, out, err = run(recheck_mod, ["retire", "--run", str(at), "--delivery-plan", str(at / "plan.md")])
+        chosen = {item["subject"] for path in (at / "recheck" / "retire").glob("*.json")
+                  for item in json.loads(path.read_text(encoding="utf-8"))["items"]} if code == 0 else set()
+        seen["r6-retire"] = out or err
+        expect("R6", "the retire step does not run past the skipped sheet, or retires an item with a row on it",
+               code == 0 and "scopeItem:i1-A1-1-6" not in chosen and "scopeItem:i1-A1-1-4" in chosen, f"{chosen} {out or err}")
+        retire_units = json.loads((at / "recheck" / "plan.json").read_text(encoding="utf-8")).get("retire", []) if code == 0 else []
+        retire_unit = retire_units[0]["id"] if retire_units else "i2-rt-1"
+        retire_pass = retire_unit.rsplit("-", 1)[0]
+        for case, skip_retire in (("not-confirmed", True), ("retired", False)):
+            here = at if case == "retired" else root / "r6" / "retire-skipped" / "deliv-0002"
+            if skip_retire:
+                shutil.copytree(at, here)
+                append(here, f"dispatch r {retire_pass} {retire_unit} sheets none purpose retire",
+                       f"note r {retire_pass} {retire_unit} deviation none recheck report refused, read 1",
+                       f"dispatch r {retire_pass} {retire_unit} sheets none purpose retire",
+                       f"note r {retire_pass} {retire_unit} deviation none recheck report refused, read 2",
+                       f"note r {retire_pass} {retire_unit} unread none read 2 times, not read again")
+            else:
+                write(here / "reports" / f"{retire_unit}.md", f"unit: {retire_unit}   pass: {retire_pass}   window: r\n"
+                      + "".join(f"item: {s} | retired | clm-000{n}\n" for n, s in enumerate(sorted(chosen), 1))
+                      + "created: 0   updated: 0   questions raised: 0   questions replied: 0\n"
+                      + "sent: 0   landed: 0   conflicts: none\nanomalies: none\n")
+                append(here, f"dispatch r {retire_pass} {retire_unit} sheets none purpose retire",
+                       f"verified r {retire_pass} {retire_unit} {ok_fields} result ok")
+            try:
+                lines = recheck_mod.report_lines(here, here / "plan.md")
+            except Exception as e:
+                lines = [f"raised {type(e).__name__}: {e}"]
+            seen[f"r6-{case}"] = lines
+            over = next((l for l in lines if l.startswith("over the project, each row once: ")), "")
+            expect("R6", f"{case}: the report does not name the skipped sheet's row as not confirmed, or does not add up",
+                   any(l.startswith("not confirmed: scopeItem:i1-A1-1-6 on A-103") and "retired nothing on it" in l for l in lines)
+                   and "rows on a sheet the recheck could not confirm 1" in over, lines)
+            if skip_retire:
+                expect("R6", "a skipped retire unit counts a retire, or its items are not named for him to check",
+                       "rows removed 0" in over and any(l.startswith("retire not confirmed: ") for l in lines), lines)
+            else:
+                expect("R6", "the retire unit verified ok does not count its retires", "rows removed 0" not in over, lines)
+            if case != "retired" or not lines or not lines[0].startswith("phase: recheck complete"):
+                continue
+            append(here, lines[0])
+            run(close_mod, ["ids", str(here), "--project", "proj-0000"])
+            calls = (here / "reports" / "close-ids.txt").read_text(encoding="utf-8") if (here / "reports" / "close-ids.txt").is_file() else ""
+            expect("R6", "the closing report's lookups do not name the skipped sheet's row subject",
+                   '"subject": "scopeItem:i1-A1-1-6"' in calls, calls[-600:])
+            write(here / "plan" / "close" / "name-900.json", {"entries": [{"subject": "scopeItem:i1-A1-1-6", "value": "Invented item six"}]})
+            code, _short, err = run(close_mod, ["write", str(here), "--delivery-plan", str(here / "plan.md")])
+            text = report_text(here)
+            seen["r6-report"] = text[-1500:]
+            expect("R6", "the closing report does not name the row by its item, or the skipped sheet's sentence",
+                   code == 0 and "not confirmed: “Invented item six” on A-103" in text
+                   and "A-103: the recheck read its rows 2 times and could not confirm what it found, so no item on it was retired"
+                   in text, text[-1500:])
+
+    arms = [("R1", arm_r1), ("R4", arm_r4), ("R5", arm_r5), ("R6", arm_r6), ("R10", arm_r10)]
+    for item, arm in arms:
+        try:
+            arm()
+        except Exception as e:
+            expect(item, "the arm raised", False, f"{type(e).__name__}: {e}")
+
+    # ------------------------------------------------------------------ #
+    # R7: the text
+    # ------------------------------------------------------------------ #
+    texts = {label: (plugin_path / label).read_text(encoding="utf-8") for label in (_ASKED_SKILL, _ASKED_RECHECK, _ASKED_RUNNER)}
+    for line in _asked_text_errors(texts):
+        expect("R7", line, False)
+    refused_texts = 0
+    if not any(e.startswith("R7") for e in errors):
+        for label, phrase in _ASKED_PINS:
+            broken = {**texts, label: _collapsed(texts[label]).replace(_collapsed(phrase), "")}
+            if _asked_text_errors(broken):
+                refused_texts += 1
+            else:
+                expect("R7", f"the check passed {label} with {phrase[:60]!r} taken out", False)
+        for label, phrase in _ASKED_RETIRED:
+            if _asked_text_errors({**texts, label: texts[label] + f"\n{phrase}\n"}):
+                refused_texts += 1
+            else:
+                expect("R7", f"the check passed {label} with {phrase!r} put back", False)
+    held["R7"] = held.get("R7", 0) + refused_texts
+
+    detail = (
+        f"{sum(held.values())} checks by item: {', '.join(f'{k} {v}' for k, v in sorted(held.items()))}; R1 a closed run "
+        f"over the 39-sheet fixture that skipped one window 2 sheet, named in its closing report, reopened by one grant "
+        f"note after close, resumed by the issue mode, read again off its window 2 plan made again, summed, recorded "
+        f"with skipped 0, and its report written again without the gap, with its three items and its first finished time; "
+        f"R2 the pass offered again and its summary stale after the grant, the dispatch and the verified line; R3 a grant "
+        f"refused while its pass is out, twice, on a unit verified ok, after close while another pass is in flight, after "
+        f"the recheck's rows-after, and --due over a plan that moved the unit, nothing written; R4 a grant now in the "
+        f"window being read, only its pass offered, other pass lines untouched; R5 a manual part read again at the end, "
+        f"its section gone from the plan's sections not read and from the report; R6 a recheck sheet skipped, recorded "
+        f"with skipped 1, nothing on it retired, its rows named not confirmed, a skipped retire unit counting no retire; "
+        f"R7 {len(_ASKED_PINS)} phrases held and {len(_ASKED_RETIRED)} retired, each taken out or put back and refused; "
+        f"R2 also on the --due path, a stop right after the reread's dispatch and right after its verified line, each "
+        f"still due and pending until its pass is summed and recorded, the resume reading it again or summing the pass; "
+        f"R8 a report written at a stop that says the sheet was read again only once its read settled, and the "
+        f"report written again naming it once with no date; R9 an ask taken back before its read, the sheet skipped "
+        f"again with its pass finished, named in the report as asked for and not read, refused once dispatched; R10 a "
+        f"manual part refused while its package's review is out, granted after close with its package on the package "
+        f"list, refused off it, refused when the window 3 plan no longer carries it, and refused and left out of the "
+        f"project listing when a later pass reviewed its package; "
+        f"bound: invented folders and simulated runners, not a live run"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    result = Result(name, passed=not errors, detail=detail)
+    result.seen = seen
+    return result
+
+
+# The phrases the change put in the text, by file, and the ones it took out.
+_ASKED_PINS: tuple[tuple[str, str], ...] = (
+    # The skill's own section: his words matched to a name, the script writing the one note, and
+    # the three ways in.
+    (_ASKED_SKILL, "## Reading again what was skipped"),
+    (_ASKED_SKILL, "You match his words to a name the script prints, and the script writes the one note that "
+     "records his ask; you never write that note or type a unit id into a ledger line yourself."),
+    (_ASKED_SKILL, "sh '<plugin root>/scripts/run.sh' lead_pass.py skipped '<run folder>'"),
+    (_ASKED_SKILL, "sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' <unit id> --running "
+     "'<pass id>,<pass id>'"),
+    (_ASKED_SKILL, "sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' --due"),
+    (_ASKED_SKILL, "lead_pass.py reread '<run folder>' --due --plan '<that plan>'"),
+    (_ASKED_SKILL, "sh '<plugin root>/scripts/run.sh' lead_pass.py skipped --project '<project folder>'"),
+    (_ASKED_SKILL, "On `at the end`, its window is closed, and it is read in step 2, after window 3 completes "
+     "and before the packages are amended."),
+    (_ASKED_SKILL, "\"The drywall review already ran, and I won't run it again, so check what those pages add "
+     "against the rest of that package.\""),
+    (_ASKED_SKILL, "A manual part or standard lines unit read again after its package's review ran is not "
+     "reviewed again"),
+    (_ASKED_SKILL, "| `closed out` with a `read again granted` note after it | Reading again what was skipped, "
+     "from its step 2, which ends at stage 9 step 1 |"),
+    (_ASKED_SKILL, "| `window 3 complete`, no `packages amended` | Reading again what was skipped, from its step 2, "
+     "then stage 8 from its start;"),
+    (_ASKED_SKILL, "Plan: <run folder>/read-plan.md, or <run folder>/reread-plan.md"),
+    (_ASKED_SKILL, "no unit of it was asked for again or read again after that summary was written"),
+    (_ASKED_SKILL, "Read again at your request: <sheets, reviews or manual pages>."),
+    (_ASKED_SKILL, "A skipped sheet is read again only when he asks."),
+    # A stop after the read was dispatched or checked leaves it due; a plan that moved it takes the
+    # ask back and the run goes on; after close, a step of its own; the review out holds a manual part.
+    (_ASKED_SKILL, "started and not checked (the session stopped after its runner was dispatched), or checked and "
+     "its pass not summed and recorded since (the session stopped after the check)"),
+    (_ASKED_SKILL, "Do not stop: take back his ask for each unit it names"),
+    (_ASKED_SKILL, "sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' --withdraw <unit id>"),
+    (_ASKED_SKILL, "\"I'll read A-201 again now, then write the closing report again.\""),
+    (_ASKED_SKILL, "\"The drywall review is running now; ask again once it finishes.\""),
+    (_ASKED_SKILL, "You asked for it to be read\n  again, and it could not be read again in this run."),
+    (_ASKED_SKILL, "- The items no longer on the new drawings: I tried <k> times to retire them and could not "
+     "confirm that they are retired, so check each one; they are named under the recheck of the new drawings."),
+    # The runner reads his ask off the ledger and never writes it; the recheck skips like the windows.
+    (_ASKED_RUNNER, "your look finds `note <window> <pass> <unit> deviation <sheet> read again granted for read "
+     "<n>` after its latest `unread` note, with no `dispatch` line after that grant"),
+    (_ASKED_RUNNER, "You never write that note; the lead's `lead_pass.py reread` writes it."),
+    (_ASKED_RUNNER, "and no `note <window> <pass> <unit> deviation <sheet> read again withdrawn for read <n>` after it"),
+    (_ASKED_RUNNER, "`<run folder>/reread-plan.md` where the lead made a closed window's plan again"),
+    (_ASKED_RUNNER, "In window `r` write no trades for it: it is skipped all the same"),
+    (_ASKED_RUNNER, "A skipped unit never ends the pass, in any window; a block always does."),
+    (_ASKED_RECHECK, "As in the windows, a unit whose two reads both failed their check is skipped"),
+    (_ASKED_RECHECK, "step 5 retires no item with a row there"),
+    (_ASKED_RECHECK, "an item with a row on a sheet step 4 skipped"),
+)
+_ASKED_RETIRED: tuple[tuple[str, str], ...] = (
+    (_ASKED_SKILL, "Read again: none."),
+    (_ASKED_SKILL, "In the recheck of a new delivery, a sheet whose two reads both failed their check"),
+    (_ASKED_SKILL, "A skipped sheet stays skipped."),
+    (_ASKED_SKILL, "and this run never reads it again"),
+    (_ASKED_SKILL, "say it is named in the closing report and go on"),
+    (_ASKED_SKILL, "the read plan is always `<run folder>/read-plan.md`"),
+    (_ASKED_SKILL, "count it twice: stop, as for a window that cannot be planned"),
+    (_ASKED_SKILL, "Read again at your request on <date>"),
+    (_ASKED_RECHECK, "Here, unlike the windows, a unit whose two reads both failed their check is never skipped"),
+    (_ASKED_RECHECK, "brings back step 4's stop"),
+    (_ASKED_RECHECK, "then tell me to read it once more"),
+    (_ASKED_RUNNER, "In window `r` it is a stop instead"),
+    (_ASKED_RUNNER, "A skipped unit ends the pass only in window `r`"),
+    (_ASKED_RUNNER, "a resume carrying the same line grants no further read"),
+)
+
+
+def _asked_text_errors(texts: dict[str, str]) -> list[str]:
+    errors = [f"{label} does not read {phrase[:100]!r}" for label, phrase in _ASKED_PINS
+              if _collapsed(phrase) not in _collapsed(texts[label])]
+    errors += [f"{label} still reads {phrase!r}" for label, phrase in _ASKED_RETIRED
+               if _collapsed(phrase) in _collapsed(texts[label])]
+    # No file of the run hands a unit to read again on a dispatch line any more: the grant is a ledger note.
+    for label, text in texts.items():
+        if re.search(r"^Read again:", text, re.M) or "`Read again:`" in text:
+            errors.append(f"{label} still carries a `Read again:` dispatch line")
+    return errors
+
+
+
 from own_steps_check import check_own_steps  # noqa: E402
 
 
@@ -26361,6 +27354,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_manual_section_home(plugin_path, marketplace_root),
         check_no_description(plugin_path, marketplace_root),
         check_own_steps(plugin_path, marketplace_root, Result),
+        check_read_again_asked(plugin_path, marketplace_root),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

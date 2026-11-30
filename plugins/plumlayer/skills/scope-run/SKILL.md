@@ -3,8 +3,8 @@ name: scope-run
 description: >
   Read a Plumlayer project's drawing set into one grounded, cited scope list, every item on its
   trade, in three windows: the vocabulary, then every sheet once, then one review per bid package.
-  Trigger on "scope this set", "/scope-run". Runs on its own from the read plan to a closing
-  report, and stops only where the user has to act. Drives the project record's read and write
+  Trigger on "scope this set", "read that sheet again", "/scope-run". Runs on its own to a
+  closing report, stopping only where the user has to act. Drives the record's read and write
   verbs and the citation index.
   Does not upload drawings (drawing-upload), orient from scratch or draft the baseline package
   split (learn-project), read sub proposals (bid-intake), or place takeoff measurements (takeoff).
@@ -653,7 +653,7 @@ record files, never recorded as project entries:
   ```text
   pass: <window> <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> lead-verified <yes|no>
   pass: 3 <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> pages-opened <n> searches <n> reports-restored <n> lead-verified <yes|no>
-  pass: r <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped 0 recited <n> rows-changed <n> removed <n> not-found <n> retired <n> kept <n> refused <n> lead-verified <yes|no>
+  pass: r <pass id> units <n> created <n> updated <n> questions <n> replied <n> skipped <n> recited <n> rows-changed <n> removed <n> not-found <n> retired <n> kept <n> refused <n> lead-verified <yes|no>
   short: <window> <pass id> <unit id> record <n> runner <n>
   phase: <boundary name>
   phase: reading started <UTC time, as 2026-01-31T22:10:00Z>
@@ -663,7 +663,10 @@ record files, never recorded as project entries:
   ```
 
   `lead_pass.py record` writes each `pass:` line and, where the record holds fewer entries under a
-  unit than its runner verified, a `short:` line for it in the same append. `phase: reading started`
+  unit than its runner verified, a `short:` line for it in the same append. `lead_pass.py reread`
+  writes the one runner-shaped line that is the lead's, when the estimator asks for a skipped unit
+  to be read again: `note <window> <pass id> <unit id> deviation <sheet> read again granted for read <n>`,
+  the pass id and the sheet copied off the unit's skip note. `phase: reading started`
   carries the time reading began, which the closing report measures the run from; an older ledger's
   `phase: plan approved` line stands for it, with no time. `amended:` and `unplaced:` write down,
   when they happen, what the closing report says about the packages and the sections on none.
@@ -705,6 +708,9 @@ record files, never recorded as project entries:
   window 3 each package's manual parts with their pages and its standard lines unit, in passes
   before the passes of reviews, and each review, and what is deliberately excluded. Audience: agent; a
   runner opens its own pass only.
+- `reread-plan.md`: a closed window 1 or 2 plan made again by the plan script at the end of the
+  run, so the units the estimator asked to read again are read off it (the section Reading again
+  what was skipped). Audience: agent; a runner opens its own pass only.
 - `briefs/`: one small file per pass, written by that pass's runner, carrying the pass's filled
   slot values (what the pass reads for, its content families, the subject prefix scheme). It is the
   whole of what a reader or a reviewer opens off disk. The mandates are never in the brief.
@@ -859,8 +865,9 @@ no page read:
 sh '<plugin root>/scripts/run.sh' unit_report.py restore '<run folder>' 3 <unit id>
 ```
 
-A unit is read again only where its check found a mismatch or no check could be made, against the
-live list, so nothing is created twice.
+A unit is read again only where its check found a mismatch or no check could be made, or where the
+estimator asked for a skipped one to be read again, against the live list, so nothing is created
+twice.
 
 An agent that stops answering partway is ended by the client within about ten minutes, and its
 dispatch comes back as an error whose whole text is `[Request interrupted by user for tool use]`.
@@ -913,9 +920,10 @@ finished stand:
 | a window 3 `dispatch` line, no `window 3 complete` | window 3: its plan again with the same files, then the listing, which holds the passes of reviews until every pass of manual parts and standard lines is finished; step 1's start steps are not run again |
 | every window 3 pass finished, no `index built` after them | stage 7 step 4: boundary, then the index |
 | `index built` after window 3's passes, no `window 3 complete` | append `window 3 complete` |
-| `window 3 complete`, no `packages amended` | stage 8 from its start; each `amending:` line no `amended:` line follows is finished against the live packages, its `amended:` appended |
+| `window 3 complete`, no `packages amended` | Reading again what was skipped, from its step 2, then stage 8 from its start; each `amending:` line no `amended:` line follows is finished against the live packages, its `amended:` appended |
 | `packages amended`, no `closing-report.md` or one headed as stopped | stage 9 step 1 |
 | `closing-report.md` finished, no `closed out` | stage 9 step 2: say the short version again, then append |
+| `closed out` with a `read again granted` note after it | Reading again what was skipped, from its step 2, which ends at stage 9 step 1 |
 
 "Its plan again" is that window's plan script, run exactly as its stage wrote it, with the same
 arguments: window 1's `--include` and `--exclude` and a slice's `--only`, each with its reason, are
@@ -926,9 +934,10 @@ pass out, and carry on from what it names: a pass out when the session stopped i
 it is started again, and its runner picks up at the unit it stopped on. A pass is finished when its
 units verified and skipped add up to its `units:` and it reads `summed: yes`. Window 1's repeated
 lines pass is a pass like any other here. It reads `summed: yes` only while the pass's summary on
-file names exactly the unit ids the block now carries and the pass's last `pass:` line carries that
-summary's figures, so a replan that changes which units a pass carries, by a fold or a cut, leaves
-it unfinished even where the count comes out the same. Any other pass is not finished, whether or
+file names exactly the unit ids the block now carries, no unit of it was asked for again or read
+again after that summary was written, and the pass's last `pass:` line carries that summary's
+figures, so a replan that changes which units a pass carries, by a fold or a cut, leaves it
+unfinished even where the count comes out the same, and so does a read he asked for. Any other pass is not finished, whether or
 not a `pass:` line for it is on the ledger: when the listing names it, its runner skips the units
 already settled and writes a new summary. Each step a resume runs again is safe to run twice: a
 boundary runner adds no overlap note twice, the index cites no page twice, the folder keeps every
@@ -981,9 +990,7 @@ stops, and nothing else waits on him:
    grid after a second fetch, the recheck's plan refusing after its rows are copied again, and the
    recheck's comparison not finishing (`recheck.md` step 1). Say in plain words what is wrong and
    what he would do about it.
-5. **In the recheck of a new delivery, a sheet whose two reads both failed their check**, as
-   `recheck.md` step 4 says.
-6. **The same refusal twice.** When a pass, a boundary step or the package folder returns a
+5. **The same refusal twice.** When a pass, a boundary step or the package folder returns a
    script refusal or a failure, run `lead_pass.py seen '<run folder>' <pass id or step name> '<its
    first line>'`. At `2 in a row with no ledger line added` or more, stop, and tell him what the
    script printed, in his words where this skill gives them and as printed otherwise.
@@ -1025,6 +1032,118 @@ the run does next. A pause writes no line: his go-ahead, or the skill started ag
 <!-- user-facing -->
 Say so plainly in one sentence: "What I've already started will finish first, then I'll stop."
 <!-- /user-facing -->
+
+## Reading again what was skipped
+
+A unit whose two reads both failed their check is skipped, and its pass finishes without it. The
+estimator can ask for one to be read again, in his own words, while the run is going or after it
+closed out: "read A-201 again", "read the drywall review again", "read the drywall manual pages
+again". It is read once more, against the live list. You match his words to a name the script
+prints, and the script writes the one note that records his ask; you never write that note or type
+a unit id into a ledger line yourself.
+
+1. **When he asks.** List what is skipped, single quoted:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' lead_pass.py skipped '<run folder>'
+   ```
+
+   It prints one line per unit skipped now, `<unit id>: <name>, read <k> times`, the name as the
+   closing report gives it, and a `pending:` line for each one already asked for whose read is not
+   finished: not started, started and not checked, or checked and its pass not summed and recorded
+   since. Match his words to a name, then ask for that unit, with every pass you started and have
+   not recorded after `--running`, which you leave off where there is none:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' <unit id> --running '<pass id>,<pass id>'
+   ```
+
+   It appends the note and prints `granted <unit id> read <n>; now` or
+   `granted <unit id> read <n>; at the end`. On `now`, the unit is in the window being read: list
+   the passes as stage 4 step 1 does, and its pass is among what `start now:` names, held to six at
+   once like any other. On `at the end`, its window is closed, and it is read in step 2, after
+   window 3 completes and before the packages are amended. A refusal is one line, and nothing is
+   written: a unit not skipped, one already asked for whose read is not finished, one whose pass is
+   still out (record that pass, then ask again), a package's manual pages while that package's
+   review is out (ask again once you record the review's pass), a sheet of the recheck once its
+   retire step has begun, a window 3 unit whose package is gone, and, on a run that closed, a
+   sheet a later pass read on newer drawings or a package a later pass reviewed on newer
+   documents. Say the refusal in his words.
+<!-- user-facing -->
+   Tell him in one line what happens, naming the sheet, the package or the manual pages: "I'll
+   read A-201 again now." or "I'll read A-201 again once the package reviews are done, before I
+   amend the packages." Where it is a package's manual pages or standard lines and that package's
+   review has already run, add that the review is not run again: "The drywall review already ran,
+   and I won't run it again, so check what those pages add against the rest of that package."
+   Where it is refused, say why in a sentence: "A-201 was read and checked, so there is nothing to
+   read again." or "The recheck already retired what the new drawings removed, so A-201 is not read
+   again; its rows are named in the closing report for you to check." or "The drywall review is
+   running now; ask again once it finishes."
+<!-- /user-facing -->
+2. **At the end of the run.** After window 3 completes (stage 7 step 4), and on a run picked up
+   again after it closed out, run, single quoted:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' --due
+   ```
+
+   It prints, under its window, each unit asked for whose read is not finished: not started yet,
+   started and not checked (the session stopped after its runner was dispatched), or checked and
+   its pass not summed and recorded since (the session stopped after the check). Then a `plan:`
+   line for each of those windows, and last `index: due` or `index: not due`. For each window it
+   names, in the order 1, 2, 3, list the passes of that window as below, so a read the stop cut
+   off is read again and a pass the stop left unsummed is summed and recorded:
+
+   - In windows 1 and 2, run that window's plan script again exactly as its stage ran it, with the
+     arguments its `plan/window-<n>.json` keeps, as the resume takes them, and
+     `--out '<run folder>/reread-plan.md'`. In window 3, `read-plan.md` already holds the plan.
+   - Hold that plan to the skip notes with
+     `sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' --due --plan '<that plan>'`.
+     A refusal means the plan put a unit in another pass than the one that skipped it, which would
+     count it twice. Do not stop: take back his ask for each unit it names, single quoted,
+     `sh '<plugin root>/scripts/run.sh' lead_pass.py reread '<run folder>' --withdraw <unit id>`,
+     which writes the one note that takes it back, so the unit is skipped again and the closing
+     report names it under what could not be read, with a sentence that he asked for it and it
+     could not be read again in this run. Then go on with the next window.
+   - List the passes with `--plan '<that plan>'`, start what `start now:` names with
+     `Plan: <that plan>` on the runner dispatch, then take each count and record each pass with the
+     same `--plan`, as stage 4 does. Only the passes of the units he asked for are offered.
+
+   Once window 3's units are recorded, run window 3's plan again with the same files, so the manual
+   sections it names as not read are current. Then run `--due` once more: where it prints
+   `index: due`, run stage 5 steps 1 to 4. On a run that is going on, go to stage 8. On a run
+   picked up again after it closed, dispatch the package folder in mode `recheck` where the fold
+   report carries a `deleted:` line, as stage 6 step 5 says, then run stage 9 from step 1: the
+   closing report is written again, keeping its first finished time and naming what was read again
+   at his request, you say its short version again, and `phase: closed out` is appended again.
+3. **After the run closed.** When he asks in a new session, run preconditions 1 and 2, the copy of
+   the delivery list in precondition 3 and the start-up calls of precondition 6, then list what the
+   project's closed passes skipped, single quoted:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' lead_pass.py skipped --project '<project folder>' \
+     --deliveries '<project folder>/deliveries.json' --runs-root '<runs root>'
+   ```
+
+   Each line names a unit and ends with the run folder of its pass, the newest pass first. A sheet
+   a later pass read on newer drawings, and a package's review, manual pages or standard lines
+   where a later pass reviewed that package, are named as left out. It refuses while a pass of the
+   project is in flight. Ask for the unit with step 1's `reread` call on its run folder, with no
+   `--running`. Then run the issue mode as precondition 3 does: it names that folder as reopened to
+   read again what it skipped, and the windows section's table sends you to step 2.
+<!-- user-facing -->
+   Tell him in one line what happens, naming the sheet, the package or the manual pages: "I'll
+   read A-201 again now, then write the closing report again." Where the listing names the sheet
+   as left out, say a later drawing issue replaced it and the scope run on that drawing issue read
+   the newer sheet; where it names a package, say the scope run on that drawing issue reviewed the
+   package on the newer documents. Where it refuses, say the sheet is read once the scope run now
+   going finishes.
+<!-- /user-facing -->
+
+A read he asked for that fails its check too is skipped again with its new count, and he can ask
+once more. A manual part or standard lines unit read again after its package's review ran is not
+reviewed again, and the overlap scan of its window does not run again: the record's refusal of a
+name the project already carries is what keeps it from writing the same work twice.
 
 ## 1. Preconditions
 
@@ -1407,7 +1526,8 @@ nothing else:
    runner skips the units already verified, and its new `pass:` line carries the whole pass. The
    repeated lines pass, `RS1` and any lettered part of it, waits for nothing, nothing waits for it,
    and it takes the same runner dispatch. A unit whose two reads both failed their check is
-   skipped, and its pass still finishes. What a pass leaves in the lead's context is its
+   skipped, and its pass still finishes; the pass comes back to the listing only where he asks for
+   that unit to be read again. What a pass leaves in the lead's context is its
    dispatch, its hand-back, the prefixes line and the closing lines of step 3's two calls, its count
    answer, and its `pass:` line with the line under it, nothing else.
 2. **The runner owns the pass.** It writes the pass brief if it is not already on disk, runs the
@@ -1422,9 +1542,9 @@ nothing else:
    `unverified:` lines first. A `stopped:` line is a call that could not be made or one unit cut
    off three reads in a row: handle it as the stops section says. A `skipped:` line names a unit
    whose two reads both failed their check: its writes stay on the record, the closing report names
-   it with the reason off its last read, and its pass is finished without it; you never dispatch it
-   again, and where the user asks for it to be read again, say it is named in the closing report
-   and go on. A pass with a unit on `unverified:` and nothing on `stopped:` is a runner that
+   it with the reason off its last read, and its pass is finished without it. Its pass is
+   dispatched again only where he asks for that unit to be read again, as the section Reading again
+   what was skipped says. A pass with a unit on `unverified:` and nothing on `stopped:` is a runner that
    stopped partway: dispatch the pass again. Only a runner writes a `verified` line, never you by
    hand, and nobody copies the ledger, filters it into a file or edits it to get a pass through: a
    mismatch gets investigated, never papered over.
@@ -1583,10 +1703,12 @@ that was skipped has none, and a window 3 that planned no review has none:
    the work belongs to (non-negotiable 4); the runner's overlap scan and the record's refusal of a
    create whose name the project already carries are what keep two passes running alongside each
    other from creating the same work twice.
-3. **A skipped sheet stays skipped.** A sheet whose two reads both failed is named in the closing
-   report and never read again in this run. A schedule or legend sheet skipped in window 1 is not
-   read in window 2 either, since window 2 reads only what window 1's file does not name; the
-   closing report says that later sheets may be less complete for it.
+3. **A skipped sheet is read again only when he asks.** A sheet whose two reads both failed is
+   named in the closing report, and read again only where he asks for it, as the section Reading
+   again what was skipped says: now where it is a sheet of this window, and at the end of the run,
+   before the packages are amended, where it is a sheet of window 1. A schedule or legend sheet
+   skipped in window 1 is not read in window 2 either, since window 2 reads only what window 1's
+   file does not name; the closing report says that later sheets may be less complete for it.
 4. **Close the window** with a boundary runner, as in stage 4 step 4, then append
    `phase: window 2 complete` with the window's verified totals, run the index (stage 5, steps 1 to
    4) so the record holds every page each row appears on before any review reads it, and fold the
@@ -1741,7 +1863,9 @@ that was skipped has none, and a window 3 that planned no review has none:
    index once more (stage 5, steps 1 to 4) so the rows the reviews created carry every sheet too,
    then append
    `phase: window 3 complete` with the window's verified totals and what the third index left
-   open, by count and named where it is a code found nowhere.
+   open, by count and named where it is a code found nowhere. Then read what he asked for again
+   from an earlier window, the section Reading again what was skipped, step 2, which runs nothing
+   where `--due` names nothing, and go to stage 8.
 
 Spec sections account differently, since estimators never write CSI digit strings into scope
 text: a manual section is accounted when a package lists it in `manualSections`. After stage 8's
@@ -1826,7 +1950,9 @@ the citations.
 The close-out is three facts, in this order, and a session that stops between two of them
 resumes at the next: the report file is written; you have said its short version with the link;
 `phase: closed out` is appended. A session that stops after the short version and before the line
-says the short version again, which is accepted.
+says the short version again, which is accepted. A run reopened after it closed, to read again what
+he asked for, runs this stage again from step 1 once those reads are done, as the section Reading
+again what was skipped says in its step 2, and closes out again.
 
 1. **Write the closing report.** Run, single quoted:
 
@@ -1895,10 +2021,19 @@ The package reviews combined <c> items into another item that carries the same w
 Questions and replied on <r>. Each trade's page on plumlayer.com shows its items, and every item
 lists the sheets that say what it is.
 
+Read again at your request: <sheets, reviews or manual pages>.
+
 What I could not read
 - <sheet>: I read it <k> times and could not confirm what I wrote. The last time, <plain reason>.
   Anything it wrote stays on the scope list. Check this sheet yourself.
 - The <package> review, or manual pages for <package> (section <code>, pages <a> to <b>): the same.
+- You asked for <sheet> to be read again, and it was not read again before this report.
+- <sheet>: I read it <k> times and could not confirm what I wrote. ... You asked for it to be read
+  again, and it could not be read again in this run.
+- <sheet>: the recheck read its rows <k> times and could not confirm what it found, so no item on
+  it was retired; its rows are named under the recheck of the new drawings.
+- The items no longer on the new drawings: I tried <k> times to retire them and could not confirm
+  that they are retired, so check each one; they are named under the recheck of the new drawings.
 - <sheet>, <part>: it is a scan, and I could not read that part from its picture.
 - Left out of the read plan at the start: <sheets> (<the reason given>).
 - Section <code>, or its pages <a> to <b>, for <package>: no unit read it, because <reason>.
@@ -1925,6 +2060,8 @@ Package changes
 
 The recheck of the new drawings (only on a new delivery)
 - <by package: carried forward, cited again, changed, removed, left for you>
+- not confirmed: <item> on <sheet>: I read <sheet> twice and could not confirm what I found, so I
+  retired nothing on it.
 
 Still open
 - <n> tags I could not match to any item, and <n> codes found on no page. Codes found nowhere: ...
@@ -1954,7 +2091,12 @@ pass on an addendum it names the packages it did not review and why, off the win
 What I could not read and the short version's count of it are printed from one list, and the
 report says every sheet and manual page planned was read and checked only where each window's
 planned units, held one by one to the ledger, all verified ok and that list is empty; on an early
-stop it says what was planned, what was finished and what was not started.
+stop it says what was planned, what was finished and what was not started. A unit he asked to read
+again counts off its latest read like any other, so once that read verifies ok it leaves What I
+could not read and its items are counted on its trade; the report written again keeps the time the
+run first finished and names, under its first paragraph, what was read again at his request, only
+a read that was checked. A unit he asked for that was not read again before the report is in the
+list, and so is one whose ask you took back.
 
 ## The dispatches and the report shapes
 
@@ -1984,15 +2126,15 @@ run_in_background: false
 Project: <projectId>. Window: <1, 2, or 3>.
 Pass: <pass id, or "review-<pass id>", or "boundary">.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
-Read again: none.
+Plan: <run folder>/read-plan.md, or <run folder>/reread-plan.md where the section Reading again what was skipped made a closed window's plan again.
 Run your pass as your definition says.
 ```
 
-`Read again:` reads `none` in windows 1, 2 and 3: a skipped unit is never read again by this run.
-The recheck's runners take the dispatch `recheck.md` step 4 gives, with window `r`. The runner's
-definition owns every path under the run folder: the read plan is always
-`<run folder>/read-plan.md`, and the summary file and the hand-back it returns are its own to
-write. The `Scripts:` line is the plugin's own scripts directory, the path you already resolved for
+A unit he asked to read again needs nothing more on the dispatch: the runner finds his ask on the
+ledger, the note `lead_pass.py reread` wrote. The recheck's runners take the dispatch `recheck.md`
+step 4 gives, with window `r`. The runner's definition owns every path under the run folder: the
+read plan is the one its `Plan:` line names, and the summary file and the hand-back it returns are
+its own to write. The `Scripts:` line is the plugin's own scripts directory, the path you already resolved for
 your plan script calls: the runner sums its pass with the script that sits there, and a runner
 handed no path would have to guess one.
 
@@ -2298,8 +2440,8 @@ choice: "I put it on Plumbing; move it if it belongs elsewhere."
 - **Manage the user's session or context**: the run is bounded by its own structure. Each pass,
   each read unit and each review runs in a fresh agent that ends when it has reported, so nothing
   accumulates and there is nothing for the user to manage.
-- **Read a skipped unit again**: a sheet, review or manual part whose two reads both failed is
-  named in the closing report, and this run never reads it again.
+- **Read a skipped unit a third time unasked**: a sheet, review or manual part whose two reads
+  both failed is read again only where the estimator asks for it.
 - **Write or read a settings file, or approve its own tools**: what Claude Code asks the user to
   allow is the user's to answer.
 
