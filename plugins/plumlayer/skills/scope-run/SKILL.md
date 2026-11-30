@@ -1003,7 +1003,7 @@ The messages, each with what you finished named in plain words and the link to t
 - Sign-in: "Your Plumlayer sign-in has expired, so I stopped after <what finished>. Type /mcp,
   choose plumlayer, pick Re-authenticate, then tell me to go on."
 - Refused by the client: "Claude Code did not allow <what the call does, in plain words>, so I
-  stopped after <what finished>. Allow it when it asks, then tell me to go on."
+  stopped after <what finished>. Tell me to go on and I'll try it again."
 - Server: "Plumlayer is not answering, so I stopped after <what finished>. Tell me to go on once
   plumlayer.com loads, and I'll pick up where I stopped."
 - Interrupted: "Reading <sheet or package> was cut off three times in a row, so I stopped after
@@ -1339,10 +1339,9 @@ The first message, in a few plain sentences, never a table:
 - That the run stops only if their Plumlayer sign-in expires, Plumlayer stops answering, or the
   next part cannot be planned, and that at the usage limit Claude Code waits and goes on by itself
   while this session stays open and the computer stays awake.
-- Every run, these two plain sentences: "If Claude asks you to approve a tool while the run works,
-  the run waits until you answer; starting Claude in auto mode, or always allowing Plumlayer's
-  tools and scripts the first time each asks, means the run rarely has to ask. Keep this computer
-  on and awake until the run finishes, since a sleeping computer stops it."
+- Every run, this plain sentence: "Keep this computer on and awake until the run finishes, since a
+  sleeping computer stops it." Never tell them to change a setting, choose a mode, or approve a
+  tool.
 - On a pass on an addendum: you read only the sheets the addendum prints, naming how many, its
   schedules and legends first where it has any, and afterward you review only the packages this
   pass writes rows on.

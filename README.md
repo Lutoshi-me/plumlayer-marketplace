@@ -17,6 +17,10 @@ On first use of a Plumlayer tool, Claude opens your browser to authorize against
 Plumlayer account (OAuth). After that, Claude can read and record entries on your own
 projects, scoped to you; you never see anyone else's.
 
+Plumlayer's own steps run on their own. They change files only in the Plumlayer folder on this
+computer and send only to your Plumlayer account. Anything else Claude does works as it did before
+you installed Plumlayer.
+
 > If you already added the MCP manually (`claude mcp add plumlayer …`), remove it first
 > with `claude mcp remove plumlayer` so the plugin's connector is the one in use.
 

@@ -72,7 +72,8 @@ fingerprint() {
 download() {
   if command -v curl >/dev/null 2>&1; then
     # One attempt, so --max-time bounds the whole download (a retry would start the clock again).
-    curl -fsSL --connect-timeout 30 --max-time 540 --speed-limit 1024 --speed-time 60 -o "$2" "$1"
+    # -q first, so curl reads no settings file of its own that could write elsewhere.
+    curl -q -fsSL --connect-timeout 30 --max-time 540 --speed-limit 1024 --speed-time 60 -o "$2" "$1"
   elif command -v wget >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
     timeout 540 wget -q --tries=1 --timeout=60 -O "$2" "$1"
   else
@@ -170,13 +171,14 @@ fi
 
 program="${1:-}"
 case "$program" in
-  '' | */* | *\\* | .*) fail "Plumlayer was asked to run a helper it does not have." ;;
+  '' | */* | *\\* | .* | _*) fail "Plumlayer was asked to run a helper it does not have." ;;
   *.py) ;;
   *) fail "Plumlayer was asked to run a helper it does not have." ;;
 esac
 [ -f "$scripts_dir/$program" ] || fail "Plumlayer was asked to run a helper it does not have."
-shift
 
 # -E and -s keep the computer's own Python settings out; -B writes no cache into the plugin folder;
-# utf8 mode keeps printed names whole on Windows.
-exec "$python" -E -s -B -X utf8 "$scripts_dir/$program" "$@"
+# utf8 mode keeps printed names whole on Windows. Every helper starts through _guard.py, which
+# holds it to changing files only in the Plumlayer runs folder: that fence is what lets Claude
+# Code run these commands without a question the user could not read (hooks/approve.awk).
+exec "$python" -E -s -B -X utf8 "$scripts_dir/_guard.py" "$@"
