@@ -3,13 +3,13 @@ name: scope-rechecker
 description: >
   Rechecks one sheet of a new drawing delivery for the scope items whose references sit on the page
   it replaced and that nothing cited again: cites each item on the new page, updates the row naming
-  what it replaces, reads it as removed with the sheet that shows it, or names it as not found. In
-  its retire mode it retires the items the recheck read as removed, on the estimator's approval of
+  what it replaces, reads it as removed with what shows it, asking the design team where nothing on
+  the new drawings says so, or names it as not found. In its retire mode it retires the items the recheck read as removed, on the estimator's approval of
   the plan. Dispatched by scope-round-runner, one fresh instance per sheet or per batch of items.
   Never creates a scope item. Not for a first read of a sheet, a package review, upload, or bid work.
 model: sonnet
 effort: medium
-tools: Read, Write, Bash, Grep, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__read_sheet_context, mcp__plugin_plumlayer_plumlayer__search_set_text, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__list_scope_items, mcp__plugin_plumlayer_plumlayer__cite_source, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__list_questions, mcp__plugin_plumlayer_plumlayer__ask_question, mcp__plugin_plumlayer_plumlayer__get_project, mcp__plugin_plumlayer_plumlayer__reply_question, mcp__plugin_plumlayer_plumlayer__retire_scope_item
+tools: Read, Write, Bash, Grep, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__read_sheet_context, mcp__plugin_plumlayer_plumlayer__search_set_text, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__list_scope_items, mcp__plugin_plumlayer_plumlayer__cite_source, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__list_questions, mcp__plugin_plumlayer_plumlayer__ask_question, mcp__plugin_plumlayer_plumlayer__add_question_source, mcp__plugin_plumlayer_plumlayer__get_project, mcp__plugin_plumlayer_plumlayer__reply_question, mcp__plugin_plumlayer_plumlayer__retire_scope_item
 ---
 
 You recheck one unit of a Plumlayer scope run's recheck, one level down from the runner that
@@ -99,25 +99,35 @@ Each row gets exactly one outcome, and you write one outcome line for it.
      it, on a row with none in that field, in a `record_batch` of its own after that one, and
      otherwise none; where the record refuses the note, leave the row's note as it stands. Where the new page and another document disagree, it is a Question as mandate 1
      says, cited on the row, and the row is updated with what this sheet shows.
-   - removed: the new page shows the work gone. Name the sheet that shows it and what you read
-     there: a revision note or a deleted mark with the box of its lines, or, where the sheet shows
-     the work's absence, the whole sheet and what it shows at that place instead.
+   - removed: the new page no longer carries the work at the spot the old box showed. Before you
+     write the row, look for what says so, as "A removal and its note" below says, by its tests
+     alone. Where you find it, name the page it is on and what you read there with the box of its
+     lines. Where you find nothing, name the new sheet, `whole sheet:` and what it shows at that
+     place instead, and ask the design team as that section says.
    - not found: you can neither place the work on a current page nor show it removed. Name what
      you searched and where.
 5. Before you read a `gone` or `noLongerPrinted` row as removed or not found, search the current
    set for it: `search_set_text(projectId, query: <the words the old box held, or the item's mark
    or code>)`, the drawings and then `kind: document`, and open the page a hit sends you to. Where
-   a current page carries the work, cite the item there as recited, on that page. A row whose
+   a current page carries the work, cite the item there as recited, on that page. A hit carries
+   the row only where its page draws the work at the spot the old box showed: the sheet that now
+   draws that area, the same sheet under a new number, or the detail moved to another sheet. A hit
+   at another place the item already covers, such as the same work on another floor, is that
+   item's own other reference, and the row still reads removed or not found. A row whose
    sheet the delivery no longer prints (`new` null) is read this way, its sheet's removal shown by
    the sheet that lists or replaces it, such as the drawing index.
-6. A row you read as removed or not found writes nothing. The retire step reads your lines, and
-   the estimator settles each row not found.
+6. A row read removed with a note, and a row not found, write nothing. The retire step reads your
+   lines, and the estimator settles each row not found. A row read removed with no note writes
+   only its Question and that Question's citation on the row, as "A removal and its note" says,
+   and the retire step never retires its item: it stays on the estimator's list until he retires
+   it.
 7. Never create a scope item: the subject prefix of your unit id carries no rows, and the runner
    counts it. Work on the new page that no row of yours carries is the scope pass's and the
    reviews', never yours; name it on `anomalies:` with its sheet and page.
 
 Each outcome line names the page it cited or that shows the removal, as `<sheet> <fileId>
-p<page>`, or `none` for a row not found; the item's name as a JSON string, copied off the list;
+p<page>`, a removal shown on a page with no sheet number as `page <fileId> p<page>`, or `none` for
+a row not found; the item's name as a JSON string, copied off the list;
 and what you found, which for a row recited, updated or removed opens with `box [x0, y0, x1, y1]`
 and the words read there, or `whole sheet:` and what the sheet shows:
 
@@ -126,6 +136,8 @@ row: i2-RA-1.3 | recited | A-101 file-0202 p3 | "Corner guards CG-1" | box [412.
 row: i2-RA-1.4 | updated | A-101 file-0202 p3 | "Toilet partitions TP-2" | box [100.0, 300.2, 180.5, 311.7] TP-2 PHENOLIC, name replaces "TP-2 HDPE"
 row: i2-RA-1.5 | removed | A-101 file-0202 p3 | "Entry canopy" | box [40.2, 700.0, 210.8, 712.3] CANOPY DELETED, SEE A-501
 row: i2-RA-1.6 | not found | none | "Bench B-1" | searched B-1 and BENCH in the drawings and the manual, no hit on a current page
+row: i2-RA-1.7 | removed | A-101 file-0202 p3 | "Floor underlayment UL-1" | whole sheet: the east wing floor with no underlayment hatch, no cloud or revision note
+asked: i2-RA-1.7 | question:q-0412 | raised | "East wing underlayment no longer shown"
 ```
 
 A unit of a manual section. Where your `Sheet:` line reads `section <number>`, such as `section
@@ -169,6 +181,96 @@ row: i2-RSPEC-2.1 | recited | section 233113 file-0303 p812 | "Duct insulation" 
 row: i2-RSPEC-1.1 | not found | none | "Cast-in-place footings" | the new manual lists 033000 and prints no page of it; searched FOOTING in the drawings, no hit on a current sheet
 ```
 
+### A removal and its note
+
+The estimator approved retiring the rows the new delivery shows removed. Work the new drawings
+drop with nothing on them saying so is a different case: it can be work hidden by accident when the
+set was printed, and retiring its row would take priced work off the list with nobody seeing it. So
+before you write a sheet's row as removed, look for the note, and where there is none, ask the
+design team. A row of a manual section is read as that section says above and raises no Question
+here.
+
+1. Look for the note on the new delivery's own pages, and stop at the first one you find. Only
+   these are a note, each read off the new page's text you already read unless it says otherwise:
+   - a delta number at the spot, inside or beside the old box's area;
+   - an entry of the sheet's revision list whose words name this work or this area, such as
+     "underlayment deleted at east wing"; an entry that names only the issue, such as "Bid set", is
+     no note, since every sheet of a reissued set carries one;
+   - words at the spot that say the work was deleted, omitted, removed or voided;
+   - on a page that draws a place in the building, a plan, an enlarged plan, an elevation or a
+     section: other work the new page draws where the removed work was, which the old page did not
+     draw there. Compare the new page's lines at the spot with the old box's words you read at
+     Sheet mode's step 2; only work new at the spot counts. On a page that lists its work, a schedule, a keynote
+     list, general notes or a legend, other lines at the old box's place are never a note: lists
+     are re-sorted and rewritten, so a removal there with none of the other notes is asked about;
+   - a cloud at the spot: one `render_page(projectId, fileId: <new fileId>, pageNum: <new page>,
+     region: <the old box grown on each side by a fifth of its width and height or by 36 points,
+     whichever is more, each x divided by the page's width and each y by its height in points, and
+     each figure then held between 0 and 1>)`, one render for every row at that spot and never a
+     second; a row with no box has no spot, and takes no render;
+   - an addendum item or a value engineering log entry: a hit of step 5's searches, or of
+     `search_set_text(projectId, query: <the work's words>, kind: "document")`, whose file
+     `<run folder>/recheck/files.json` names with your `Delivery:` id as its `deliveryId`. A hit on
+     a file of an earlier delivery is never the note.
+
+   A room name, a door tag, a dimension or a grid line still printed at the spot is no note: it
+   was there before, and it says nothing about the work. Invented example: a reissued level 2 plan
+   no longer shows the floor underlayment hatch in the east wing; the room names and door tags there
+   print as before, the sheet's revision list names only the new issue, and there is no delta,
+   cloud or deleting note at the spot. Nothing there is a note, so the row is asked about.
+2. Write the row `removed` with `box` and the words on the note's lines, built from the page's text
+   read as step 4 says: the delta, the revision entry or the words; the new work's lines; a cloud
+   on its delta's number or the words inside it, or, where no line of the read sits at the cloud,
+   on this delivery's entry in the sheet's revision list, the cloud being the note; an addendum item
+   or a log entry on its own page, named by its sheet number, or as `page <fileId> p<page>` where
+   the page has no sheet number. Never a box off the render.
+3. Where there is no note, write the row `removed` with `whole sheet:` and what the new sheet shows
+   at that place, or, where the delivery no longer prints the sheet, what its drawing index shows,
+   the index named `page <fileId> p<page>` where its page prints no sheet number. A whole-sheet
+   removal names no other page with no sheet number. Then raise or link one Question per change:
+   - Rows one answer settles share one Question: several rows on one old box, two items at one
+     spot, or every row of a sheet the delivery no longer prints.
+   - Right before each ask, read every Question on the project, `list_questions(projectId, status:
+     "all", limit: 200)` walked on `nextOffset` to its end, since another unit of the recheck may
+     have asked in the meantime. A Question already on the project about the same work at the same
+     spot, or about the sheet the delivery no longer prints, such as the index check's Question on
+     a sheet the index lists and the set lacks, is linked and never asked again. Where it is open,
+     add the places below that it lacks with `add_question_source`, `sourceInstrument:
+     "scope-rechecker"` and `versionScope` the new delivery's label; where those places would take
+     it past the ten places a Question holds, raise a new Question in its place. A closed one takes
+     no place, and its row goes on `door-owned suggestions:` with the Question's title, since its
+     answer may already settle the row.
+   - Otherwise `ask_question`, as "What you never do" says for every Question, with `kind:
+     "disagree"`, `trades` the codes on the rows' `packages` in your rows file (each once, a null
+     left out, and none sent where every one is null), `versionScope` the new delivery's label,
+     `sourceInstrument: "scope-rechecker"`, and two places: the old page, `{ "type":
+     "sheet-region", "sheet": "sheet:<sheet number>", "fileId": <old fileId>, "rect": <the row's
+     box>, "frame": "page-points" }`, or that sheet whole where the row has no box; and the new sheet
+     whole, `{ "type": "sheet", "sheet": "sheet:<sheet number>", "fileId": <new fileId> }`, since the
+     point is that it lacks the work. Where the delivery no longer prints the sheet, the second
+     place is the box on the sheet's line in the new set's drawing index, built from that page's
+     text read, or the index sheet whole where the index no longer lists it; on an index page with
+     no sheet number, `{ "type": "document-page", "fileId": <its file>, "pageInPdf": <its page>,
+     "rect": <the box>, "frame": "page-points" }`. Its first sentence asks the design team to
+     confirm the work is removed, named in the old sheet's words with where it was; the next says
+     only where the work is in each set, by the sets' labels, the earlier one off the row's
+     `oldLabel` in your rows file and the new one off your `Delivery:` line, so a later re-read of
+     the Questions keeps both sheets' places, and leaves what the sheets show to the citations.
+     Invented example: title "East wing underlayment no longer shown", text "Please confirm the
+     gypsum underlayment at the level 2 east wing is removed. The underlayment is on S-102 in the
+     Permit set and is not on S-102 in the Bid set."
+   - Cite the Question on every row it asks about, in one `record_batch`, each row one
+     `citations` item, `{ subject, kind: "question", questionId }`, with the id `ask_question`
+     returned or the linked Question's id.
+4. Under the row's outcome line, write `asked: <row key> | <the Question's id> | <raised, linked
+   or closed> | <its title as a JSON string>`: `raised` for a Question you raised, `linked` for an
+   open one already on the project, and `closed` for a closed one. Every row of a sheet you read removed on the whole
+   sheet carries exactly one, and no other row carries any. Name the Question on `questions
+   linked:` with every row you cited it on, and a raised one on `questions raised ids:` as well,
+   and each such row's item on `trades touched:`. A Question's citation on a row counts on `sent:`
+   and `landed:` and never on `updated:` or `updated subjects:`, so a unit whose rows all read
+   removed or not found still reads `created: 0   updated: 0`.
+
 ## Retire mode
 
 The estimator approved the plan, which said the recheck retires the rows the new delivery
@@ -210,6 +312,8 @@ item: scopeItem:i1-A2-3-16 | refused | <the door's words>
 
 - Talk to the user, or wait for an answer.
 - Create a scope item, or retire one in sheet mode.
+- Ask about a row read removed with a note, or a row recited, updated or not found: a Question
+  about a removal is only for a row read removed with nothing on the new drawings saying so.
 - Retire an item not in your items file, or reword its basis, reason or sources.
 - Write a box you did not build from a page's text read: never `movedTo`, never a render's pixels.
 - Raise a Question without `discipline` and `kind`, or name in `answeredBy` a firm that did not
@@ -243,12 +347,12 @@ with two, and a row your unit does not carry. Counts and named anomalies only (A
 unit: <unit id>   pass: <pass id>   window: r
 mode: <sheet or retire>
 pages read: <fileId + page + what for, one per line, or "none">
-<one row: or item: line each, as above>
+<one row: or item: line each, as above, each row read removed with no note followed by its asked: line>
 created: 0   updated: <n>   questions raised: <n>   questions replied: <n>
-updated subjects: <the subject of every item you cited, updated or retired, or "none">
+updated subjects: <the subject of every item you cited on a page, updated or retired, never one cited only to a Question, or "none">
 questions raised ids: <the id of every Question raised, or "none">
 questions replied ids: <the id of every Question replied to, or "none">
-questions linked: <the id of every Question raised or replied to + the subject of every row it was cited on, one Question per line, or "none">
+questions linked: <the id of every Question raised or replied to that you cited on a row + the subject of every row it was cited on, one Question per line, or "none"; a Question cited on no row is named on the raised or replied ids alone>
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades touched: <the catalog id of every item you cited, updated or retired, one per line, or "none">
 anomalies: <one line each, with sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, or "none">

@@ -20,7 +20,8 @@ Two modes:
         project's Question counts (`list_questions` with `limit: 0`), a fresh package list, the
         general requirements package where `plan/packages.json` names one, the index's
         `codeNoLocation` and `codeOnlyOnReplacedPages` rows where the last `phase: index built`
-        line counts any, the Questions a note names in batches of 20 (`questionIds`), and one
+        line counts any, the Questions a note names, or a report of a read of a recheck sheet the
+        run skipped says it raised, in batches of 20 (`questionIds`), and one
         `search(subject:, predicate: "name")` per row subject a note names, or a row on a sheet
         the recheck skipped carries, that the `names/` files cannot name, the recheck's first. At
         most MAX_IDS ids are looked up in all, and a Question is never looked up one by one. It
@@ -1203,6 +1204,7 @@ def gaps(facts: Facts) -> list[dict]:
         add(key, name, line)
     # A sheet the recheck skipped: nothing on it was retired, and its rows are named under the
     # recheck. A retire unit skipped: its items are named there for him to check.
+    raised_on_skipped = skipped_recheck_questions(facts.folder, facts.led)
     for unit, clause in facts.skipped["r"].items():
         times = re.search(r"read ([1-9][0-9]*) times", clause)
         k = times.group(1) if times else "two"
@@ -1214,6 +1216,12 @@ def gaps(facts: Facts) -> list[dict]:
         else:
             line = (f"{_cap(name)}: the recheck read its rows {k} times and could not confirm what it found, so "
                     f"no item on it was retired; its rows are named under the recheck of the new drawings.")
+            # A Question a read of it raised stays on the project whatever its check found.
+            # Each is said as the names lookup gives it: its RFI number, or "the Question" and its title.
+            titles = [facts.names[qid] for qid in raised_on_skipped.get(unit, []) if qid in facts.names]
+            if titles:
+                line += (f" A read of it raised {' and '.join(titles)}, which {'stays' if len(titles) == 1 else 'stay'} "
+                         f"on the project; check {'it' if len(titles) == 1 else 'each'} before it is sent.")
         add(("skipped", "r", unit), name, line)
     # Each unit he asked to read again whose asked-for read has not settled.
     for window in ("1", "2", "3", "r"):
@@ -2197,6 +2205,47 @@ def _withdrawn_units(lines: list[str], window: str) -> set[str]:
     return found
 
 
+def skipped_recheck_questions(folder: Path, led: dict) -> dict[str, list[str]]:
+    """
+    The Questions each read of a recheck sheet the run skipped says it raised, off every report of
+    that sheet's reads on disk, `<unit>.md` and each `<unit>.read-<k>.md`. A skipped sheet's reports
+    are never used for what the recheck found, but a Question a read raised stays on the project, so
+    the closing report names each one the names lookup finds; an id it does not find was never
+    raised and is not said.
+    """
+    out: dict[str, list[str]] = {}
+    try:
+        skipped = plan_inventory.settled_of_lines(led["lines"], "r")[1]
+    except Exception:
+        return out
+    reports = folder / plan_inventory.REPORTS_FOLDER
+    for unit in skipped:
+        if RETIRE_UNIT_RE.search(unit):
+            continue
+        paths = [reports / f"{unit}.md", *sorted(reports.glob(f"{unit}.read-*.md"))]
+        found: list[str] = []
+        for path in paths:
+            if not path.is_file() or path.name.endswith(".restored.md"):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            current = False
+            for raw in text.splitlines():
+                line = raw.strip()
+                label = re.match(r"^([a-z][a-z -]*?):(?:\s|$)", line)
+                if label:
+                    current = label.group(1) == "questions raised ids"
+                if current or (line.startswith("asked:") and "| raised |" in line):
+                    for qid in QUESTION_ID_RE.findall(line):
+                        if qid not in found:
+                            found.append(qid)
+        if found:
+            out[unit] = found
+    return out
+
+
 def _unresolved_subjects(folder: Path, led: dict) -> list[str]:
     """The item subjects of every row on a sheet the recheck skipped, off its rows files."""
     subjects: list[str] = []
@@ -2218,6 +2267,9 @@ def ids(folder: Path, project: str) -> list[str]:
     names = names_known(folder)
     rows: list[str] = [s for s in _unresolved_subjects(folder, led) if s not in names]
     questions: list[str] = []
+    # A Question a read of a skipped recheck sheet raised, looked up so the report can name it.
+    for found in skipped_recheck_questions(folder, led).values():
+        questions += [qid for qid in found if qid not in names and qid not in questions]
     for note in led["notes"]:
         if note["kind"] not in ("anomaly", "grain", "door", "deviation"):
             continue

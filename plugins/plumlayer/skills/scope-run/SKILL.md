@@ -299,7 +299,10 @@ Removing a scope item is different: `retire_scope_item` is the one door for that
 and an agent alike. Use it only for a row the user asked removed, put the user's ask in `basis` in
 their words, one item per call; a row you merely suspect is wrong goes in the report. An approved
 recheck plan, which retires the rows the new delivery removed, is that ask: the recheck's retire
-step puts the words the user approved the plan with in `basis`, and nothing else it retires.
+step puts the words the user approved the plan with in `basis`, and nothing else it retires. Work
+the new delivery drops with nothing on its drawings saying it was removed is never retired on that
+approval: the recheck asks the design team about it in a Question, and its item stays on the list
+until the user retires it.
 Starting the scope run is that ask for one more act, as the first message tells the user: a
 package review retires the other row of two rows on its package that carry the same work, or of
 two rows on two packages where one package holds the manual section that specifies it, once
@@ -2046,7 +2049,8 @@ What I could not read
 - <sheet>: I read it <k> times and could not confirm what I wrote. ... You asked for it to be read
   again, and it could not be read again in this run.
 - <sheet>: the recheck read its rows <k> times and could not confirm what it found, so no item on
-  it was retired; its rows are named under the recheck of the new drawings.
+  it was retired; its rows are named under the recheck of the new drawings. A read of it raised
+  the Question "<title>", which stays on the project; check it before it is sent.
 - The items no longer on the new drawings: I tried <k> times to retire them and could not confirm
   that they are retired, so check each one; they are named under the recheck of the new drawings.
 - <sheet>, <part>: it is a scan, and I could not read that part from its picture.
@@ -2074,9 +2078,14 @@ Package changes
 - <one sentence per fold act, then each amendment, then the general requirements package>
 
 The recheck of the new drawings (only on a new delivery)
-- <by package: carried forward, cited again, changed, removed, left for you>
+- <by package: carried forward, cited again, changed, removed, left for you, and read removed with
+  no note, asked of the design team>
 - not confirmed: <item> on <sheet>: I read <sheet> twice and could not confirm what I found, so I
   retired nothing on it.
+- asked: <item> on <sheet> in <earlier set>: the new <sheet> no longer shows it and nothing on the
+  new drawings says it was removed. I raised the Question "<title>" to ask the design team to
+  confirm the removal. The item stays on the list; retire it on the site or tell me to once the
+  design team answers; <packages>
 
 Still open
 - <n> tags I could not match to any item, and <n> codes found on no page. Codes found nowhere: ...

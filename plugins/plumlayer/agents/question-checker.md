@@ -319,7 +319,8 @@ or its places.
   place names a file other than that line's `fileId` or names no file; and where it is a sheet on
   an `ended` line that the Question's wording, as you will leave it, does not name. A sheet whose
   `changed` line reads `older` keeps every place, since a delivery issued after this one printed
-  it again. A spec section, a reply's place, and every place of a sent or closed Question stay.
+  it again. A place on an earlier delivery's page stays where the Question's wording, as you will
+  leave it, names that delivery by its label, as a Question comparing two sets does. A spec section, a reply's place, and every place of a sent or closed Question stay.
   An old place with a box comes off only once its own callout's new place stands on this
   delivery's page: the place carried from it, the box you added for it, or the sheet with no box
   where no word carries the callout; a place there for another callout on the sheet never lets it

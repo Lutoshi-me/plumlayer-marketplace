@@ -890,8 +890,10 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   `sh '<scripts path>/run.sh' recheck.py check --report '<run folder>/reports/<unit id>.md'` with the
   Bash tool, single quoted. It holds every outcome line to the unit's rows exactly once and prints
   the counts, the sheets to verify on and a `find back:` line for each item cited again or changed,
-  with the page it was cited on. A refusal is the rechecker's report missing a row or carrying one
-  twice: append `note r <pass> <unit> deviation <sheet> recheck report refused, read <k>`, which ends
+  with the page it was cited on. It also holds each row read removed on the whole sheet, where
+  nothing on the new drawings says the work was removed, to one `asked:` line naming the Question
+  about it on the report's `questions linked:` line. A refusal is the rechecker's report missing a
+  row or carrying one twice, or an `asked:` line missing or out of place: append `note r <pass> <unit> deviation <sheet> recheck report refused, read <k>`, which ends
   that read, and read the unit again as pass mode's step 2 counts its reads, its `dispatch` line
   again first.
 - **Verify on the pages it cited.** One `verify_unit(projectId, subjectPrefix:
@@ -904,7 +906,13 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   reads removed or not found and the unit wrote nothing: make no `verify_unit` call, which needs a sheet. The check has
   confirmed the report claims no write instead, refusing one whose created, updated, Questions
   raised or replied, sent or landed reads above 0, and the `verified` line carries `created 0 items
-  0 updated 0 questions 0 replied 0 sent 0 landed 0` and the report's `conflicts`.
+  0 updated 0 questions 0 replied 0 sent 0 landed 0` and the report's `conflicts`. Where it prints
+  `verify sheets (0): none; the Question claims go in a verify_unit call of their own`, every row
+  reads removed or not found and the unit's only writes are Questions and their citations on its
+  rows: make no sheet call, find the Questions back by id as pass mode's step 3 says, in its call
+  with `sheets: []`, and the `verified` line carries `created 0 items 0 updated 0` and the report's
+  `questions`, `replied`, `sent`, `landed` and `conflicts`. The check has refused such a report
+  where its created or updated reads above 0.
 - **Verify what it cited on the manual.** Where the check prints `verify manual (<n>): [...]`,
   also call `verify_unit(projectId, subjectPrefix: "scopeItem:<unit id>-", sheets: [], claims: {
   manualUpdates: <that list> })`, at most 200 claims to a call and the rest in further calls, which

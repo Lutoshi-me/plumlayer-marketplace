@@ -16292,7 +16292,7 @@ RECHECKER_TOOLS = (
     *(f"{CONNECTOR_TOOL_PREFIX}{verb}" for verb in (
         "get_page_text", "render_page", "read_sheet_context", "search_set_text", "search",
         "list_scope_items", "cite_source", "record_batch", "list_questions", "ask_question",
-        "get_project", "reply_question", "retire_scope_item",
+        "add_question_source", "get_project", "reply_question", "retire_scope_item",
     )),
 )
 RECHECKER_MODES = {"What your dispatch gives you", "What you never do", "Sheet mode", "Retire mode", "Your report"}
@@ -16300,7 +16300,7 @@ RECHECK_SKILL_FILE = "skills/scope-run/recheck.md"
 _RECHECK_PINS: tuple[tuple[str, str], ...] = (
     (RECHECKER, "Never write `movedTo` as a box"),
     (RECHECKER, "the box comes from the lines that page's text read gives you there"),
-    (RECHECKER, "A row you read as removed or not found writes nothing"),
+    (RECHECKER, "A row read removed with a note, and a row not found, write nothing"),
     (RECHECKER, "Before you read a `gone` or `noLongerPrinted` row as removed or not found, search the current set for it"),
     (RECHECKER, "Never create a scope item"),
     (RECHECKER, "retire_scope_item(projectId, subject, basis, reason, sources, deliveryId)"),
@@ -16622,11 +16622,11 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
         "i2-RA-1": [
             'row: i2-RA-1.1 | recited | A-101 file-0202 p3 | "Invented item three" | box [101, 50, 151, 60] INVENTED WORDS',
             'row: i2-RA-1.2 | removed | A-101 file-0202 p3 | "Invented item four" | box [200, 10, 250, 20] ITEM FOUR DELETED',
-            'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | whole sheet: the plan shows no item eight',
+            'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | box [300, 10, 350, 20] ITEM EIGHT DELETED',
         ],
         "i2-RA-2": [
             'row: i2-RA-2.1 | not found | none | "Invented item five" | searched the set for ITEM FIVE and found it nowhere',
-            'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | whole sheet: the plan shows no item six',
+            'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | box [100, 100, 150, 110] ITEM SIX DELETED',
             'row: i2-RA-2.3 | updated | A-102 file-0202 p4 | "Invented item seven" | box [200, 100, 250, 110] SIZE 12',
         ],
         "i2-RA-3": ['row: i2-RA-3.1 | not found | none | "Invented item six" | searched the set for ITEM SIX'],
@@ -16859,8 +16859,8 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
     flipped = recheck_folder("never-both", [page])
     run(recheck, plan_args(flipped))
     for unit, lines in reports.items():
-        report_file(flipped, unit, [l.replace("row: i2-RA-3.1 | not found | none |", "row: i2-RA-3.1 | removed | A-103 file-0101 p5 |")
-                                    .replace("searched the set for ITEM SIX", "whole sheet: the index no longer lists A-103") for l in lines])
+        report_file(flipped, unit, [l.replace("row: i2-RA-3.1 | not found | none |", "row: i2-RA-3.1 | removed | G-001 file-0202 p1 |")
+                                    .replace("searched the set for ITEM SIX", "box [10, 10, 60, 20] A-103 DELETED FROM THE INDEX") for l in lines])
     shutil.copy(ledger, flipped / "ledger.md")
     write(flipped / "recheck" / "rows-after" / "page-000.json", after)
     code, out, err = run(recheck, ["retire", "--run", str(flipped), "--delivery-plan", str(flipped / "plan.md")])
@@ -16880,7 +16880,7 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
     run(recheck, plan_args(lengthy))
     long_units = json.loads((lengthy / "recheck" / "plan.json").read_text(encoding="utf-8"))["units"]
     for entry in long_units:
-        report_file(lengthy, entry["id"], [f'row: {entry["id"]}.1 | removed | G-001 file-0202 p1 | "Invented long item" | whole sheet: the index no longer lists the sheet'])
+        report_file(lengthy, entry["id"], [f'row: {entry["id"]}.1 | removed | G-001 file-0202 p1 | "Invented long item" | box [10, 10, 60, 20] SHEET DELETED FROM THE INDEX'])
     write(lengthy / "ledger.md", "".join(
         f"verified r i2-RL {e['id']} created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok\n" for e in long_units))
     write(lengthy / "recheck" / "rows-after" / "page-000.json", long_page)
@@ -16908,7 +16908,7 @@ def check_recheck(plugin_path: Path, marketplace_root: Path) -> Result:
     code, out, err = run(recheck, ["report", "--run", str(main), "--delivery-plan", str(main / "plan.md")])
     lines = out.splitlines()
     want = (
-        "phase: recheck complete carried 2 pass 1 recited 1 updated 1 removed 2 left 2 unresolved 0 kept 1 held 1 refused 0 unconfirmed 0",
+        "phase: recheck complete carried 2 pass 1 recited 1 updated 1 removed 2 left 2 unresolved 0 asked 0 kept 1 held 1 refused 0 unconfirmed 0",
         "carried forward 2, against 2 the carry wrote and found there on scope items: equal",
         "package Invented package one (09 99 99): carried forward 2, re-cited by the pass 1, re-cited by the recheck 1, rows changed 0, rows removed 1, rows left for you 0, rows read removed, the item kept on a current page 1",
         "package Invented package two (09 99 98): carried forward 0, re-cited by the pass 0, re-cited by the recheck 1, rows changed 1, rows removed 0, rows left for you 2, rows read removed, the item on your list 1",
@@ -27519,11 +27519,11 @@ def check_read_again_asked(plugin_path: Path, marketplace_root: Path) -> Result:
         "i2-RA-1": [
             'row: i2-RA-1.1 | recited | A-101 file-0202 p3 | "Invented item three" | box [101, 50, 151, 60] INVENTED WORDS',
             'row: i2-RA-1.2 | removed | A-101 file-0202 p3 | "Invented item four" | box [200, 10, 250, 20] ITEM FOUR DELETED',
-            'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | whole sheet: the plan shows no item eight',
+            'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | box [300, 10, 350, 20] ITEM EIGHT DELETED',
         ],
         "i2-RA-2": [
             'row: i2-RA-2.1 | not found | none | "Invented item five" | searched the set for ITEM FIVE and found it nowhere',
-            'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | whole sheet: the plan shows no item six',
+            'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | box [100, 100, 150, 110] ITEM SIX DELETED',
             'row: i2-RA-2.3 | updated | A-102 file-0202 p4 | "Invented item seven" | box [200, 100, 250, 110] SIZE 12',
         ],
         "i2-RS-1": ['row: i2-RS-1.1 | removed | S-201 file-0202 p6 | "Invented structural item" | box [5, 5, 50, 15] ITEM REMOVED'],
@@ -27781,6 +27781,446 @@ def _asked_text_errors(texts: dict[str, str]) -> list[str]:
     return errors
 
 
+# --------------------------------------------------------------------------- #
+# Check: a removal with no note is asked of the design team, and its item is held
+# --------------------------------------------------------------------------- #
+#
+# On a test job the design team asked three RFIs about work the second set no longer showed, one
+# of them answered that the work stays, while the recheck would have retired those
+# rows on the estimator's approval with nothing asking. So a rechecker reading a row as removed
+# looks for what says so on the new delivery, a revision entry or delta at the spot, a cloud there,
+# words saying it was deleted, an addendum item or a value engineering log entry, or other work drawn
+# at the spot, and writes it on a box; with none it writes the whole sheet and an `asked:` line
+# naming the Question it raised or linked, one per change. `recheck.py check` holds every such row to
+# one `asked:` line and no other row to any, the Question to the report's linked and raised lines,
+# and lets a unit whose only writes are Questions claim them; `retire` holds every item with an
+# asked row on his list and never retires it, apart from the rows the recheck could not confirm;
+# `report` counts the asked rows by package as their own category, names each after the other
+# named rows, and names an item two units asked about under two Questions. The text arms pin the
+# rechecker's search for the note, the step 5 rule about a hit at another place, the read of every
+# Question just before an ask, the link to a Question already on the project, the hold, the
+# runner's verify bullet, the recheck file, the skill, the sizer's plan words and the question
+# checker's clause that keeps both sets' places, each shown to fail when taken out.
+#
+# Honest bound: the reports are invented. This proves the script's arithmetic and refusals and that
+# the text carries the rules; it cannot prove a rechecker finds a cloud or judges a design change
+# rightly, or how many Questions a real new set raises.
+
+_REMOVAL_RECHECKER = "agents/scope-rechecker.md"
+_REMOVAL_RUNNER = "agents/scope-round-runner.md"
+_REMOVAL_RECHECK = "skills/scope-run/recheck.md"
+_REMOVAL_SKILL = "skills/scope-run/SKILL.md"
+_REMOVAL_SIZE = "skills/drawing-upload/size-delivery.md"
+_REMOVAL_CHECKER = "agents/question-checker.md"
+_REMOVAL_PINS: tuple[tuple[str, str], ...] = (
+    (_REMOVAL_RECHECKER, "### A removal and its note"),
+    # The note test: a delta only at the spot, a revision entry only where it names the work or the
+    # area, other work only where it is new at the spot on a page that draws a place in the building.
+    (_REMOVAL_RECHECKER, "- a delta number at the spot, inside or beside the old box's area;"),
+    (_REMOVAL_RECHECKER, "an entry of the sheet's revision list whose words name this work or this area"),
+    (_REMOVAL_RECHECKER, "an entry that names only the issue, such as \"Bid set\", is no note"),
+    (_REMOVAL_RECHECKER, "words at the spot that say the work was deleted, omitted, removed or voided"),
+    (_REMOVAL_RECHECKER, "on a page that draws a place in the building, a plan, an enlarged plan, an elevation or a "
+     "section: other work the new page draws where the removed work was, which the old page did not draw there"),
+    (_REMOVAL_RECHECKER, "only work new at the spot counts"),
+    (_REMOVAL_RECHECKER, "On a page that lists its work, a schedule, a keynote list, general notes or a legend, other "
+     "lines at the old box's place are never a note"),
+    (_REMOVAL_RECHECKER, "A room name, a door tag, a dimension or a grid line still printed at the spot is no note"),
+    (_REMOVAL_RECHECKER, "the sheet's revision list names only the new issue, and there is no delta, cloud or deleting "
+     "note at the spot. Nothing there is a note, so the row is asked about."),
+    (_REMOVAL_RECHECKER, "grown on each side by a fifth of its width and height or by 36 points, whichever is more"),
+    (_REMOVAL_RECHECKER, "each figure then held between 0 and 1"),
+    (_REMOVAL_RECHECKER, "one render for every row at that spot and never a second"),
+    (_REMOVAL_RECHECKER, "or as `page <fileId> p<page>` where the page has no sheet number"),
+    (_REMOVAL_RECHECKER, "the box on the sheet's line in the new set's drawing index"),
+    (_REMOVAL_RECHECKER, "`{ \"type\": \"document-page\", \"fileId\": <its file>, \"pageInPdf\": <its page>,"),
+    (_REMOVAL_RECHECKER, "where those places would take it past the ten places a Question holds, raise a new Question in its place"),
+    (_REMOVAL_RECHECKER, "The underlayment is on S-102 in the Permit set and is not on S-102 in the Bid set."),
+    (_REMOVAL_RECHECKER, "leaves what the sheets show to the citations"),
+    (_REMOVAL_RECHECKER, "and `closed` for a closed one"),
+    (_REMOVAL_RECHECKER, "a Question cited on no row is named on the raised or replied ids alone"),
+    (_REMOVAL_RECHECKER, "the index named `page <fileId> p<page>` where its page prints no sheet number"),
+    (_REMOVAL_SKILL, "A read of it raised the Question \"<title>\", which stays on the project"),
+    (_REMOVAL_RECHECKER, "an addendum item or a value engineering log entry"),
+    (_REMOVAL_RECHECKER, "A hit on a file of an earlier delivery is never the note."),
+    (_REMOVAL_RECHECKER, "Never a box off the render."),
+    (_REMOVAL_RECHECKER, "A hit carries the row only where its page draws the work at the spot the old box showed"),
+    (_REMOVAL_RECHECKER, "is that item's own other reference, and the row still reads removed or not found"),
+    (_REMOVAL_RECHECKER, "Rows one answer settles share one Question"),
+    (_REMOVAL_RECHECKER, "Right before each ask, read every Question on the project"),
+    (_REMOVAL_RECHECKER, "such as the index check's Question on a sheet the index lists and the set lacks, is "
+     "linked and never asked again"),
+    (_REMOVAL_RECHECKER, "the retire step never retires its item: it stays on the estimator's list until he retires it"),
+    (_REMOVAL_RECHECKER, "Every row of a sheet you read removed on the whole sheet carries exactly one, and no other "
+     "row carries any."),
+    (_REMOVAL_RECHECKER, "never on `updated:` or `updated subjects:`"),
+    (_REMOVAL_RECHECKER, "so a later re-read of the Questions keeps both sheets' places"),
+    (_REMOVAL_RECHECKER, "A row of a manual section is read as that section says above and raises no Question here."),
+    (_REMOVAL_RUNNER, "verify sheets (0): none; the Question claims go in a verify_unit call of their own"),
+    (_REMOVAL_RUNNER, "to one `asked:` line naming the Question about it on the report's `questions linked:` line"),
+    (_REMOVAL_RECHECK, "An item with a row the rechecker asked the design team about is never retired here either"),
+    (_REMOVAL_RECHECK, "the items held on a Question to the design team"),
+    (_REMOVAL_SKILL, "Work the new delivery drops with nothing on its drawings saying it was removed is never "
+     "retired on that approval"),
+    (_REMOVAL_SKILL, "- asked: <item> on <sheet> in <earlier set>"),
+    (_REMOVAL_SIZE, "the recheck asks the design team about it, and those items stay on the list"),
+    (_REMOVAL_SIZE, "and asking the design team about any work it drops with nothing on the drawings saying so; "
+     "those items stay on the list"),
+    (_REMOVAL_CHECKER, "A place on an earlier delivery's page stays where the Question's wording, as you will "
+     "leave it, names that delivery by its label"),
+)
+
+
+# Wording a review found wrong: any revision list entry or any work at the spot read as the note,
+# and a Question example that told what the sheets show.
+_REMOVAL_RETIRED: tuple[tuple[str, str], ...] = (
+    (_REMOVAL_RECHECKER, "a revision list entry or a delta number at the spot"),
+    (_REMOVAL_RECHECKER, "other work the new page draws at the spot, read off the same text"),
+    (_REMOVAL_RECHECKER, "shows none there and no cloud or revision note"),
+    (_REMOVAL_RECHECKER, "removed. This is on S-102 in the Permit set"),
+    (_REMOVAL_RECHECKER, "named as `<that page's sheet number, or unnumbered>"),
+    (_REMOVAL_RECHECKER, "the new set's drawing index whole"),
+)
+
+
+def _removal_text_errors(texts: dict[str, str]) -> list[str]:
+    errors = [f"{label} does not read {phrase[:100]!r}" for label, phrase in _REMOVAL_PINS
+              if _collapsed(phrase) not in _collapsed(texts[label])]
+    errors += [f"{label} still reads {phrase!r}" for label, phrase in _REMOVAL_RETIRED
+               if _collapsed(phrase) in _collapsed(texts[label])]
+    tools_line = next((l for l in texts[_REMOVAL_RECHECKER].splitlines() if l.startswith("tools:")), "")
+    if f"{CONNECTOR_TOOL_PREFIX}add_question_source" not in [t.strip() for t in tools_line[len("tools:"):].split(",")]:
+        errors.append(f"{_REMOVAL_RECHECKER} does not hold `add_question_source` to link a Question already on the project")
+    return errors
+
+
+def check_removal_asked(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "removal asked"
+    fixtures = marketplace_root / "harness" / "fixtures"
+    try:
+        recheck = _load_script_module(plugin_path.joinpath(*RECHECK_SCRIPT), "recheck")
+        recheck_fixture = json.loads((fixtures / "recheck-rows-fixture.json").read_text(encoding="utf-8"))
+        plan_fixture = (fixtures / "recheck-plan-fixture.md").read_text(encoding="utf-8")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot load the script or its fixtures: {e}")
+    root = Path(__file__).parent / ".test-results" / "removal-asked"
+    shutil.rmtree(root, ignore_errors=True)
+    errors: list[str] = []
+    arms = {"check": 0, "retire": 0, "report": 0, "text": 0}
+
+    def write(path: Path, payload) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(payload if isinstance(payload, str) else json.dumps(payload, indent=2), encoding="utf-8")
+        return path
+
+    def run(argv: list[str]) -> tuple[int, str, str]:
+        try:
+            return _run_script_main(recheck, argv)
+        except SystemExit as e:
+            return int(e.code or 0), "", "argparse exit"
+        except Exception as e:
+            return 99, "", f"raised {type(e).__name__}: {e}"
+
+    def expect(arm: str, ok: bool, what: str, seen: str) -> None:
+        arms[arm] += 1
+        if not ok:
+            errors.append(f"{what}: {seen[:400]!r}")
+
+    def refused(argv: list[str], case: str, needle: str) -> None:
+        code, out, err = run(argv)
+        expect("check", code == 1 and not out and len(err.splitlines()) == 1 and needle in err,
+               f"the check of {case} is not refused naming {needle!r}", f"exit {code} {out} {err}")
+
+    project = root / "project"
+    write(project / "deliveries.json", recheck_fixture["deliveries"])
+    page = recheck_fixture["page"]
+
+    def folder_for(case: str) -> Path:
+        folder = project / case / "deliv-0002"
+        write(folder / "run.json", dict(_issue_run("deliv-0002", ["deliv-0002"], "i2"), issue="addendum", label="Invented set two"))
+        write(folder / "recheck" / "rows-before" / "page-000.json", page)
+        write(folder / "recheck" / "files.json", recheck_fixture["files"])
+        write(folder / "recheck" / "packages.json", recheck_fixture["packages"])
+        write(folder / "plan.md", plan_fixture)
+        code, _out, err = run(["plan", "--run", str(folder), "--delivery-plan", str(folder / "plan.md"),
+                               "--deliveries", str(project / "deliveries.json")])
+        if code != 0:
+            errors.append(f"the recheck plan refused the fixture in {case}: {err}")
+        return folder
+
+    def report(folder: Path, unit: str, lines: list[str], updated: int | None = None, raised: list[str] = (),
+               linked: list[str] = (), sent: int | None = None, raised_count: int | None = None,
+               replied_count: int = 0, name: str | None = None, replied: list[str] = ()) -> Path:
+        cited = sum(1 for l in lines if "| recited |" in l or "| updated |" in l) if updated is None else updated
+        writes = cited + len(linked) if sent is None else sent
+        body = (f"unit: {unit}   pass: i2-RA   window: r\nmode: sheet\npages read: none\n" + "\n".join(lines)
+                + f"\ncreated: 0   updated: {cited}   questions raised: {len(raised) if raised_count is None else raised_count}"
+                + f"   questions replied: {replied_count}\n"
+                + "updated subjects: none\n"
+                + f"questions raised ids: {', '.join(raised) if raised else 'none'}\n"
+                + f"questions replied ids: {', '.join(replied) if replied else 'none'}\n"
+                + "questions linked: " + ("\n".join(linked) if linked else "none") + "\n"
+                + f"sent: {writes}   landed: {writes}   conflicts: none\ntrades touched: none\nanomalies: none\n"
+                + "grain questions: none\ndoor-owned suggestions: none\n")
+        return write(folder / "reports" / (name or f"{unit}.md"), body)
+
+    # The unit of A-101: item three cited again, item four dropped with no note and asked, item
+    # eight removed with its note on a box.
+    q4, q6, q6b, qs = "question:q-0004", "question:q-0006", "question:q-0016", "question:q-0009"
+    ra1 = [
+        'row: i2-RA-1.1 | recited | A-101 file-0202 p3 | "Invented item three" | box [101, 50, 151, 60] INVENTED WORDS',
+        'row: i2-RA-1.2 | removed | A-101 file-0202 p3 | "Invented item four" | whole sheet: the plan shows the room with no item four, no cloud or revision note',
+        f'asked: i2-RA-1.2 | {q4} | raised | "Item four no longer shown"',
+        'row: i2-RA-1.3 | removed | A-101 file-0202 p3 | "Invented item eight" | box [300, 10, 350, 20] ITEM EIGHT DELETED',
+    ]
+    ra1_linked = [f"{q4} + scopeItem:i1-A1-1-4"]
+    # Item five's removal is noted on an addendum page that prints no sheet number.
+    ra2 = [
+        'row: i2-RA-2.1 | removed | page file-0202 p9 | "Invented item five" | box [10, 10, 60, 20] ITEM 4: DELETE ITEM FIVE',
+        'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | box [100, 100, 150, 110] ITEM SIX DELETED',
+        'row: i2-RA-2.3 | updated | A-102 file-0202 p4 | "Invented item seven" | box [200, 100, 250, 110] SIZE 12',
+    ]
+    ra3 = [
+        'row: i2-RA-3.1 | removed | G-001 file-0202 p1 | "Invented item six" | whole sheet: the index no longer lists A-103',
+        f'asked: i2-RA-3.1 | {q6} | closed | "Sheet A-103 listed and missing"',
+    ]
+    ra3_linked = [f"{q6} + scopeItem:i1-A1-1-6"]
+    rs1 = [
+        'row: i2-RS-1.1 | removed | S-201 file-0202 p6 | "Invented structural item" | whole sheet: the framing plan shows no structural item',
+        f'asked: i2-RS-1.1 | {qs} | raised | "Structural item no longer shown"',
+    ]
+
+    # ------------------------------------------------------------------ #
+    # check: every asked rule, and a unit whose only writes are Questions
+    # ------------------------------------------------------------------ #
+    checked = folder_for("check")
+    path = report(checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked)
+    code, out, err = run(["check", "--report", str(path)])
+    expect("check", code == 0 and "removed 2, not found 0, asked of the design team 1" in out and "verify sheets (1): " in out,
+           "the check of a unit with a row asked of the design team does not pass and count it", out or err)
+    for case, lines, raised, linked, needle in (
+        ("an asked line on a row cited again", ra1 + [f'asked: i2-RA-1.1 | {q4} | raised | "x"'], [q4],
+         [f"{q4} + scopeItem:i1-A1-1-4 scopeItem:i1-A1-1-3"], "this row reads recited"),
+        ("two asked lines on one row", ra1 + [f'asked: i2-RA-1.2 | {q6} | linked | "y"'], [q4],
+         ra1_linked + [f"{q6} + scopeItem:i1-A1-1-4"], "two `asked:` lines"),
+        ("a removal on the whole sheet with no asked line", [l for l in ra1 if not l.startswith("asked:")], [], [],
+         "carries no `asked:` line"),
+        ("an asked line on a removal written on a box", ra1 + [f'asked: i2-RA-1.3 | {q6} | linked | "z"'], [q4],
+         ra1_linked + [f"{q6} + scopeItem:i1-A1-1-8"], "reads removed on a box"),
+        ("an asked Question not linked with its row", ra1, [q4], [f"{q4} + scopeItem:i1-A1-1-3"],
+         "is not on the report's `questions linked:` line"),
+        ("a raised Question missing from the raised ids", ra1, [], ra1_linked, "is not on the report's `questions raised ids:` line"),
+        ("an asked line on a row the unit does not carry", ra1 + [f'asked: i2-RA-1.9 | {q6} | linked | "z"'], [q4],
+         ra1_linked, "carries no such row to ask about"),
+        ("an asked line with no title as a JSON string", [l.replace('"Item four no longer shown"', "Item four") for l in ra1],
+         [q4], ra1_linked, "is no `asked:"),
+    ):
+        refused(["check", "--report", str(report(checked, "i2-RA-1", lines, raised=raised, linked=linked))], case, needle)
+    path = report(checked, "i2-RS-1", rs1, raised=[qs], linked=[f"{qs} + scopeItem:i1-S1-1-1"])
+    code, out, err = run(["check", "--report", str(path)])
+    expect("check", code == 0 and "verify sheets (0): none; the Question claims go in a verify_unit call of their own" in out.splitlines(),
+           "a unit whose only writes are a Question and its citation is not sent to a verify_unit call of its own", out or err)
+    refused(["check", "--report", str(report(checked, "i2-RS-1", rs1, updated=1, raised=[qs], linked=[f"{qs} + scopeItem:i1-S1-1-1"]))],
+            "a unit of Questions only that claims an update", "writes only Questions")
+    # The counts held to the report's own lists, and a unit of Questions only counting its citations.
+    refused(["check", "--report", str(report(checked, "i2-RS-1", rs1, raised=[qs], linked=[f"{qs} + scopeItem:i1-S1-1-1"], sent=0))],
+            "a unit of Questions only that reads sent 0 and landed 0", "reads sent 0 and landed 0")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked, raised_count=0))],
+            "a report reading questions raised 0 with a raised id named", "reads questions raised 0 and names 1")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked, replied_count=1))],
+            "a report reading questions replied 1 with no replied id named", "reads questions replied 1 and names 0")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked + [f"{q4} + scopeItem:i1-A1-1-5"]))],
+            "a `questions linked:` line naming a row of another unit", "which unit carries no row of")
+    # A removal is shown on a page of the new delivery, and a page with no sheet number is named as a page.
+    refused(["check", "--report", str(report(checked, "i2-RA-1", [l.replace("A-101 file-0202 p3 | \"Invented item eight\"",
+                                                                         "A-101 file-0101 p3 | \"Invented item eight\"") for l in ra1],
+                                             raised=[q4], linked=ra1_linked))],
+            "a removal noted on a page of the earlier delivery", "no file of the new delivery")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", [l.replace("A-101 file-0202 p3 | \"Invented item eight\"",
+                                                                         "unnumbered file-0202 p9 | \"Invented item eight\"") for l in ra1],
+                                             raised=[q4], linked=ra1_linked))],
+            "a removal noted on a page with no sheet number named as the sheet `unnumbered`", "names it as the sheet `unnumbered`")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", [l.replace("A-101 file-0202 p3 | \"Invented item eight\" | box [300, 10, 350, 20] ITEM EIGHT DELETED",
+                                                                         "page file-0202 p9 | \"Invented item eight\" | whole sheet: no item eight") for l in ra1],
+                                             raised=[q4], linked=ra1_linked))],
+            "a removal on the whole sheet named on a page with no sheet number", "never a page with no sheet number")
+    refused(["check", "--report", str(report(checked, "i2-RA-1", [l.replace(f"| {q4} | raised |", f"| {q4} | closed |") for l in ra1],
+                                             raised=[q4], linked=ra1_linked))],
+            "an asked line reading closed for a Question the same report raised", "this report raised it, so it is open")
+    # A Question cited on no row is named on the replied ids alone, since verify_unit takes each linked
+    # Question with at least one row: listed on `questions linked:` with no row, it is refused.
+    r7 = "question:q-0007"
+    code_alone, out_alone, err_alone = run(["check", "--report", str(report(
+        checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked, replied=[r7], replied_count=1))])
+    code_bare, out_bare, err_bare = run(["check", "--report", str(report(
+        checked, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked + [r7], replied=[r7], replied_count=1))])
+    expect("check", code_alone == 0 and code_bare == 1 and not out_bare
+           and "is named on `questions raised ids:` or `questions replied ids:` alone" in err_bare,
+           "a replied Question cited on no row is not passed on the replied ids alone, or not refused on "
+           "`questions linked:` with no row naming where it goes", f"{out_alone or err_alone} | {out_bare or err_bare}")
+    # The drawing index of a sheet the delivery no longer prints may be a page with no sheet number.
+    code, out, err = run(["check", "--report", str(report(checked, "i2-RA-3", [
+        'row: i2-RA-3.1 | removed | page file-0202 p1 | "Invented item six" | whole sheet: the index no longer lists A-103',
+        f'asked: i2-RA-3.1 | {q6} | raised | "Sheet A-103 no longer printed"'], raised=[q6], linked=ra3_linked))])
+    expect("check", code == 0, "a sheet no longer printed, shown on a drawing index with no sheet number, is refused", out or err)
+
+    # ------------------------------------------------------------------ #
+    # retire: an asked item held, apart from the rows the recheck could not confirm
+    # ------------------------------------------------------------------ #
+    main = folder_for("main")
+    report(main, "i2-RA-1", ra1, raised=[q4], linked=ra1_linked)
+    report(main, "i2-RA-2", ra2)
+    report(main, "i2-RA-3", ra3, linked=ra3_linked)
+    ledger = ["phase: plan approved", "phase: packages folded"]
+    for unit, lines, questions in (("i2-RA-1", ra1, 1), ("i2-RA-2", ra2, 0), ("i2-RA-3", ra3, 0)):
+        cited = sum(1 for l in lines if "| recited |" in l or "| updated |" in l)
+        ledger += [f"dispatch r i2-RA {unit} sheets x purpose recheck",
+                   f"verified r i2-RA {unit} created 0 items 0 updated {cited} questions {questions} replied 0 "
+                   f"sent {cited + 1} landed {cited + 1} conflicts 0 result ok"]
+    # The structural sheet is skipped, its two reads spent: its row is unresolved, a list of its own.
+    ledger += ["dispatch r i2-RA i2-RS-1 sheets x purpose recheck",
+               "verified r i2-RA i2-RS-1 created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result mismatch",
+               "dispatch r i2-RA i2-RS-1 sheets x purpose recheck",
+               "note r i2-RA i2-RS-1 deviation x recheck report refused, read 2",
+               "note r i2-RA i2-RS-1 unread x read 2 times, not read again"]
+    write(main / "ledger.md", "\n".join(ledger) + "\n")
+    after = json.loads(json.dumps(page))
+    for r in after["referenceRows"]["rows"]:
+        if r["subject"] in ("scopeItem:i1-A1-1-3", "scopeItem:i1-A1-1-7"):
+            r["open"] = False
+    write(main / "recheck" / "rows-after" / "page-000.json", after)
+    code, out, err = run(["retire", "--run", str(main), "--delivery-plan", str(main / "plan.md")])
+    chosen = sorted(item["subject"] for p in (main / "recheck" / "retire").glob("*.json")
+                    for item in json.loads(p.read_text(encoding="utf-8"))["items"]) if code == 0 else []
+    expect("retire", chosen == ["scopeItem:i1-A1-1-5"],
+           f"the retire step chose {chosen}, not only the item whose every removal has its note; an item whose only open "
+           f"row was asked about, and one with a noted and an asked row, are held", out or err)
+    expect("retire", "items his to settle 1, items held on a Question to the design team 2, items kept on a current page 1," in out,
+           "the retire step's bounds line does not hold the two asked items apart from the one on a sheet not confirmed", out or err)
+    # Item five's note is on a page with no sheet number, so its retire cites that page of its file.
+    five = [item for p in (main / "recheck" / "retire").glob("*.json")
+            for item in json.loads(p.read_text(encoding="utf-8"))["items"] if item["subject"] == "scopeItem:i1-A1-1-5"]
+    expect("retire", bool(five) and five[0]["sources"] == [{"kind": "document-page", "fileId": "file-0202", "pageInPdf": 9,
+                                                            "bboxPts": [10.0, 10.0, 60.0, 20.0], "frame": "page-points"}],
+           "a removal noted on a page with no sheet number is not retired citing that document page",
+           json.dumps(five[0]["sources"]) if five else out or err)
+
+    # ------------------------------------------------------------------ #
+    # report: the asked rows by package, each named, apart from the rows not confirmed
+    # ------------------------------------------------------------------ #
+    retire_units = json.loads((main / "recheck" / "plan.json").read_text(encoding="utf-8")).get("retire", []) if code == 0 else []
+    for entry in retire_units:
+        write(main / "reports" / f"{entry['id']}.md",
+              f"unit: {entry['id']}   pass: i2-rt   window: r\n"
+              + "\n".join(f"item: {s} | retired | clm-{n}" for n, s in enumerate(entry["subjects"], 1))
+              + "\ncreated: 0   updated: 0   questions raised: 0   questions replied: 0\nsent: 0   landed: 0   conflicts: none\n")
+    code, out, err = run(["report", "--run", str(main), "--delivery-plan", str(main / "plan.md")])
+    lines = out.splitlines()
+    asked_label = "rows read removed with no note, asked of the design team"
+    by_package = {l.split(" (", 1)[0]: l for l in lines if l.startswith("package ")}
+    expect("report", bool(lines) and " unresolved 1 asked 2 " in lines[0],
+           "the recheck's phase line does not count the asked rows apart from the rows not confirmed", lines[0] if lines else err)
+    expect("report", f"{asked_label} 1" in by_package.get("package Invented package one", "")
+           and f"{asked_label} 1" in by_package.get("package Invented package two", "")
+           and "rows read removed, the item on your list 1" in by_package.get("package Invented package two", "")
+           and asked_label not in by_package.get("package No Package", "x")
+           and "rows on a sheet the recheck could not confirm 1" in by_package.get("package No Package", ""),
+           "the report does not count the asked rows by package, apart from the rows not confirmed", "\n".join(by_package.values()) or err)
+    expect("report", any(l.startswith("over the project, each row once: ") and f"{asked_label} 2" in l for l in lines),
+           "the report's line over the project does not count the two asked rows", out or err)
+    asked_at = [i for i, l in enumerate(lines) if l.startswith("asked: ")]
+    other_at = [i for i, l in enumerate(lines) if l.startswith(("removed: ", "not confirmed: ", "read removed"))]
+    want_four = ('asked: "Invented item four" on A-101 in Invented set one: the new A-101 no longer shows it and nothing '
+                 'on the new drawings says it was removed. I raised the Question "Item four no longer shown" to ask the '
+                 'design team to confirm the removal. The item stays on the list; retire it on the site or tell me to once '
+                 'the design team answers; Invented package one')
+    want_six = ('asked: "Invented item six" on A-103 in Invented set one: Invented set two no longer prints A-103 and '
+                'nothing on the new drawings says it was removed. I put it on the Question "Sheet A-103 listed and '
+                'missing", already on the project and closed; check whether its answer settles the item.')
+    expect("report", len(asked_at) == 2 and want_four in lines and any(l.startswith(want_six) for l in lines)
+           and other_at and max(other_at) < min(asked_at)
+           and any(l.startswith("not confirmed: scopeItem:i1-S1-1-1 ") for l in lines),
+           "the report does not name each asked row with its Question after the other named rows, apart from the row not confirmed",
+           "\n".join(l for l in lines if not l.startswith("package ")) or err)
+    once = not any(l.startswith("may be the same Question twice:") for l in lines)
+    # The closing report names each asked row under the recheck, with its count by package, and the
+    # Question a read of the skipped structural sheet raised, found back by the names lookup.
+    q_skipped = "question:proj-11111111-2222-4333-8444-555555555555:66666666-7777-4888-9999-aaaaaaaaaaaa"
+    try:
+        close_mod = _load_script_module(plugin_path / "scripts" / "close_report.py", "close_report")
+        finished = root / "closing" / main.name
+        shutil.copytree(main, finished)
+        for read_name in ("i2-RS-1.read-1.md", "i2-RS-1.md"):
+            report(finished, "i2-RS-1", rs1[:1] + [f'asked: i2-RS-1.1 | {q_skipped} | raised | "Structural item no longer shown"'],
+                   raised=[q_skipped], linked=[f"{q_skipped} + scopeItem:i1-S1-1-1"], name=read_name)
+        _write_run_ledger(finished / "ledger.md", (main / "ledger.md").read_text(encoding="utf-8") + (lines[0] if lines else "") + "\n")
+        code_i, _out_i, err_i = _run_script_main(close_mod, ["ids", str(finished), "--project", "proj-11111111-2222-4333-8444-555555555555"])
+        calls = (finished / "reports" / "close-ids.txt").read_text(encoding="utf-8") if code_i == 0 else ""
+        expect("report", q_skipped in calls,
+               "the closing report's names lookup does not look up the Question a read of a skipped recheck sheet raised",
+               calls or err_i)
+        write(finished / "plan" / "close" / "questions-named-000.json",
+              {"questions": [{"questionId": q_skipped, "title": "Structural item no longer shown", "rfiNumber": None}]})
+        code_c, _short, err_c = _run_script_main(close_mod, ["write", str(finished), "--delivery-plan", str(finished / "plan.md")])
+        closing = (finished / "closing-report.md").read_text(encoding="utf-8") if code_c == 0 else ""
+        section = closing.split("## The recheck of the new drawings\n", 1)[-1].split("\n## ", 1)[0] if (
+            "## The recheck of the new drawings\n" in closing) else ""
+        expect("report", f"- {want_four}" in section.splitlines() and f"{asked_label} 1" in section,
+               "the closing report's recheck section does not name the asked row and its count by package", section or err_c)
+        expect("report", "A read of it raised the Question “Structural item no longer shown”, which stays on the "
+                         "project; check it before it is sent." in closing,
+               "the closing report does not name the Question a read of a skipped recheck sheet raised", closing[:1500] or err_c)
+    except Exception as e:
+        errors.append(f"the closing report over a recheck with asked rows raised {type(e).__name__}: {e}")
+    # Two Questions on one item from two units: two changes where the units ran one after another in
+    # one pass, and maybe the same Question twice where they ran in two passes at once.
+    twice = root / "twice"
+    shutil.copytree(main, twice)
+    report(twice, "i2-RA-2", [ra2[0], 'row: i2-RA-2.2 | removed | A-102 file-0202 p4 | "Invented item six" | whole sheet: the plan shows no item six',
+                              f'asked: i2-RA-2.2 | {q6b} | raised | "Item six no longer shown"', ra2[2]],
+           raised=[q6b], linked=[f"{q6b} + scopeItem:i1-A1-1-6"])
+    report(twice, "i2-RA-3", [ra3[0], f'asked: i2-RA-3.1 | {q6} | raised | "Sheet A-103 no longer printed"'],
+           raised=[q6], linked=ra3_linked)
+    code, out, err = run(["report", "--run", str(twice), "--delivery-plan", str(twice / "plan.md")])
+    one_pass = not any(l.startswith("may be the same Question twice:") for l in out.splitlines())
+    ledger_twice = (twice / "ledger.md").read_text(encoding="utf-8")
+    write(twice / "ledger.md", ledger_twice.replace("dispatch r i2-RA i2-RA-3 ", "dispatch r i2-RX i2-RA-3 "))
+    code, out, err = run(["report", "--run", str(twice), "--delivery-plan", str(twice / "plan.md")])
+    expect("report", once and one_pass and out.splitlines().count(
+        'may be the same Question twice: "Item six no longer shown" and "Sheet A-103 no longer printed", both on '
+        '"Invented item six"') == 1,
+           "two Questions on one item are named as maybe the same Question twice where its units ran one after another "
+           "in one pass, or not named once where they ran in two passes at once", out or err)
+
+    # ------------------------------------------------------------------ #
+    # The text, each pin shown to fail when taken out
+    # ------------------------------------------------------------------ #
+    labels = (_REMOVAL_RECHECKER, _REMOVAL_RUNNER, _REMOVAL_RECHECK, _REMOVAL_SKILL, _REMOVAL_SIZE, _REMOVAL_CHECKER)
+    texts = {label: (plugin_path / label).read_text(encoding="utf-8") for label in labels}
+    for line in _removal_text_errors(texts):
+        errors.append(line)
+    for label, phrase in _REMOVAL_PINS:
+        broken = {**texts, label: _collapsed(texts[label]).replace(_collapsed(phrase), "")}
+        expect("text", bool(_removal_text_errors(broken)), f"taking {phrase[:60]!r} out of {label} is not refused", "")
+    broken = {**texts, _REMOVAL_RECHECKER: texts[_REMOVAL_RECHECKER].replace(f", {CONNECTOR_TOOL_PREFIX}add_question_source", "")}
+    expect("text", bool(_removal_text_errors(broken)), "a rechecker with no `add_question_source` is not refused", "")
+
+    shutil.rmtree(root, ignore_errors=True)
+    if errors:
+        return Result(name, False, detail=f"{len(errors)} problem(s): " + " | ".join(errors[:6]))
+    return Result(name, True, detail=(
+        f"recheck.py check over invented reports, {arms['check']} arms: a row asked of the design team passes and is "
+        f"counted, each asked line out of place or missing refused, a unit of Questions only sent to a verify_unit "
+        f"call of its own, the Question counts held to the report's lists, and a removal shown on an earlier "
+        f"delivery's file or named as the sheet `unnumbered` refused; retire, {arms['retire']} arms: an asked item "
+        f"held, apart from a row not confirmed, only an item whose every removal has its note retired, and a note on "
+        f"a page with no sheet number cited as a document page; report, {arms['report']} arms: the asked rows counted "
+        f"by package and named after the other rows, a closed Question said closed, the closing report naming them and "
+        f"the Question a skipped sheet's read raised, and two Questions on one item named once only from two passes "
+        f"at once; {len(_REMOVAL_PINS)} text pins, {len(_REMOVAL_RETIRED)} retired phrases and the rechecker's tool, "
+        f"each pin shown to fail when taken out; bound: invented reports, not how a rechecker finds a note"
+    ))
+
 
 from own_steps_check import check_own_steps  # noqa: E402
 
@@ -27856,6 +28296,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_general_notes(plugin_path, marketplace_root),
         check_own_steps(plugin_path, marketplace_root, Result),
         check_read_again_asked(plugin_path, marketplace_root),
+        check_removal_asked(plugin_path, marketplace_root),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

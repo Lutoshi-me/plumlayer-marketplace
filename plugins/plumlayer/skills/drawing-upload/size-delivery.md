@@ -121,14 +121,17 @@ Tell him, in a few plain sentences, never a table:
 - The plan: carry those references forward first, then the pass, a re-read of the sheets named
   or a full scope pass, then the recheck. Say what the recheck does: each row is cited again on
   the new page, updated, or retired as removed by this delivery where its sheets show the work gone,
-  and any row it cannot place is listed for him.
+  and any row it cannot place is listed for him. Where the delivery drops work with nothing on its
+  drawings saying so, the recheck asks the design team about it, and those items stay on the list.
 - The ask: approve it, change it, or stop it.
 
 For a bulletin: "Bulletin 3 is an addendum to the Permit set; you picked Addendum when you uploaded
 it. It changes 6 sheets and adds A-512. Doors has 29 references to recheck and 2 open Questions on those
 sheets; Storefront has 12 references to recheck and 2 open Questions on them. 512 references are
 unchanged. Plan: carry the 512 forward, re-read the 7 sheets, then recheck each reference that
-did not read the same, retiring the rows these sheets show removed. Approve it, change it, or stop it."
+did not read the same, retiring the rows these sheets show removed, and asking the design team
+about any work they drop with nothing on the drawings saying so; those items stay on the list.
+Approve it, change it, or stop it."
 
 For a new set: "The Permit set is a new set; its cover reads Permit Set. 240 of its 290 sheets
 changed, 46 are new, and 4 could not be compared because their page size differs from the sheet
@@ -141,7 +144,9 @@ of the earlier manual in 41 places: 35 on sections the new manual prints again a
 it lists with no page printed.
 Plan: carry the 96 forward,
 run a full scope pass over all 290 sheets, then recheck every scope item, those 38 against the new
-manual among them, retiring the rows the new set shows removed. Approve it, change it, or stop it."
+manual among them, retiring the rows the new set shows removed, and asking the design team about
+any work it drops with nothing on the drawings saying so; those items stay on the list. Approve it,
+change it, or stop it."
 <!-- /user-facing -->
 
 ## 5. His answer

@@ -9,9 +9,12 @@ The carry put each reference that read the same onto the new page, and this pass
 pages it read. What is left is each scope item's reference on a page the delivery replaced that
 nothing cited again on the new page, which the comparison names open. The recheck reads those, one
 sheet at a time, and for each row cites the item on the new page, updates the row naming what it
-replaces, reads it as removed with the sheet that shows it, or names it as not found. Then it
-retires the items each of whose open rows reads removed, and lists for the estimator every row it
-could not find. Where the delivery came with its project manual, the comparison also lists each
+replaces, reads it as removed with the sheet that shows it, or names it as not found. Where the new
+drawings drop a row's work with nothing on them saying it was removed, no cloud, revision note,
+addendum item or value engineering log entry, and draw no other work at that spot, the rechecker
+asks the design team to confirm the removal in a Question, one per change. Then it retires the
+items each of whose open rows reads removed with a note, holds on the estimator's list every item
+it asked about, and lists for the estimator every row it could not find. Where the delivery came with its project manual, the comparison also lists each
 scope item citing a section of an earlier manual, and the recheck reads those one section at a time
 against the new manual the same way. After it, no scope item rests only on a replaced page or an
 earlier manual unless it is listed for the user.
@@ -120,16 +123,18 @@ When every sheet pass is finished, send the copy of step 2 again with `Rows to: 
 sh '<plugin root>/scripts/run.sh' recheck.py retire --run '<run folder>' --delivery-plan '<plan file>'
 ```
 
-Read back only its bounds line: the items to retire, the items theirs to settle, and the items kept on
-a current page. It retires an item only where each of its open rows reads removed and none of its
+Read back only its bounds line: the items to retire, the items theirs to settle, the items held on a
+Question to the design team, and the items kept on a current page. It retires an item only where each of its open rows reads removed and none of its
 rows now cites a current page: none reads `open: false`, and none reads `itemOnCurrentPage: true`,
 which says the item holds a source other than one index_citations wrote on some page of the
 current set, such as a sheet its work moved to. Those items count with the items kept on a current
 page. Where rows-after holds rows the comparison wrote before it gave `itemOnCurrentPage`, the
 bounds line counts them, and for those rows only `open: false` keeps an item off the retire. An
 item with a row not found is never retired, and goes on the list for them, and so is an item with a
-row on a sheet step 4 skipped, since what the recheck found there is not confirmed. Every sheet
-unit is settled, verified or skipped, before it runs. Each retire carries their approval's words as its basis, the reason naming the sheet
+row on a sheet step 4 skipped, since what the recheck found there is not confirmed. An item with a
+row the rechecker asked the design team about is never retired here either: it is held on their
+list, apart from the items theirs to settle, until the user retires it on the site or tells you to
+once the design team answers. Every sheet unit is settled, verified or skipped, before it runs. Each retire carries their approval's words as its basis, the reason naming the sheet
 it was on and the delivery that dropped it, and the sheet that shows the removal as its source.
 List the passes again and run the retire passes as step 4 runs the sheet passes, with
 `retire-<pass id>`. A retire unit whose two reads both failed is skipped too: none of its items

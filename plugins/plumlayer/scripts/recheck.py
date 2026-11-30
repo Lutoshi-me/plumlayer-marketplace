@@ -6,9 +6,13 @@ A new delivery replaces pages the scope list cites. The carry adds every box tha
 onto the new page; the scope pass cites the new pages it reads; what is left is each scope item's
 reference on a replaced page that nothing cited again on the new page, which the comparison names
 `open`. The recheck reads those rows one sheet at a time and, for each, cites the item again on the
-new page, updates the row, reads it as removed, or names it as not found. An item whose every open
-row reads removed, and that holds no source on a current page, is retired as removed by the
-delivery, on the estimator's approval of the plan; an item with a row not found is his to settle.
+new page, updates the row, reads it as removed, or names it as not found. A row read removed names
+what on the new delivery says so, on a box, or, where nothing on its drawings says the work was
+removed, the whole sheet and one `asked:` line naming the Question the rechecker raised or linked to
+ask the design team to confirm the removal. An item whose every open row reads removed with a note,
+and that holds no source on a current page, is retired as removed by the delivery, on the
+estimator's approval of the plan; an item with a row not found is his to settle, and an item with an
+asked row stays on his list until he retires it.
 
 A delivery that came with its project manual also lists, in `manualRows`, each scope item citing a
 section of an earlier manual, with the section and how the new manual carries it. Each such row is
@@ -66,13 +70,16 @@ Four modes:
         opened, and an item with any such row is his to settle, never retired, since what the
         recheck found on that sheet is not confirmed. An item each of whose open rows reads removed, none not found, and
         none of whose rows on the replaced pages reads `open: false` or `itemOnCurrentPage: true`
-        in rows-after, is retired; `itemOnCurrentPage` is the comparison's answer that the item
+        in rows-after, and none of whose rows carries an `asked:` line, is retired. An item with an
+        asked row stays on his list and is never retired here: it is held after an item with an
+        unresolved row and before an item with a row not found; `itemOnCurrentPage` is the comparison's answer that the item
         holds a source other than one index_citations wrote on some page of the current set, such
         as a sheet its work moved to. A row the comparison wrote before it gave that answer carries
         none: only its `open` keeps the item, and the printed line counts those rows. Items to
         retire go up to 25 to a unit, `<tag>-rt-<n>`, each with the approval's words as its basis, its
         reason `Removed by <label>: on <old sheet> in <old label>, no longer on <new sheet>`, and
-        as its sources the sheets its rows name as showing the removal, at most 10. A reason past
+        as its sources the sheets its rows name as showing the removal, at most 10, a page with no
+        sheet number as a `document-page`. A reason past
         the REASON_MAX characters retire_scope_item takes names its old sheets by group, then only
         their count, the sources naming where the removal shows; nothing is cut. An item with a
         row not found, with more than 10 such sheets, or whose basis or reason still runs past
@@ -87,12 +94,24 @@ Four modes:
         sheet, a row read as removed names the sheet that shows it the same way, and a row not
         found names no page. A page on the manual reads `section <packed> <fileId> p<page>` with a
         box or `section: <what it says>`, and its file must be one the delivery's manual names.
+        A row read removed names a page of a file the new delivery carries, by files.json, and a
+        page with no sheet number as `page <fileId> p<page>`, never as the sheet `unnumbered`.
+        A row of a sheet read removed on the whole sheet carries exactly one `asked:` line,
+        `asked: <row key> | <question id> | <raised, linked or closed> | <the title as a JSON
+        string>`, and no other row carries one: a removal on a box, a manual row and a row not read
+        removed are refused with one, and two on one row are refused. Its Question must be on the
+        report's `questions linked:` line with the row's subject, and a raised one on `questions
+        raised ids:`. The report's Questions raised count is its raised ids, its replied count is 0
+        exactly where it names no replied id and never fewer than it names, every row a `questions
+        linked:` line names is one of the unit's, and a unit whose only writes are Questions counts
+        each citation of a Question on a row as sent and landed.
         Prints the counts and what the runner finds back on the record: each subject on the sheet
         page it was cited on, each subject cited on the manual as one `manualUpdates` claim for
         verify_unit, and each item retired. A sheet unit that cited and
-        changed nothing prints `verify sheets (0): none`, and its report must read 0 created, 0
-        updated, 0 Questions raised and replied, 0 sent and 0 landed, since the runner then makes
-        no verify_unit call.
+        changed nothing prints `verify sheets (0): none`. Where its report names no Question, it
+        must read 0 created, 0 updated, 0 Questions raised and replied, 0 sent and 0 landed, since
+        the runner then makes no verify_unit call; where it names one, it must read 0 created and 0
+        updated, and the runner finds its Questions back in a verify_unit call of their own.
 
     sh run.sh recheck.py report --run <run folder> --delivery-plan <plan.md> [--start <lines>]
 
@@ -104,7 +123,12 @@ Four modes:
         alone otherwise, saying which; re-cited by the pass, a closed row that read the same with
         no carry among them; re-cited by the recheck; rows changed; rows removed, each
         named; rows left for him, each named; each row on a sheet the recheck skipped, named
-        `not confirmed:` by its item's subject, which the closing report turns into its name; and
+        `not confirmed:` by its item's subject, which the closing report turns into its name;
+        each row read removed with no note, counted by package apart from those and named
+        `asked:` with its Question's title, after the other named rows; each item two units of two
+        passes, which run at the same time, each raised a Question about, named once as `may be
+        the same Question twice:`, while two Questions from the units of one pass, which run one
+        after another, are two changes; and
         each row of an item a skipped retire unit carried, named `retire not confirmed:`, counted
         as no retire. An item on two packages counts in each, and a line
         says how many do; a line over the project counts each row once. Its first line is the
@@ -160,6 +184,8 @@ NO_LETTERS = "NONE"
 # The letters a section unit groups under, and its key, so a section never shares a sheet's unit.
 SECTION_LETTERS = "SPEC"
 SECTION_KEY = "section "
+# How an outcome line names a page with no sheet number that shows a removal, cited as a document page.
+DOCUMENT_PAGE = "page"
 # How the new manual carries a section, in the words the report gives a row left for him.
 MANUAL_ANSWER_WORDS = {
     "sectionReprinted": "the new manual prints the section again",
@@ -189,6 +215,16 @@ _REPORT_COUNTS_RE = re.compile(
     r"^created: ([0-9]+)\s+updated: ([0-9]+)\s+questions raised: ([0-9]+)\s+questions replied: ([0-9]+)$"
 )
 _REPORT_SENT_RE = re.compile(r"^sent: ([0-9]+)\s+landed: ([0-9]+)\s+conflicts: ")
+# A row read removed with no note on the new drawings, and the Question to the design team about it.
+# `linked` names an open Question already on the project, and `closed` a closed one.
+_ASKED_RE = re.compile(r"^asked: (\S+) \| (question:[^\s|]+) \| (raised|linked|closed) \| (.+)$")
+# A recheck unit's dispatch line, for the pass it ran in.
+_DISPATCH_R_RE = re.compile(r"^dispatch r (\S+) (\S+) ")
+_QUESTION_ID_RE = re.compile(r"question:[^\s,;()|]+")
+_SUBJECT_ID_RE = re.compile(r"scopeItem:[^\s,;()|]+")
+# The report's labelled lines a Question is named on, each running on over the lines after it.
+_QUESTION_FIELDS = ("questions raised ids", "questions replied ids", "questions linked")
+_REPORT_LABEL_RE = re.compile(r"^([a-z][a-z -]*?):(?:\s|$)")
 
 
 def _named(items: list[str]) -> str:
@@ -593,11 +629,73 @@ def _report_outcomes(report: Path) -> tuple[str, list[dict]]:
         raise PlanError(str(e)) from None
 
 
-def _place(text: str, where: str) -> dict:
+def _place(text: str, where: str, removed: bool = False) -> dict:
+    """
+    A page as an outcome line names it. A removal's note on a page with no sheet number, such as an
+    addendum or a value engineering log, is named `page <fileId> p<page>` and cited as that
+    document page, since a sheet-region needs a sheet the drawing set carries.
+    """
     page = _PAGE_FIELD_RE.match(text)
     if page is None:
         raise PlanError(f"{where}: `{text}` is no `<sheet> <fileId> p<page>`")
+    if removed and page.group(1) == DOCUMENT_PAGE:
+        return {"sheet": None, "fileId": page.group(2), "pageInPdf": int(page.group(3))}
+    if removed and page.group(1).lower() == "unnumbered":
+        raise PlanError(
+            f"{where}: a removal shown on a page with no sheet number names it `{DOCUMENT_PAGE} <fileId> p<page>`, "
+            f"and this one names it as the sheet `{page.group(1)}`, which no retire could cite"
+        )
     return {"sheet": page.group(1), "fileId": page.group(2), "pageInPdf": int(page.group(3))}
+
+
+def _delivery_of_files(folder: Path) -> dict[str, str | None]:
+    """Each project file's delivery, off the list_files copy."""
+    data = plan_inventory._read_json(folder / FOLDER / "files.json", "the list_files copy")
+    rows = data.get("files") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise PlanError(f"{folder / FOLDER / 'files.json'} carries no array of files")
+    return {f.get("id"): f.get("deliveryId") for f in rows if isinstance(f, dict) and isinstance(f.get("id"), str)}
+
+
+def _report_counts(report: Path) -> dict[str, int]:
+    """The report's own counts: created, updated, Questions raised and replied, sent and landed."""
+    lines = _report_text(report)
+    counts = next((_REPORT_COUNTS_RE.match(l) for l in lines if l.startswith("created:")), None)
+    sent = next((_REPORT_SENT_RE.match(l) for l in lines if l.startswith("sent:")), None)
+    if counts is None or sent is None:
+        raise PlanError(
+            f"{report} carries no `created: <n>   updated: <n>   questions raised: <n>   questions "
+            f"replied: <n>` line or no `sent: <n>   landed: <n>   conflicts:` line"
+        )
+    return dict(zip(("created", "updated", "raised", "replied", "sent", "landed"),
+                    (int(n) for n in (*counts.groups(), *sent.groups()))))
+
+
+def _hold_question_counts(report: Path, unit: dict, questions: dict, counts: dict[str, int]) -> None:
+    """The report's Question counts held to its own lists of ids and rows."""
+    raised, replied = questions["raised"], questions["replied"]
+    if counts["raised"] != len(raised):
+        raise PlanError(
+            f"{report} reads questions raised {counts['raised']} and names {len(raised)} on `questions raised ids:`; "
+            f"the count is the Questions it names"
+        )
+    if (counts["replied"] == 0) != (not replied) or counts["replied"] < len(replied):
+        raise PlanError(
+            f"{report} reads questions replied {counts['replied']} and names {len(replied)} on `questions replied ids:`; "
+            f"a reply counted is named, and one named is counted"
+        )
+    rows = {row["row"]["subject"] for row in unit["rows"]}
+    # verify_unit takes each linked Question with at least one row, so a Question cited on no row is
+    # named on the raised or replied ids alone, which the runner reads as no mismatch.
+    for question, subjects in questions["linked"].items():
+        if not subjects:
+            raise PlanError(
+                f"{report}: Question {question} on `questions linked:` names no row it was cited on; a Question "
+                f"cited on no row is named on `questions raised ids:` or `questions replied ids:` alone"
+            )
+        stray = sorted(subjects - rows)
+        if stray:
+            raise PlanError(f"{report}: Question {question} on `questions linked:` names {_named(stray)}, which unit carries no row of")
 
 
 def _shown(what: str, where: str, manual: bool = False) -> dict:
@@ -628,6 +726,7 @@ def unit_outcomes(report: Path) -> dict:
     else:
         raise PlanError(f"unit {unit_id} has no rows file and no items file under {folder / FOLDER}")
     seen: dict[str, dict] = {}
+    files: dict[str, str | None] | None = None
     for outcome in outcomes:
         where = f"{report}, {kind} {outcome.get(field)}"
         if outcome["kind"] != kind:
@@ -643,7 +742,18 @@ def unit_outcomes(report: Path) -> dict:
             else:
                 section = _SECTION_PLACE_RE.match(outcome["page"])
                 if section is None:
-                    outcome["place"] = _place(outcome["page"], where)
+                    outcome["place"] = _place(outcome["page"], where, removed=outcome["outcome"] == "removed")
+                    if outcome["outcome"] == "removed":
+                        # What shows a removal is on the new delivery: a page of an earlier one is
+                        # the work as it stood, never the note that it went.
+                        if files is None:
+                            files = _delivery_of_files(folder)
+                        delivery = (unit.get("delivery") or {}).get("id")
+                        if files.get(outcome["place"]["fileId"]) != delivery:
+                            raise PlanError(
+                                f"{where}: the removal is shown on file {outcome['place']['fileId']}, which is "
+                                f"no file of the new delivery {delivery}"
+                            )
                 elif section.group(2) not in unit.get("manualFiles", []):
                     raise PlanError(
                         f"{where}: section {section.group(1)} is named on file {section.group(2)}, which is no "
@@ -652,11 +762,121 @@ def unit_outcomes(report: Path) -> dict:
                 else:
                     outcome["place"] = {"section": section.group(1), "fileId": section.group(2), "pageInPdf": int(section.group(3))}
                 outcome["shown"] = _shown(outcome["what"], where, manual=section is not None)
+                printed = next((r["row"].get("new") for r in unit["rows"] if r["key"] == outcome["key"]), None)
+                if (outcome["outcome"] == "removed" and "sheet" in outcome["place"] and outcome["place"]["sheet"] is None
+                        and outcome["shown"]["bboxPts"] is None and printed):
+                    # A page with no sheet number is named for the note it carries, on a box, or, for a
+                    # sheet the delivery no longer prints, as the drawing index that no longer lists it;
+                    # any other removal nothing notes is shown on the sheet that no longer draws the work.
+                    raise PlanError(
+                        f"{where}: a removal on the whole sheet names the sheet that no longer shows the work, "
+                        f"never a page with no sheet number, which only a sheet the delivery no longer prints, "
+                        f"shown on a drawing index with no sheet number, is named on"
+                    )
         seen[outcome[field]] = outcome
     missing = [key for key in wanted if key not in seen]
     if missing:
         raise PlanError(f"{report} carries no outcome line for {kind} {_named(missing)} of unit {unit_id}")
-    return {"unit": unit_id, "kind": kind, "file": unit, "outcomes": [seen[key] for key in wanted]}
+    questions = _question_fields(report)
+    if kind == "item" and asked_lines(report):
+        raise PlanError(f"{report} carries an `asked:` line, and unit {unit_id} retires items; only a sheet unit asks")
+    asked = _asked(report, unit_id, unit, seen, questions) if kind == "row" else {}
+    return {"unit": unit_id, "kind": kind, "file": unit, "outcomes": [seen[key] for key in wanted],
+            "asked": asked, "questions": questions}
+
+
+def _report_text(report: Path) -> list[str]:
+    return [line.strip() for line in report.read_text(encoding="utf-8").splitlines()]
+
+
+def asked_lines(report: Path) -> list[str]:
+    """The report's `asked:` lines, each naming the Question about one row read removed with no note."""
+    return [line for line in _report_text(report) if line.startswith("asked:")]
+
+
+def _question_fields(report: Path) -> dict:
+    """
+    The Questions the report names: the raised and replied ids, and each linked Question with the
+    rows its line names. A field runs on over the lines after its label until the next label.
+    """
+    held: dict[str, list[str]] = {field: [] for field in _QUESTION_FIELDS}
+    current = None
+    for line in _report_text(report):
+        label = _REPORT_LABEL_RE.match(line)
+        if label:
+            current = label.group(1) if label.group(1) in held else None
+            line = line[label.end():].strip()
+        if current and line:
+            held[current].append(re.sub(r"^[-*]\s+", "", line))
+    linked: dict[str, set[str]] = {}
+    for line in held["questions linked"]:
+        for question in _QUESTION_ID_RE.findall(line):
+            linked.setdefault(question, set()).update(_SUBJECT_ID_RE.findall(line))
+    return {
+        "raised": sorted({q for line in held["questions raised ids"] for q in _QUESTION_ID_RE.findall(line)}),
+        "replied": sorted({q for line in held["questions replied ids"] for q in _QUESTION_ID_RE.findall(line)}),
+        "linked": linked,
+    }
+
+
+def _asked(report: Path, unit_id: str, unit: dict, seen: dict[str, dict], questions: dict) -> dict[str, dict]:
+    """
+    Each `asked:` line held to its row: exactly one on every row of a sheet read removed on the whole
+    sheet, which says nothing on the new drawings shows the removal, and none on any other row.
+    """
+    subject_of = {row["key"]: row["row"]["subject"] for row in unit["rows"]}
+    asked: dict[str, dict] = {}
+    for line in asked_lines(report):
+        found = _ASKED_RE.match(line)
+        title = None
+        if found:
+            try:
+                title, end = json.JSONDecoder().raw_decode(found.group(4))
+            except json.JSONDecodeError:
+                title, end = None, 0
+            if not isinstance(title, str) or not title.strip() or found.group(4)[end:].strip():
+                title = None
+        if found is None or title is None:
+            raise PlanError(
+                f"{report}: `{line[:120]}` is no `asked: <row key> | <question id> | <raised, linked or closed> | "
+                f"<the Question's title as a JSON string>` line"
+            )
+        key, question, how = found.group(1), found.group(2), found.group(3)
+        where = f"{report}, row {key}"
+        if key not in seen:
+            raise PlanError(f"{where}: unit {unit_id} carries no such row to ask about")
+        if key in asked:
+            raise PlanError(f"{where}: the row has two `asked:` lines; one row's removal is asked about once")
+        outcome = seen[key]
+        if outcome["outcome"] != "removed":
+            raise PlanError(
+                f"{where}: an `asked:` line names the Question about a row read removed with no note, "
+                f"and this row reads {outcome['outcome']}"
+            )
+        if "section" in outcome["place"] or outcome["shown"]["bboxPts"] is not None:
+            raise PlanError(
+                f"{where}: the row reads removed on a box or a manual page, which names what says the "
+                f"work was removed, so it carries no `asked:` line"
+            )
+        subject = subject_of[key]
+        if subject not in questions["linked"].get(question, set()):
+            raise PlanError(f"{where}: Question {question} is not on the report's `questions linked:` line with {subject}")
+        if how == "raised" and question not in questions["raised"]:
+            raise PlanError(f"{where}: Question {question} reads raised and is not on the report's `questions raised ids:` line")
+        if how == "closed" and question in questions["raised"]:
+            raise PlanError(f"{where}: Question {question} reads closed, and this report raised it, so it is open")
+        asked[key] = {"question": question, "how": how, "title": title}
+    bare = [
+        key for key, outcome in seen.items()
+        if outcome["outcome"] == "removed" and "section" not in outcome["place"]
+        and outcome["shown"]["bboxPts"] is None and key not in asked
+    ]
+    if bare:
+        raise PlanError(
+            f"{report}: row {_named(bare)} reads removed on the whole sheet, which says nothing on the new "
+            f"drawings shows the removal, and carries no `asked:` line naming the Question to the design team"
+        )
+    return asked
 
 
 def _claimed_writes(report: Path) -> list[str]:
@@ -687,8 +907,12 @@ def check(report: Path) -> list[str]:
         counts[outcome["outcome"]] = counts.get(outcome["outcome"], 0) + 1
     names = pass_summary.ROW_OUTCOMES if found["kind"] == "row" else pass_summary.ITEM_OUTCOMES
     lines = [f"unit {found['unit']}: {found['kind']}s {len(found['outcomes'])}, "
-             + ", ".join(f"{name} {counts.get(name, 0)}" for name in names)]
+             + ", ".join(f"{name} {counts.get(name, 0)}" for name in names)
+             + (f", asked of the design team {len(found['asked'])}" if found["kind"] == "row" else "")]
     if found["kind"] == "row":
+        _claimed_writes(report)
+        written = _report_counts(report)
+        _hold_question_counts(report, found["file"], found["questions"], written)
         subject_of = {row["key"]: row["row"]["subject"] for row in found["file"]["rows"]}
         sheets: list[dict] = []
         pairs: list[str] = []
@@ -714,12 +938,33 @@ def check(report: Path) -> list[str]:
             lines.append("verify sheets (0): none; the manual claims below go in a verify_unit call of their own")
         else:
             claimed = _claimed_writes(report)
-            if claimed:
+            questions = found["questions"]
+            if questions["raised"] or questions["replied"] or questions["linked"]:
+                # The unit's only writes are Questions and their citations on its rows, which a
+                # verify_unit call with no sheet finds back by id.
+                barred = [claim for claim in claimed if claim.split()[0] in ("created", "updated")]
+                if barred:
+                    raise PlanError(
+                        f"{report}: every row reads removed or not found, which writes only Questions and "
+                        f"their citations on rows, and the report reads {', '.join(barred)}; no verify_unit "
+                        f"call could find those writes back"
+                    )
+                # Each Question's citation on a row is a write the report counts.
+                cited = sum(len(subjects) for subjects in questions["linked"].values())
+                if written["sent"] < cited or written["landed"] < cited or written["landed"] > written["sent"]:
+                    raise PlanError(
+                        f"{report} reads sent {written['sent']} and landed {written['landed']}, and its "
+                        f"`questions linked:` line names {cited} citations of a Question on a row, each a write "
+                        f"sent and landed"
+                    )
+                lines.append("verify sheets (0): none; the Question claims go in a verify_unit call of their own")
+            elif claimed:
                 raise PlanError(
                     f"{report}: every row reads removed or not found, which write nothing, and the report "
                     f"reads {', '.join(claimed)}; no verify_unit call could find those writes back"
                 )
-            lines.append("verify sheets (0): none; the unit wrote nothing, so no verify_unit call")
+            else:
+                lines.append("verify sheets (0): none; the unit wrote nothing, so no verify_unit call")
         if manual:
             lines.append(f"verify manual ({len(manual)}): {json.dumps(manual)}")
         lines.extend(pairs)
@@ -751,7 +996,7 @@ def _sheet_outcomes(folder: Path, sheet_units: list[dict]) -> dict[str, dict]:
             continue
         result = unit_outcomes(folder / plan_inventory.REPORTS_FOLDER / f"{unit['id']}.md")
         for outcome in result["outcomes"]:
-            found[outcome["key"]] = outcome
+            found[outcome["key"]] = dict(outcome, asked=result["asked"].get(outcome["key"]), unit=unit["id"])
     return found
 
 
@@ -803,12 +1048,21 @@ def _selection(folder: Path, run: dict, plan_doc: dict, sheet_units: list[dict])
     retire: list[dict] = []
     his: dict[str, str] = {}
     kept: dict[str, str] = {}
+    # Each item with a row read removed with no note, and the titles of the Questions about it.
+    asked: dict[str, list[str]] = {}
     for subject, rows in items.items():
         read = [outcome["outcome"] for _unit, _row, outcome in rows]
         # A row on a sheet the recheck could not confirm holds the item back before anything else:
         # nothing that depends on that sheet is retired.
         if UNRESOLVED in read:
             his[subject] = "a row on a sheet the recheck could not confirm"
+            continue
+        # A row the new drawings drop with nothing on them saying so is asked of the design team,
+        # and its item stays on his list until he retires it: the plan he approved retires only the
+        # removals the new drawings show.
+        titles = list(dict.fromkeys(o["asked"]["title"] for _unit, _row, o in rows if o.get("asked")))
+        if titles:
+            asked[subject] = titles
             continue
         if "not found" in read:
             his[subject] = "a row not found"
@@ -828,6 +1082,9 @@ def _selection(folder: Path, run: dict, plan_doc: dict, sheet_units: list[dict])
             if "section" in place:
                 source = {"kind": "spec-section", "specSection": place["section"], "fileId": place["fileId"],
                           "pageInPdf": place["pageInPdf"]}
+            elif place["sheet"] is None:
+                # A page with no sheet number, such as an addendum's: cited as that page of its file.
+                source = {"kind": "document-page", "fileId": place["fileId"], "pageInPdf": place["pageInPdf"]}
             else:
                 source = {"kind": "sheet-region" if shown["bboxPts"] else "sheet", **place}
             if shown["bboxPts"]:
@@ -853,7 +1110,7 @@ def _selection(folder: Path, run: dict, plan_doc: dict, sheet_units: list[dict])
             "rows": [row["key"] for _unit, row, _outcome in rows],
             "oldPages": [row["row"]["old"] for _unit, row, _outcome in rows if row["row"].get("old")],
         })
-    return {"retire": retire, "his": his, "kept": kept, "items": items, "outcomes": outcomes, "after": after,
+    return {"retire": retire, "his": his, "kept": kept, "asked": asked, "items": items, "outcomes": outcomes, "after": after,
             "keptOnSet": sum(1 for why in kept.values() if why == "cited on another page of the current set"),
             "unanswered": unanswered}
 
@@ -909,6 +1166,7 @@ def retire(folder: Path, plan_path: Path) -> str:
     return (
         f"wrote {folder / READ_PLAN} and {folder / FOLDER / PLAN_FILE}: window r, items to retire "
         f"{len(chosen['retire'])} in {len(units)} units, items his to settle {len(chosen['his'])}, items "
+        f"held on a Question to the design team {len(chosen['asked'])}, items "
         f"kept on a current page {len(chosen['kept'])}, of them cited on another page of the current set "
         f"{chosen['keptOnSet']}, passes {passes}"
         + (f"; rows-after rows with no itemOnCurrentPage answer {chosen['unanswered']}, each kept off "
@@ -968,6 +1226,7 @@ CATEGORIES = (
     ("removed", "rows removed"),
     ("left", "rows left for you"),
     ("unresolved", "rows on a sheet the recheck could not confirm"),
+    ("asked", "rows read removed with no note, asked of the design team"),
     ("kept", "rows read removed, the item kept on a current page"),
     ("held", "rows read removed, the item on your list"),
     ("refused", "rows read removed, the retire refused"),
@@ -983,7 +1242,7 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
     sheet_units = _sheet_units_from_disk(folder, state)
     names = _package_names(folder)
     chosen = _selection(folder, run, plan_doc, sheet_units) if sheet_units else {
-        "items": {}, "outcomes": {}, "his": {}, "kept": {}, "after": [], "retire": []}
+        "items": {}, "outcomes": {}, "his": {}, "kept": {}, "asked": {}, "after": [], "retire": []}
     retired: dict[str, str] = {}
     refused: dict[str, str] = {}
     # A retire unit whose two reads both failed their check is skipped: its report is never read,
@@ -1017,6 +1276,8 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
             return "left"
         if found == UNRESOLVED:
             return "unresolved"
+        if outcome.get("asked"):
+            return "asked"
         subject = row["subject"]
         if subject in unconfirmed:
             return "unconfirmed"
@@ -1024,7 +1285,8 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
             return "removed"
         if subject in refused:
             return "refused"
-        if subject in chosen["his"]:
+        # A row read removed with a note whose item another row's Question holds on his list.
+        if subject in chosen["his"] or subject in chosen["asked"]:
             return "held"
         return "kept"
 
@@ -1034,6 +1296,10 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
     by_package: dict[str | None, dict[str, int]] = {}
     over: dict[str, int] = {key: 0 for key, _ in CATEGORIES}
     named: list[str] = []
+    asked_named: list[str] = []
+    # Each item's Questions about its removal, by id, with the unit that asked and the title.
+    asked_by_item: dict[str, dict[str, tuple[str, str, str]]] = {}
+    name_of: dict[str, str] = {}
     still_open: list[str] = []
     # A manual row's key adds its section; a sheet row's reads as it did before the manual rows.
     def open_key(r: dict) -> tuple:
@@ -1078,6 +1344,21 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
                 f"retire not confirmed: {name} {where}: read removed; I could not confirm the retire, so "
                 f"check whether it is retired; {in_packages}"
             )
+        elif cat == "asked":
+            ask = outcome["asked"]
+            shows = f"the new {on} no longer shows it" if row.get("new") else f"{plan_doc['label']} no longer prints {on}"
+            done = {
+                "raised": f"I raised the Question {json.dumps(ask['title'])} to ask the design team to confirm the removal.",
+                "linked": f"I put it on the Question {json.dumps(ask['title'])}, already on the project.",
+                "closed": (f"I put it on the Question {json.dumps(ask['title'])}, already on the project and closed; "
+                           f"check whether its answer settles the item."),
+            }[ask["how"]]
+            asked_named.append(
+                f"asked: {name} {where}: {shows} and nothing on the new drawings says it was removed. {done} "
+                f"The item stays on the list; retire it on the site or tell me to once the design team answers; {in_packages}"
+            )
+            asked_by_item.setdefault(row["subject"], {}).setdefault(ask["question"], (outcome["unit"], ask["title"], ask["how"]))
+            name_of[row["subject"]] = name
         elif cat == "removed":
             gone = f"no longer on {on}" if row.get("new") else f"which {plan_doc['label']} no longer prints"
             named.append(f"removed: {name} {where}, {gone}, shown on {outcome['page']}; {in_packages}")
@@ -1132,6 +1413,21 @@ def report_lines(folder: Path, plan_path: Path) -> list[str]:
     )
     lines.append("over the project, each row once: " + ", ".join(f"{label} {over[key]}" for key, label in CATEGORIES))
     lines.extend(named)
+    lines.extend(asked_named)
+    # The pass each unit last ran in. The units of one pass run one after another, so a later one's
+    # read of the Questions just before it asks finds an earlier one's: two Questions on one item from
+    # one pass are two changes. Passes run at the same time, so two units of two passes can each
+    # raise a Question about one change before either sees the other's.
+    pass_of: dict[str, str] = {}
+    for line in plan_inventory.ledger_whole_lines(folder / plan_inventory.LEDGER_FILE):
+        dispatched = _DISPATCH_R_RE.match(line.strip())
+        if dispatched:
+            pass_of[dispatched.group(2)] = dispatched.group(1)
+    for subject, questions in asked_by_item.items():
+        raised = [(unit, title) for unit, title, how in questions.values() if how == "raised"]
+        if len({pass_of.get(unit, unit) for unit, _title in raised}) > 1:
+            titles = " and ".join(json.dumps(title) for _unit, title in raised)
+            lines.append(f"may be the same Question twice: {titles}, both on {name_of[subject]}")
     lines.extend(still_open)
     return lines
 
