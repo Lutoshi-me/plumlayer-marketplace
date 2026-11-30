@@ -133,13 +133,14 @@ them is ever trimmed.
    they name the same line. Where no line of the page's read carries the row, cite the sheet with no
    box and name it on your `anomalies:` line as `<sheet> p<page> no box: <the rows>, <why no line
    carries them>, run only`. The same holds for a Question's box. A row you create or cite off a
-   page of the manual cites its spec section with a box around the paragraph you read it from,
+   page of the manual cites its spec section with a box around each paragraph a fact it carries
+   rests on, one citation per paragraph on the page that prints it, as reader mandate 2 says,
    built from that page's `get_page_text` entries and sent with `frame: "page-points"`, in the
    two shapes reader mandate 2 gives for a spec section; the box runs over every line of the
    paragraph. You read a manual page as text, `get_page_text(fileId, pageInPdf, form: "text",
    repeated: "omit")`, paging with `offset: nextOffset` until the page comes back whole, which
    carries no box and leaves out the header and footer the manual prints on every page: line `i` of
-   that read is line `i` of the page in lines, so take the paragraph's boxes with one
+   that read is line `i` of the page in lines, so take each cited paragraph's boxes with one
    `get_page_text(fileId, pageInPdf, form: "lines", repeated: "omit", offset: <its first line>,
    limit: <its line count>)`, and check those lines' words are the ones you read before you build
    the box. Where they differ, the page changed since your read: read it again in text and take

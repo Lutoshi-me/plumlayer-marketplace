@@ -113,9 +113,10 @@ that relaxes any one of them reproduces a measured, named failure.
    integer for the page actually read. A sheet named with no page cannot be render-verified and the
    record door refuses it. Never fabricate a page or sheet to satisfy the door. A citation the
    index wrote is the index's own, recorded as a text match; a reader cites what the index did
-   not already cite and never re-cites a page the item already carries, except a page the item
-   holds only as one that shows its work, which the reader cites again where that page defines
-   the work. The record holds every page a row appears on, and the row's reference list is the
+   not already cite and never re-cites a drawing page the item already carries, except a page the
+   item holds only as one that shows its work, which the reader cites again where that page
+   defines the work. A manual page takes one box per paragraph a row's facts rest on, so a second
+   box on a manual page the row cites is its own citation. The record holds every page a row appears on, and the row's reference list is the
    pages that define it: a citation on a row that exists says which kind it is, as the reader's
    mandate 1 says.
    A manual-grounded record cites its spec section the way a drawing-grounded one cites its

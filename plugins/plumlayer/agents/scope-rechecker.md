@@ -139,14 +139,16 @@ file of the new manual not read yet.
 
 1. Read the item as step 1 says, then the page it cited: `get_page_text(projectId, fileId: <old
    fileId>, pageNum: <old page>, form: "lines")`. Those words are what you look for.
-2. Where the section is reprinted, read its pages in the new manual with `get_page_text` on each
-   file and page range `newPages` names, walked on `nextOffset`, and give the row its outcome as
-   step 4 says, on the new manual's page. Recited: `cite_source` with `kind: "spec-section"`, the
-   section's number as `specSection`, and the `fileId` and `pageInPdf` you read it on, with
-   `bboxPts` and `frame: "page-points"` around the paragraph that carries it, the lowest `x0` and
-   `y0` to the highest `x1` and `y1` of its entries (a manual page most often comes back one
-   entry per word), or with no box where no entry of the read carries it, and never `shownOnly`,
-   since a manual page is never one. Updated: the field written as step 4 says, cited
+2. Where the section is reprinted, read its pages in the new manual with `get_page_text` in the
+   `text` form on each file and page range `newPages` names, walked on `nextOffset`, and give the
+   row its outcome as step 4 says, on the new manual's page. Recited: `cite_source` with `kind:
+   "spec-section"`, the section's number as `specSection`, and the `fileId` and `pageInPdf` you
+   read it on, with `bboxPts` and `frame: "page-points"` around each paragraph a fact of the row
+   rests on, one citation per paragraph as reader mandate 2 says, the lowest `x0` and `y0` to the
+   highest `x1` and `y1` of that paragraph's lines, read with one `get_page_text(... form:
+   "lines", offset: <its first line>, limit: <its line count>)` with the same `repeated` value as
+   your `text` read, and never the whole page in that form, or with no box where no line of the read carries it, and never `shownOnly`, since a
+   manual page is never one. Updated: the field written as step 4 says, cited
    the same way. Removed: the new manual's page that shows the work gone, such as the paragraph
    that no longer lists it.
 3. Where the section is not printed, not in the manual or not read yet, or the reprinted section

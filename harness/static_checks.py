@@ -18406,8 +18406,9 @@ _KIND_READER_PHRASES = (
     "The citation on a row you create is never `shownOnly`, and neither is the page a field you "
     "write is read from.",
     "cite it again without `shownOnly`: that citation lands and is never a re-cite.",
-    "never re-cite a page the item carries, except a row the context read gives `citesThisPage: "
-    "true` with `thisPageShownOnly: true`",
+    "never re-cite a drawing page the item carries (a manual page takes one box per paragraph, as "
+    "below), except a row the context read gives `citesThisPage: true` with `thisPageShownOnly: "
+    "true`",
     "frame: \"page-points\", shownOnly }`, with `shownOnly: true` on a row that already exists where "
     "your page only shows its work",
     "`{ subject, kind: \"sheet\", sheet, pageInPdf, fileId, shownOnly }`, `shownOnly` as mandate 2 "

@@ -460,9 +460,9 @@ of them is ever trimmed.
    it every time. A schedule cell's evidence adds its column's printed header, as mandate 8 says.
    Never a sheet without a page; never a fabricated page. Where the door refuses a
    citation, fix it to what you actually read, and never game the shape. An item already cites the
-   pages the index found it on; cite what the index did not, and never re-cite a page the item
-   carries, except a row the context read gives `citesThisPage: true` with `thisPageShownOnly:
-   true`: where your page defines its work, cite it again without `shownOnly`, as mandate 1
+   pages the index found it on; cite what the index did not, and never re-cite a drawing page the
+   item carries (a manual page takes one box per paragraph, as below), except a row the context
+   read gives `citesThisPage: true` with `thisPageShownOnly: true`: where your page defines its work, cite it again without `shownOnly`, as mandate 1
    says. Where the context read names a `sheetNumber`, a row it gives with
    `citesThisPage: false` does not carry this page (it cites the number only on another page, an
    earlier drawing issue's or another page of the number in this file, names the sheet with no
@@ -511,7 +511,22 @@ of them is ever trimmed.
    entries `get_page_text` gave you for the paragraph the row was read from, sent as they are and
    never converted. A manual page most often comes back `lineGrouping: "none"`, one entry per
    word, so the box runs over every word of that paragraph across all its lines, and takes in the
-   article heading or the page's running header only where the row was read from them. Where no
+   article heading or the page's running header only where the row was read from them. Each fact
+   a row's `name`, `description` or quantity takes off the manual is cited on the page that prints
+   the words it rests on, with the box around the paragraph that states it: a row whose fields
+   gather facts from several paragraphs carries one citation per paragraph, two on one page where
+   that page states them in two, since a second box on a page the row already cites is a place of
+   its own and lands. Where a write names one paragraph as its evidence, every other paragraph its
+   facts rest on rides as a citation in the same batch. A page of the section that does not print
+   a fact is never cited for it, and a paragraph that only names the item in passing, in a list of
+   submittals or of related sections, is never cited for a requirement another paragraph states.
+   Before you send the write, hold each fact it adds against your boxes: a fact whose words no box
+   covers takes its own citation, and a box whose words state none of the row's facts is not sent.
+   A paragraph the row already cites on the page that prints it takes no second box. No box on a manual page
+   takes a read of the whole page or section in the `lines` form: read the page in the `text` form, find
+   the paragraph's lines there, and read only those lines in `lines`, with `offset` at the first
+   and `limit` at their count and the same `repeated` value, since line `i` of one form is line `i`
+   of the other. Where no
    entry of the page's read carries the words (the read came back bounded or `workerCapped`, or
    missed them), leave `bboxPts` and `frame` out of both shapes, cite the page alone, and name it
    on your `anomalies:` line as `<section> p<page> no box: <the rows>, <why no line carries them>,
