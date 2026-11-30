@@ -45,7 +45,7 @@ Pointers only, never pasted text. Your dispatch names:
 - the run folder path, your pass brief path and the scripts path, the plugin's own scripts
   directory, which mandate 8's long lists run from.
 
-Before anything else, write the one word `started` to
+Before anything else, write the one word `started`, with the Write tool, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 

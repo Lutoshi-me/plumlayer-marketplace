@@ -49,7 +49,7 @@ Pointers only, never pasted text:
 - `Reader definition:`, the full path of `agents/scope-reader.md`;
 - `Run folder:`, where you write your report, `<run folder>/reports/<unit id>.md`.
 
-Before anything else, write the one word `started` to
+Before anything else, write the one word `started`, with the Write tool, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 

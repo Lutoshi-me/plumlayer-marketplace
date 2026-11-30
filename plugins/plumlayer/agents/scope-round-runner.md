@@ -73,7 +73,8 @@ copy.
    the scheme alone: each new item is `scopeItem:<unit id>-` followed by 1, 2, 3, the unit id the
    one its reader's dispatch names on its `New items:` line. The brief never lists a unit id: a
    reader handed every id of the pass numbered its rows under the next units' ids. Create
-   `<run folder>/trades/<pass-id>.txt` empty beside it if it is not already there, so the summary
+   `<run folder>/trades/<pass-id>.txt` empty beside it if it is not already there, with
+   `sh '<scripts path>/run.sh' files.py empty '<run folder>/trades/<pass-id>.txt'`, so the summary
    script finds it even when the pass stops before any unit verifies. That is the whole of what you
    write before your first unit, and the brief is the whole of what a reader opens off disk.
    The mandates are not in the brief. They live in the `scope-vocabulary-reader`, `scope-reader`
@@ -133,8 +134,8 @@ copy.
    among them, append `note <window> <pass> <unit> deviation <sheet> blocked: <tool> <class>, read <k>`,
    which spends nothing, and go straight to your summary, which names it on `stopped:`. Before every read after
    a unit's first, rename `<run folder>/reports/<unit id>.md`, where it is there, to
-   `<run folder>/reports/<unit id>.read-<k>.md`, `<k>` the attempt number of the read that wrote
-   it, so the next report does not overwrite it; a report already renamed is left as it is, and nothing is ever renamed onto a
+   `<run folder>/reports/<unit id>.read-<k>.md` with `sh '<scripts path>/run.sh' files.py move '<from>' '<to>'`, `<k>` the attempt
+   number of the read that wrote it, so the next report does not overwrite it; a report already renamed is left as it is, and nothing is ever renamed onto a
    file already there. Where `<unit id>.read-<k>.md` is already there, as when a runner stopped
    after the rename and before the dispatch and the pass was sent again, leave both files as they
    are and go on. In windows 1, 2 and 3, also write the work the new read owes, with the
@@ -466,7 +467,8 @@ copy.
    that a check of yours did not confirm, and no line is ever taken off the ledger.
 
    Also append the kinds off the unit's `definitions kinds added:` line, one per line, to
-   `<run folder>/kinds/<pass-id>.txt`, creating the folder the first time it is needed. Where that
+   `<run folder>/kinds/<pass-id>.txt`, with `sh '<scripts path>/run.sh' files.py append '<that file>'` and the lines in a quoted heredoc (`<<'EOF'`),
+   which makes the folder the first time it is needed. Where that
    line reads "none", write nothing. This is what lets the window boundary find every kind a reader
    named without holding any of them itself.
 
@@ -520,8 +522,9 @@ copy.
    counts once, and the trades command run twice with one set changes nothing.
 4. **Write the unit's names off the record, then match them by script.** Right after a unit's
    `verified` line reading `result ok`, append one line per subject in that unit's `verify_unit`
-   answer, every page of it, to `<run folder>/names/<pass-id>.txt`, creating the folder the first
-   time it is needed, in one append:
+   answer, every page of it, to `<run folder>/names/<pass-id>.txt` in one
+   `sh '<scripts path>/run.sh' files.py append '<that file>'`, the lines in a quoted heredoc (`<<'EOF'`), which makes the folder the
+   first time it is needed:
    `<unit id>` a tab `<subject>` a tab `<name>`, the name exactly as the answer gives it (a null
    name written as an empty field). Where the answer lists no subject, append one line
    `<unit id>` a tab `none`. These names are the record's, never a reader's report's, and the
@@ -728,7 +731,7 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   definition path, the scripts path and `Review: <its unit id less s-1>`; its `purpose` reads
   `write the <package name> standard lines`. The skill's dispatch blocks show each.
   Right before each dispatch, after its `dispatch` line, note the time you dispatch it: run
-  `date -u +%Y-%m-%dT%H:%M:%SZ > '<run folder>/reports/<unit id>.read-<k>.dispatched'` with the
+  `sh '<scripts path>/run.sh' files.py time '<run folder>/reports/<unit id>.read-<k>.dispatched'` with the
   Bash tool, single quoted, `<k>` the dispatch's `Read:` number. It writes over an earlier file,
   so each dispatch carries its own time, which the check below reads, a resume included.
 - **Verify against the pages the review opened.** The reviewer names every page it opened on its

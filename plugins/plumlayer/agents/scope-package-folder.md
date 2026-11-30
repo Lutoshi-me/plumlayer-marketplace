@@ -29,8 +29,8 @@ Pointers only, never pasted text: the project id, the mode (`fold` or `recheck`)
 path and the plugin root, the plugin's own directory. Under the run folder:
 
 - `run.json` says whether this pass reads a set or an addendum, on its `issue` field.
-- `plan/packages.json` is the package list the scope run copied at its stage 2, read only with a
-  local command that prints each package's `id`, `name`, `tradeCode`, `codes` and
+- `plan/packages.json` is the package list the scope run copied at its stage 2, read only with
+  `files.py packages` below, which prints each package's `id`, `name`, `tradeCode`, `codes` and
   `manualSections`, never into your context whole.
 - `plan/packages-at-fold.json` is the package list as your fold found it, written by fold mode's
   step 1 on its first start, before any act, and read the same way. Windows 1 and 2 can make
@@ -41,6 +41,14 @@ path and the plugin root, the plugin's own directory. Under the run folder:
   append only acts it does not carry, as fold mode's step 1 says.
 - `ledger.md` is the run ledger, which you append to once, at the end of fold mode, and never read
   beyond one local filter for its `phase: packages folded` line.
+
+Every file step here is one of Plumlayer's own, run with the Bash tool, single quoted, the plugin
+root written out. Add lines to a file, the report and `trades/fold.txt` included, with
+`sh '<plugin root>/scripts/run.sh' files.py append '<file>'` and the lines in a quoted heredoc (`<<'EOF'`). Copy a file with
+`sh '<plugin root>/scripts/run.sh' files.py copy '<from>' '<to>'`, make a file empty with
+`sh '<plugin root>/scripts/run.sh' files.py empty '<file>'`, and read a package list file with
+`sh '<plugin root>/scripts/run.sh' files.py packages '<file>'`, which prints its package count and then one
+line per package. Write a whole file with the Write tool.
 
 Under the plugin root, `agents/orientation.md` step 8 draws what a package is and carries the
 default carries named below, and the plugin's fold report script, `fold_report.py`, prints your hand-back.
@@ -93,14 +101,14 @@ why we need the answer.
    says. Read `solicitation_list_packages(projectId)` and keep its package count for your
    hand-back's `before`. Where `<run folder>/reports/fold.md` is not there, this is the fold's
    first start: write that answer to `<run folder>/plan/packages-at-fold.json`. Where it came
-   back saved to a file, copy that file there with one local command; otherwise write its
-   `packages` array there as it came back, every package's `id`, `name`, `tradeCode`, `codes` and
-   `manualSections` included. Then run the local command above over the new file: its package
+   back saved to a file, copy that file there with `files.py copy`; otherwise write its
+   `packages` array there with the Write tool as it came back, every package's `id`, `name`, `tradeCode`, `codes` and
+   `manualSections` included. Then run `files.py packages` over the new file: its package
    count and its ids must equal the answer's. Then make the report:
-   create it empty now, before any act, so a fold that folds nothing still hands back. Where the
+   create it empty now with `files.py empty`, before any act, so a fold that folds nothing still hands back. Where the
    report was already there, a fold sent before stopped partway, perhaps after an act's call
    landed and before its line was written.
-   Compare that package list with `plan/packages-at-fold.json`, by the local command above, and
+   Compare that package list with `plan/packages-at-fold.json`, by `files.py packages`, and
    with the report's lines. For each package that no line names yet, append the line its act
    takes, one line for each act, naming every package that act touched:
    - A package of the file gone from the live list: a `folded:` line where its `tradeCode` now

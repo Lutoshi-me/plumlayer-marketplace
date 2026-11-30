@@ -36,7 +36,7 @@ Pointers only, never pasted text. Your dispatch names:
   agent definition whose mandates you work under. The manual reader's definition,
   `scope-manual-reader.md`, sits in the same folder, and the scripts in `../scripts` beside it.
 
-Before anything else, write the one word `started` to
+Before anything else, write the one word `started`, with the Write tool, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there. Write that file with the Write tool.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier

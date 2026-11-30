@@ -47,7 +47,9 @@ number too: step 8 is the package split, and its sub-step 6 places a section on 
 Pointers only: the project id, the project folder `<runs root>/<projectId>/`, where `<runs root>`
 is `~/.plumlayer/runs` with the home directory written out, named for the project id and never for
 the project's name, so two projects of one name never write over each other's packet or summary,
-and the path your summary goes to. If the project folder does not exist, make it.
+the path your summary goes to, and the plugin root, the plugin's own directory. If the project
+folder does not exist, make it with `sh '<plugin root>/scripts/run.sh' files.py folder '<project folder>'`,
+run with the Bash tool, single quoted, the plugin root written out.
 
 ## When a call is refused
 
@@ -533,7 +535,8 @@ that file, outside the last case below.
 
 Once step 7 is done, since the split reads the facts step 6 recorded, make its split folder,
 `<project folder>/split/<stamp>/`, `<stamp>` the time you make it, `YYYYMMDD-HHMMSS` as
-`date +%Y%m%d-%H%M%S` prints it, so no file an earlier run left is read as this run's. Then
+`date +%Y%m%d-%H%M%S` prints it, with `sh '<plugin root>/scripts/run.sh' files.py folder '<split folder>'`, so
+no file an earlier run left is read as this run's. Then
 dispatch the package split twice, each a fresh agent, one after the other: first with
 `Steps: draft.`, which reads the manual's sections through its manual readers and writes the
 draft to `draft.md` in the split folder, and once that has returned, with `Steps: create.`, which
@@ -551,7 +554,7 @@ Wait by ending the turn and nothing else.
 ```text
 subagent_type: plumlayer:package-split
 run_in_background: false
-Project: <projectId>. Project folder: <project folder>.
+Project: <projectId>. Project folder: <project folder>. Plugin root: <plugin root>.
 Steps: <draft. or create.>
 Split folder: <project folder>/split/<stamp>/.
 Refused so far: <each call on the list "When a call is refused" defines, as it stands now, its verb and what it was for, one per line, or "none">.
@@ -637,8 +640,9 @@ recorded as an entry, never stored as truth. Sections, in order:
    catalog trades it buys, and the manual sections it buys, per package; then the manual sections
    on no package with each one's reason, or the "spec reading hasn't run for this project" note
    when step 8 created none. Where step 8 ran in its own agent and `packages-section.md` is in
-   its split folder, this section is that file: append it to the packet with Bash (`cat`), never
-   read it into your context, and open the section with the line
+   its split folder, this section is that file: append it to the packet with
+   `sh '<plugin root>/scripts/run.sh' files.py append '<the packet>' --from '<split folder>/packages-section.md'`,
+   never read it into your context, and open the section with the line
    `from the package split's packages-section.md`. Where that file is not there, as after its
    write was refused or a second miss, write this section from the split lines that came back
    and the `solicitation_list_packages` read step 8 took, and open it with the line

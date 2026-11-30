@@ -213,8 +213,9 @@ it pre-decides what a tag means on this project's sheets. Every project's legend
    means there are more, and you call
    again with `offset: nextOffset` until it is absent. `regionSpanCount` is the whole census size,
    so you know when you hold all of it. Pass `region: [x0, y0, x1, y1]` in PDF points to census
-   one area of the sheet. Write the pages to a local file and filter and tally them with a small
-   script rather than reading spans one by one. The census is your completeness backstop: it is how you
+   one area of the sheet. Write the pages with the Write tool to a file in
+   `~/.plumlayer/runs/<projectId>/takeoff/`, the home directory written out, and filter and tally
+   them with a small script rather than reading spans one by one. The census is your completeness backstop: it is how you
    know there are 47 candidate tokens, so a count of 41 means six were judged out, not missed.
    A page without a text layer is read by OCR and `textSource` says so; spans are empty only when
    `textSource` is `none`. When `textSource` is `none`, the census is unavailable, your count comes

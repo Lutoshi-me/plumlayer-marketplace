@@ -63,7 +63,7 @@ subagent_type: plumlayer:delivery-sizer
 run_in_background: false
 Project: <projectId>. Mode: <plan or carry>.
 Delivery: <deliveryId>, label <issue label>.
-Plan file: <upload folder>/plan.md.
+Plan file: <upload folder>/plan.md. Plugin root: <plugin root>.
 Change: <in plan mode, the estimator's words exactly as he wrote them; otherwise "none">.
 Open Questions: <in plan mode, the openCount you took right before step 9's recording call, or "not given" where you no longer hold it; otherwise "none">.
 Size the delivery as your definition says, write the plan file, then return your summary.
@@ -88,8 +88,9 @@ to step 9b; step 10 says no scope pass is planned until he asks for one.
 
 ## 4. Put the plan to him
 
-Append the shown line to the plan file with a local command, such as
-`printf 'status: shown %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> <plan file>`, then put the plan
+Append the shown line, `status: shown <time>`, the time as `date -u +%Y-%m-%dT%H:%M:%SZ` prints
+it, to the plan file with `sh '<plugin root>/scripts/run.sh' files.py append '<plan file>'` and the line
+in a quoted heredoc (`<<'EOF'`), then put the plan
 to the user off the summary.
 
 <!-- user-facing -->
@@ -147,7 +148,7 @@ manual among them, retiring the rows the new set shows removed. Approve it, chan
 
 Take his answer in his words, and note the time of it with `date -u +%Y-%m-%dT%H:%M:%SZ`.
 
-- Approve. Append `status: approved <time> "<his words>"` to the plan file, then dispatch the
+- Approve. Append `status: approved <time> "<his words>"` to the plan file the same way, then dispatch the
   sizer in carry mode with `Change: none`. Read its summary, the `carried:` line, and say the
   result in one line: "I carried 512 references forward onto Bulletin 3's sheets, each written as
   yours." Where it reads `stopped:`, say why in one sentence, and that nothing further was carried.
@@ -160,7 +161,7 @@ Take his answer in his words, and note the time of it with `date -u +%Y-%m-%dT%H
 - Any other change ("re-read A-001 too", "leave the carry out"). Dispatch plan mode again with
   `Change: "<his words exactly>"`. The sizer applies it or names it as not applied, with why; go
   back to step 4, and name each change not applied, with its reason.
-- Stop. Append `status: stopped <time> "<his words>"` to the plan file. Carry nothing, and plan no
+- Stop. Append `status: stopped <time> "<his words>"` to the plan file the same way. Carry nothing, and plan no
   pass. Step 9b still runs: say in one line that you carried nothing and planned no pass, and that
   you are re-reading the open Questions against the new sheets. Step 10 says no scope pass is
   planned until he asks for one.

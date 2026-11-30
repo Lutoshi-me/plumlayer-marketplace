@@ -52,10 +52,10 @@ Rows to: <rows-before or rows-after>.
 2. Only where Rows to: reads rows-before: call list_files(projectId: "<projectId>") and put the
    response at `<run folder>/recheck/files.json`, then solicitation_list_packages(projectId:
    "<projectId>") and put it at `<run folder>/recheck/packages.json`.
-3. Where a call's result came back as a path to a file on disk, copy that file into place with the
-   Bash tool. Copy it. Never retype it: a model retyping a grounded read is an unrecorded rewrite
+3. Where a call's result came back as a path to a file on disk, copy that file into place with
+   `sh '<plugin root>/scripts/run.sh' files.py copy '<that file>' '<its place>'`, the plugin root written out. Copy it. Never retype it: a model retyping a grounded read is an unrecorded rewrite
    of it. Where a call's result came back inline instead, write the whole response object to the
-   same place yourself, as JSON, and say so in your returned line.
+   same place yourself with the Write tool, as JSON, and say so in your returned line.
 4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for each
    file. No account of what the rows are, no subjects, no sheet numbers.
 5. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or Plumlayer

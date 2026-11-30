@@ -20,6 +20,7 @@ names, wherever they are.
 """
 
 import os
+import posixpath
 import runpy
 import sys
 
@@ -84,7 +85,49 @@ def _network(path) -> bool:
             return True
         return not (rest[:4] in ("\\\\?\\", "\\\\.\\", "\\??\\") and len(rest) > 5 and rest[5] == ":"
                     and rest[4].isalpha())
-    return path.startswith(("\\\\", "//", "\\/", "/\\"))
+    if path.startswith(("\\\\", "//", "\\/", "/\\")):
+        return True
+    return _reaches_net(path)
+
+
+_NET = ("/net", "/network")
+_lstat, _readlink = os.lstat, os.readlink  # taken before _fence_lookups wraps them
+
+
+def _reaches_net(path: str) -> bool:
+    """A Mac, and some Linux computers, mount another computer on its first look under `/net`
+    (`/Network` on a Mac), and that look asks the internet for the computer's name. A link can lead
+    there from anywhere (on a Mac `/Volumes/Macintosh HD` leads to `/`), so the path is followed one
+    part at a time, each link read before it is followed, and refused before any part under `/net`
+    is looked at."""
+    pending = [p for p in (path if path.startswith("/") else posixpath.join(os.getcwd(), path)).split("/")]
+    resolved, hops = "/", 0
+    while pending:
+        part = pending.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            resolved = posixpath.dirname(resolved)
+            continue
+        if resolved.lower() in _NET:
+            return True
+        candidate = posixpath.join(resolved, part)
+        try:
+            mode = _lstat(candidate).st_mode
+        except OSError:
+            resolved = candidate
+            continue
+        if (mode & 0o170000) == 0o120000:
+            hops += 1
+            if hops > 40:
+                return True
+            target = _readlink(candidate)
+            pending = target.split("/") + pending
+            if target.startswith("/"):
+                resolved = "/"
+            continue
+        resolved = candidate
+    return resolved.lower() in _NET
 
 
 _LOOKUPS = ("stat", "lstat", "access", "exists", "lexists", "isfile", "isdir", "islink", "isjunction",

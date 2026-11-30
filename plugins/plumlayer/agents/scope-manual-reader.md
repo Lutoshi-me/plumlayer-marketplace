@@ -38,7 +38,7 @@ Pointers only, never pasted text. Your dispatch names:
 - the run folder path, your pass brief path, the reader definition path, the `scope-reader`
   agent definition, and the reviewer definition path, the `scope-reviewer` agent definition.
 
-Before anything else, write the one word `started` to
+Before anything else, write the one word `started`, with the Write tool, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there. Write that file with the Write tool.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier

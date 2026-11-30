@@ -266,7 +266,8 @@ explicitly requests it.
 ```
 
 **If they decline,** merge `{"instructions": {"scaffold": "declined"}}` into
-`~/.plumlayer/operator.json`, preserving every other field already there. If the file doesn't exist
+`~/.plumlayer/operator.json` with the Write tool, the home directory written out, preserving
+every other field already there. If the file doesn't exist
 yet, write it fresh, carrying only `instructions.scaffold` and `_meta` (version 2), so the next
 setup does not offer it again either.
 <!-- user-facing -->

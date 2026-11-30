@@ -169,7 +169,8 @@ Jobs: <for set, each recognition jobId with the fileId of the drawing file it re
 Pages file: <for pages, the path and the lines <a>-<b>; otherwise "none">.
 Index pages: <for index, the fileId and page of each index page you know, or "none">.
 Since: <for a unit sent again, the time its first dispatch was sent; otherwise "none">.
-Upload folder: <path>. Report: <upload folder>/reports/<mode>[-<pages file name>-<a>-<b>].md.
+Upload folder: <path>. Plugin root: ${CLAUDE_PLUGIN_ROOT}.
+Report: <upload folder>/reports/<mode>[-<pages file name>-<a>-<b>].md.
 Check your unit as your definition says, write your report to that path, then return it.
 ```
 
@@ -316,16 +317,13 @@ Every file you upload in step 4 attaches to this one `deliveryId`.
 
 ## 4. Upload bytes
 
-**A single-file delivery** keeps the existing single-file verbs:
+**A single-file delivery** takes steps 1 and 2 of the bulk path below with its one filename, then
+the single-file record:
 
-1. `request_file_upload(projectId, filename)` → `{fileId, path, bucket, token, signedUrl}`. The server
-   creates `fileId` and the storage path; you never supply either.
-2. PUT the raw file bytes to `signedUrl` with a `Content-Type` header (the bytes never pass through a
-   tool call):
-   ```bash
-   curl -X PUT "$SIGNED_URL" -H "Content-Type: application/pdf" --data-binary @"$LOCAL_PDF_PATH"
-   ```
-3. `register_file(projectId, fileId, filename, contentType, deliveryId)`: always pass `deliveryId`
+1. `request_file_uploads(projectId, filenames: ["<filename>"])` → `{count, uploads}` with one
+   upload, and step 2 below sends its bytes. The server creates `fileId` and the storage path; you
+   never supply either.
+2. `register_file(projectId, fileId, filename, contentType, deliveryId)`: always pass `deliveryId`
    and leave `kind` out, so the server sorts the file by its page sizes (see "Wait for the sort"
    below). Pass `folder` when the file sat in a subfolder of the delivery (see "The sender's
    folders" below). The delivery makes chronology come from the delivery, not upload order. Idempotent: a
@@ -341,7 +339,8 @@ calls of at most 250:
    bucket, token, signedUrl}` per file, in the order you sent the filenames. All or nothing: a
    failed call returns nothing and nothing was uploaded, so send it again. The server creates every
    `fileId` and storage path; you never supply either.
-2. Write the returned answer to a local JSON file once, then PUT every file's bytes with one run
+2. Write the returned answer whole with the Write tool to the upload folder once, `uploads-1.json`
+   for the first call and `uploads-2.json` for the next, then PUT every file's bytes with one run
    of the plugin's upload script, which reads each `filename` and `signedUrl` back out of that
    file, so no signed URL is ever retyped by hand per file. Run it with the Bash tool, single
    quoted, with a timeout of ten minutes, `<plugin root>` the plugin directory `${CLAUDE_PLUGIN_ROOT}` names, written out:
@@ -364,8 +363,9 @@ calls of at most 250:
 
 **The sender's folders.** When the delivery came as a folder with subfolders, or as a zip, pass
 each file's `folder`: the folders above it inside the delivery, `/` between them, as the sender
-named them (`Combined`, `Disciplines/Architectural`). Unzip a zip into a scratch folder first and
-read the folders from inside it; when everything in it sits in one top folder, read from inside
+named them (`Combined`, `Disciplines/Architectural`). Unpack a zip into the upload folder's
+`unzipped/` first, with `sh '<plugin root>/scripts/run.sh' files.py unzip '<the zip>' '<upload folder>/unzipped'`,
+and read the folders from inside it; when everything in it sits in one top folder, read from inside
 that folder too, since it is the delivery itself. Leave `folder` out for a file at the top and for
 a delivery of loose files. The Documents page shows the set in those folders; `folder` changes
 nothing else, so never derive a file's discipline or kind from it. Leave out operating system
@@ -664,7 +664,7 @@ run against; reconciling first always reports the spec leg as not having run, ev
 disk the whole time.
 
 1. **File it as a document.** Run the same upload mechanics as step 4 for the manual PDF(s) step 2
-   identified: a single manual PDF uses `request_file_upload`, PUT the bytes to `signedUrl`, then
+   identified: a single manual PDF takes step 4's single-file path, then
    `register_file(projectId, fileId, filename, contentType, kind: "document", deliveryId)`; two or
    more (a folder-of-divisions manual) uses `request_file_uploads`, the same PUT loop, then
    `register_files(projectId, files, kind: "document", deliveryId)`, with the same

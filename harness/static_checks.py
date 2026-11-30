@@ -9757,7 +9757,7 @@ def check_drawing_issue_passes(plugin_path: Path, marketplace_root: Path) -> Res
         (runner_flat, "the runner", "sheets: [<the sheets on the reviewer's `pages opened:` line, at most 20>]"),
         (runner_flat, "the runner", "The sheets its `field updates:` line names never go into the call"),
         (runner_flat, "the runner", "is found back where it is found among the subjects citing one of those sheets, on its `manual updates:` line, or on its `field updates:` line"),
-        (runner_flat, "the runner", "`date -u +%Y-%m-%dT%H:%M:%SZ > '<run folder>/reports/<unit id>.read-<k>.dispatched'`"),
+        (runner_flat, "the runner", "`sh '<scripts path>/run.sh' files.py time '<run folder>/reports/<unit id>.read-<k>.dispatched'`"),
         (runner_flat, "the runner", 'fieldUpdates: [{ "subject", "predicate", "since", "fileId", "pageInPdf" }, ...]'),
         (runner_flat, "the runner", 'headings: [{ "subject", "category" }, ...]'),
         (runner_flat, "the runner", "`since` the time this read's `.dispatched` file holds, as written there"),
@@ -12022,7 +12022,7 @@ _FOLD_STEP_HEADING = "5. **Fold the packages into what one kind of firm bids.**"
 # its line is written down or finished. The stage 2 copy never held a package windows 1 and 2 made,
 # and a package still on the record is never written down as deleted.
 FOLD_STEP_ONE_PHRASES = {
-    "create it empty now, before any act": "makes the report before any act",
+    "create it empty now with `files.py empty`, before any act": "makes the report before any act",
     "write that answer to `<run folder>/plan/packages-at-fold.json`": "keeps the package list as the fold found it",
     "Compare that package list with `plan/packages-at-fold.json`": "compares the record's packages with the list the fold found",
     "A package on the live list never takes a `deleted:` line": "keeps a delete off a package still on the record",
@@ -12185,7 +12185,7 @@ def check_fold_one_level_down(plugin_path: Path, marketplace_root: Path) -> Resu
             "2. Fold. A package is", "2. Append `phase: packages folded` to the ledger, then fold. A package is"
         ),
         "the report made only once an act lands": definition_text.replace(
-            "create it empty now, before any act", "create it with the first act's line"
+            "create it empty now with `files.py empty`, before any act", "create it with the first act's line"
         ),
         "no recovery after a stop": definition_text.replace(
             "reason saying it was found on the record after a stop", "reason in one clause"
@@ -14605,7 +14605,7 @@ _SIZING_PINS: tuple[tuple[str, str], ...] = (
                                    "new place stands on this delivery's page"),
     *((_SIZER, line) for line in _SIZING_STATUS_LINES),
     *((_SIZE_FILE, f"`{line}`") for line in _SIZING_STATUS_LINES[1:]),
-    (_SIZE_FILE, "printf 'status: shown %s\\n'"),
+    (_SIZE_FILE, "Append the shown line, `status: shown <time>`"),
     (_SIZER, "and the `most to recheck |` lines on a new set only"),
     (_SIZER, "Take the five with the most, the most first, a tie in `package |` order"),
     (_SIZER, 'most to recheck | <name, or "No Package"> | <trade code, or "none"> | references <n> | '
@@ -17468,7 +17468,7 @@ def check_scanned_plans(plugin_path: Path, marketplace_root: Path) -> Result:
 
 READ_AGAIN_RUNNER = "agents/scope-round-runner.md"
 _READ_AGAIN_STARTED = (
-    "Before anything else, write the one word `started` to "
+    "Before anything else, write the one word `started`, with the Write tool, to "
     "`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner "
     "counts this read against your unit only where that file is there."
 )
@@ -22351,7 +22351,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
 
 _SLIM_STANDARD_LINES_PINS = (
     "model: sonnet",
-    "Before anything else, write the one word `started` to",
+    "Before anything else, write the one word `started`, with the Write tool, to",
     "`blocked: <the tool's name> <sign-in, refused by the client or server>`",
     "`Read` mandate 2 to the line before mandate 5, mandate 6 to the line before mandate 7, and mandate 8 to the line before mandate 9.",
     "Each page this mandate has you cite on a row that already exists, say which kind, as reader mandate 1 says.",

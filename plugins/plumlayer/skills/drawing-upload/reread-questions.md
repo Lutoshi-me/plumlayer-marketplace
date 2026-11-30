@@ -20,7 +20,7 @@ once, in the one unit its line falls in.
 
 Each re-read has a folder of its own. When step 9b starts, note the time with
 `date -u +%Y%m%dT%H%M%SZ` and make `<upload folder>/reread-<that time>/reports/` with
-`mkdir -p`. That re-read folder holds this re-read's `sheets.txt`, `questions.txt` and reports, and
+`sh '<plugin root>/scripts/run.sh' files.py folder '<that folder>'`. That re-read folder holds this re-read's `sheets.txt`, `questions.txt` and reports, and
 every command below reads it and nothing else, so a re-read of the same delivery run earlier never
 adds to these counts. The sheet checker's files stay where "Who reads the pages" puts them.
 

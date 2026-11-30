@@ -26,7 +26,8 @@ package, and its defaults are the default carries the scope run's package folder
 ## What your dispatch gives you
 
 Pointers only: the project id, the project folder `<runs root>/<projectId>/`, the split folder
-`<project folder>/split/<stamp>/`, which orientation made for this run, a `Steps:` line, and a
+`<project folder>/split/<stamp>/`, which orientation made for this run, the plugin root, the
+plugin's own directory, on `Plugin root:`, a `Steps:` line, and a
 `Refused so far:` list, each call refused earlier in this run with what it was for, or `none`.
 Each call on that list is refused for you too, as "When a call is refused" says. If the split
 folder does not exist, write nothing, return `stopped: the split folder <path> is missing`, and
@@ -141,10 +142,11 @@ until `truncated` comes back false, since one call returns one page. `manualSect
 the whole project's on every page.
 
 At sub-step 1, where `before.txt` is not in the split folder, write the id of every package its
-read shows to `before.txt`, one per line, before anything is created; where it is there, an
+read shows to `before.txt` with the Write tool, one per line, before anything is created; where it is there, an
 earlier attempt of this same run wrote it, so leave it as it is. Before each `solicitation_create_package` call, in sub-step 5 or in sub-step 6 of a split,
-append the `tradeCode` it sends to `creating.txt` in the split folder with Bash
-(`echo <tradeCode> >> creating.txt`). Each time the call returns a package, append its id to
+append the `tradeCode` it sends to `creating.txt` in the split folder with
+`sh '<plugin root>/scripts/run.sh' files.py append '<split folder>/creating.txt'` and the line in a quoted
+heredoc (`<<'EOF'`), run with the Bash tool, single quoted, the plugin root written out. Each time the call returns a package, append its id to
 `created.txt` the same way before your next call, so an earlier attempt's ids stay in it. In
 sub-step 5's read before the first create, a package whose id neither `before.txt` nor
 `created.txt` holds and whose `tradeCode` `creating.txt` holds is one an earlier attempt sent and
@@ -181,7 +183,8 @@ beside it.
      each fit one reader's page cap, so each reader stays small enough to finish.
    - This run's manual folder is `<project folder>/manual-read/<stamp>/`, `<stamp>` the time you
      make it, `YYYYMMDD-HHMMSS` as `date +%Y%m%d-%H%M%S` prints it, so no file an earlier run left
-     is ever read as this run's. Write the groups to `groups.md` in it, `Audience: agent`, one
+     is ever read as this run's. Write the groups with the Write tool to `groups.md` in it, which
+     makes the folder, `Audience: agent`, one
      block per group: a line `<group id>. <the divisions it covers>`, then one line per section,
      `<six digits> <the section's title as step 3 read it>`.
    - Dispatch one manual reader per group with the dispatch below, and one more with the group id

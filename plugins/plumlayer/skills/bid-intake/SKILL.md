@@ -164,12 +164,20 @@ Proposals read from the cloud, like every other Plumlayer document. A proposal `
 listed is already here; use its `fileId`. Per proposal PDF from a local path that passed the sanity
 check:
 
-1. `request_file_upload(projectId, filename)` → `{fileId, signedUrl, ...}`. The server creates `fileId`
-   and the storage path; you never supply either.
-2. PUT the raw bytes to `signedUrl` (the bytes never pass through a tool call):
+1. `request_file_uploads(projectId, filenames)` → `{count, uploads}`, one `{filename, fileId,
+   signedUrl, ...}` per file, for the proposals that sit in one folder. The server creates each
+   `fileId` and storage path; you never supply either.
+2. Write the answer whole with the Write tool to
+   `~/.plumlayer/runs/<projectId>/proposals/uploads-<n>.json`, the home directory written out,
+   `<n>` one more than the last such file there, and send the bytes with the plugin's upload
+   script, run with the Bash tool, single quoted, with a timeout of ten minutes (the bytes never
+   pass through a tool call):
    ```bash
-   curl -X PUT "$SIGNED_URL" -H "Content-Type: application/pdf" --data-binary @"$LOCAL_PDF_PATH"
+   sh '<plugin root>/scripts/run.sh' upload_files.py put '<uploads file>' '<the folder holding the proposals>'
    ```
+   It reads each address off the answer file, so none is ever retyped, and prints `sent <filename>`
+   or `not sent <filename>: <reason>` for each, then `sent <n> of <m>`. Where a file is not sent,
+   give the user its line as it stands, and register only the files sent.
 3. `register_file(projectId, fileId, filename, contentType: "application/pdf", kind: "proposal")`.
    A proposal is not a drawing delivery: pass `kind: "proposal"` and no `deliveryId` (the
    `deliveryId` argument is for drawing deliveries only). Idempotent: a retried call for the same

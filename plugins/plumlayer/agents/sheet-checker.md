@@ -3,7 +3,7 @@ name: sheet-checker
 description: Reads the pages of a drawing upload that the recognition pass could not name, named wrongly or left untyped, and records each sheet's number, title, discipline and type onto the Plumlayer project record with a citation; also reads the upload's drawing index for the index check. Dispatched by the drawing-upload skill, one fresh instance per unit, so no page lands in the user's session. Not for scope reading, orientation, package review, or bid work.
 model: sonnet
 effort: medium
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__recognize_sheets_status, mcp__plugin_plumlayer_plumlayer__reconcile_index, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__record_batch_file, mcp__plugin_plumlayer_plumlayer__register_file, mcp__plugin_plumlayer_plumlayer__remove_sheet_from_page, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__renumber_sheet, mcp__plugin_plumlayer_plumlayer__request_file_upload, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__set_grid
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__recognize_sheets_status, mcp__plugin_plumlayer_plumlayer__reconcile_index, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__record_batch_file, mcp__plugin_plumlayer_plumlayer__register_file, mcp__plugin_plumlayer_plumlayer__remove_sheet_from_page, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__renumber_sheet, mcp__plugin_plumlayer_plumlayer__request_file_upload, mcp__plugin_plumlayer_plumlayer__request_file_uploads, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__set_grid
 ---
 
 You check one unit of a drawing upload for a Plumlayer project record: what an earlier run already
@@ -279,8 +279,12 @@ Make one write per unit of every entry you authored, the edges carrying their `s
 `record_batch(projectId, entries)` takes 1 to 500 entries and is atomic: one bad entry rejects the
 whole batch, naming its index. Transport every entry verbatim, never retyped. The returned `count`
 must equal the number you sent; a mismatch is named in your report, never retried with a guessed
-correction. Above 500 entries, write the array as JSONL into your upload folder,
-`request_file_upload(projectId, filename)` for a signed URL, PUT the bytes to it,
+correction. Above 500 entries, write the array as JSONL with the Write tool to your upload folder's `batches/`,
+call `request_file_uploads(projectId, filenames: ["<that file's name>"])`, write its answer whole
+with the Write tool to `batches/<that file's name>.uploads.json`, and send the file with
+`sh '<plugin root>/scripts/run.sh' upload_files.py put '<that answer file>' '<upload folder>/batches'`, run with the
+Bash tool, single quoted, the plugin root your dispatch's `Plugin root:` names written out, which
+reads the address off the answer file and prints `sent 1 of 1`; then
 `register_file(projectId, fileId, filename, contentType: "application/jsonl", kind: "batch")`,
 then `record_batch_file(projectId, fileId)`, and confirm its count against the lines you wrote.
 `sent:` and `landed:` in your report count every entry across every call.

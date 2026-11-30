@@ -70,10 +70,8 @@ if any of that is off and I'll change it."
 <!-- /user-facing -->
 Change whatever they correct and write again.
 
-```bash
-mkdir -p "$HOME/.plumlayer"
-# write the confirmed JSON to "$CONFIG"
-```
+Write the confirmed JSON with the Write tool to `~/.plumlayer/operator.json`, the home directory
+written out. The Write tool makes the Plumlayer folder where it is not there yet.
 
 Audience: agent. `operator.json` is read by `project-setup` and the scope workflows to pre-fill
 defaults; its values reach the user only through the plain-language summary in step 3 and the

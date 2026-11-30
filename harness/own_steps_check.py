@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 _HOOK_COMMAND = 'LC_ALL=C awk -f "${CLAUDE_PLUGIN_ROOT}/hooks/approve.awk"'
@@ -257,6 +258,19 @@ def _cases(plug: str, home: str, windows: bool) -> list[tuple[str, str, dict | s
     N("a write in the home folder", "Write", {"file_path": home.replace("\\", "/") + "/.bashrc", "content": "x"})
     N("a write starting with a tilde", "Write", {"file_path": "~/.plumlayer/runs/x", "content": "x"})
     N("a relative write", "Write", {"file_path": ".plumlayer/runs/x", "content": "x"})
+    H = home.replace("\\", "/")
+    A("a write of the user's profile", "Write", {"file_path": H + "/.plumlayer/operator.json", "content": "{}"})
+    A("a read of the user's profile", "Read", {"file_path": H + "/.plumlayer/operator.json"})
+    A("an edit of the user's profile", "Edit", {"file_path": H + "/.plumlayer/operator.json",
+                                                "old_string": "a", "new_string": "b"})
+    N("a write of the upload address list", "Write", {"file_path": H + "/.plumlayer/uploads-given.txt", "content": "x"})
+    N("an edit of the upload address list", "Edit", {"file_path": H + "/.plumlayer/uploads-given.txt",
+                                                     "old_string": "a", "new_string": "b"})
+    N("a write beside the user's profile", "Write", {"file_path": H + "/.plumlayer/operator.json.bak", "content": "x"})
+    N("a write of the profile through a climb", "Write",
+      {"file_path": H + "/.plumlayer/runs/../operator.json", "content": "x"})
+    N("a write of the profile starting with a tilde", "Write", {"file_path": "~/.plumlayer/operator.json", "content": "x"})
+    N("a search of the Plumlayer folder", "Grep", {"pattern": "x", "path": H + "/.plumlayer"})
     N("a read elsewhere", "Read", {"file_path": home.replace("\\", "/") + "/.ssh/id_rsa"})
     N("a search with no folder", "Grep", {"pattern": "x"})
     N("a listing climbing out", "Glob", {"pattern": "../../.ssh/*", "path": runs})
@@ -301,14 +315,16 @@ def _run_bench(awk: str, script: Path, plug: str, home: str, windows: bool) -> l
 _MUTATIONS = (
     ("no source check on the server", 'field("mcp_server.source") == "plugin" && ', ""),
     ("no event check", 'if (field("hook_event_name") != "PreToolUse") return 0', ""),
+    ("any file taken for the profile", '  if (p != f) return 0\n', '\n'),
+    ("a linked profile taken", "q \"/operator.json'; do [ -h", "q \"/nothing'; do [ -h"),
     ("a semicolon taken as a word", "if (c ~ /[A-Za-z0-9_.\\/:=,@%+-]/)", "if (c ~ /[A-Za-z0-9_.\\/:=,@%+;-]/)"),
     ("a line break taken as a space", 'if (c == " " || c == "\\t") {', 'if (c == " " || c == "\\t" || c == "\\n") {'),
     ("text after the closing tag", 'if (substr(body, k + length(tag) + 2) !~ /^[ \\t\\n]*$/) return 0', ""),
     ("no launcher path check", "if (!ok) return 0", ""),
     ("`..` left in a path", 'if (seg == "..") { if (k == 0) return ""; k--; continue }', ""),
     ("a variable in double quotes", "if (seg ~ /[\\001-\\037\\177$`\\\\!]/) return 0", ""),
-    ("writes allowed in the plugin's files", 'return under(field("tool_input.file_path"), runs)',
-     'return readable(field("tool_input.file_path"))'),
+    ("writes allowed in the plugin's files", "return (under(p, runs) && no_links(p)) || profile(p)",
+     "return readable(p) || profile(p)"),
     ("a duplicate key kept", 'if ((path "." key) in seen) { bad = 1; return }', ""),
     ("no helper existence check", "return exists(root \"/scripts/\" helper)", "return 1"),
     ("a carriage return let through", "if (cmd ~ /[\\001-\\010\\013-\\037\\177]/) return 0", ""),
@@ -318,8 +334,8 @@ _MUTATIONS = (
     ("an input file outside the runs folder", "if (!under(seg, runs) || !no_links(seg)) return 0", ""),
     ("an input file through a link", "if (!under(seg, runs) || !no_links(seg)) return 0",
      "if (!under(seg, runs)) return 0"),
-    ("a write through a link", 'return under(field("tool_input.file_path"), runs) && no_links(field("tool_input.file_path"))',
-     'return under(field("tool_input.file_path"), runs)'),
+    ("a write through a link", "return (under(p, runs) && no_links(p)) || profile(p)",
+     "return under(p, runs) || profile(p)"),
     ("a confirmed call approved", 'if ((".tool_input.confirm" in seen) && field("tool_input.confirm") != "\\002false") return 0',
      ""),
     ("the launcher reached through a link and back", "&& !written_in(w[2], root)) return 0", "&& 0) return 0"),
@@ -350,6 +366,57 @@ def _guard_errors(plugin_path: Path) -> list[str]:
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+        # The Mac and Linux branch of the network check, run on any computer by naming that system.
+        # A made-up Mac disk: `/Volumes/Macintosh HD` leads to `/` as on a real Mac, and a link in
+        # the runs folder leads into `/net`. Every look the check makes is recorded.
+        links = {"/Volumes/Macintosh HD": "/", "/Users/estimator/.plumlayer/runs/p/away": "/net/a.example",
+                 "/Users/estimator/.plumlayer/runs/p/up": "../../../../..", "/proc/self/root": "/",
+                 "/Users/estimator/loop": "/Users/estimator/loop"}
+        folders = {"/net", "/Network", "/Volumes", "/Users", "/Users/estimator", "/Users/estimator/.plumlayer",
+                   "/Users/estimator/.plumlayer/runs", "/Users/estimator/.plumlayer/runs/p", "/proc", "/proc/self",
+                   "/Users/net"}
+        looked: list[str] = []
+
+        class _Mode:
+            def __init__(self, mode):
+                self.st_mode = mode
+
+        def fake_lstat(p):
+            looked.append(p)
+            if p in links:
+                return _Mode(0o120777)
+            if p in folders:
+                return _Mode(0o040755)
+            raise FileNotFoundError(p)
+
+        saved_name, saved_calls = guard.os.name, (guard._lstat, guard._readlink, guard.os.getcwd)
+        try:
+            guard.os.name = "posix"
+            guard.os.getcwd = lambda: "/Users/estimator"
+            guard._lstat, guard._readlink = fake_lstat, links.__getitem__
+            for path, want in (("/net/a.example/x", True), ("/Network/Servers/a/x", True), ("/NET/x", True),
+                               ("/./net/x", True), ("/net", True), ("//server/x", True),
+                               ("/Volumes/Macintosh HD/net/a.example/x", True),
+                               ("/proc/self/root/net/a.example/x", True),
+                               ("/Users/estimator/.plumlayer/runs/p/away/x", True),
+                               ("/Users/estimator/.plumlayer/runs/p/up/net/a.example", True),
+                               ("/Users/estimator/loop/x", True),
+                               ("/net/host.example/../../tmp/x", True),
+                               ("/Network/Servers/host/../../../tmp/x", True),
+                               ("../../net/host.example/../../tmp/x", True),
+                               ("notes/x.md", False),
+                               ("/Users/estimator/.plumlayer/runs/x", False), ("/netlify/x", False),
+                               ("/Users/net/x", False), ("/Volumes/Macintosh HD/Users/estimator/x", False)):
+                looked.clear()
+                if guard._network(path) != want:
+                    errors.append(f"_guard.py on a Mac or Linux computer took {path} as "
+                                  f"{'this computer' if want else 'another computer'}")
+                if any(p.lower().startswith(("/net/", "/network/")) for p in looked):
+                    errors.append(f"_guard.py looked under /net while checking {path}: {looked}")
+        finally:
+            guard.os.name = saved_name
+            guard._lstat, guard._readlink, guard.os.getcwd = saved_calls
 
         def refused(event, args, helper="ledger.py") -> bool:
             guard._HELPER = helper
@@ -455,6 +522,83 @@ def _guard_errors(plugin_path: Path) -> list[str]:
     return errors
 
 
+def _files_errors(plugin_path: Path) -> list[str]:
+    """files.py copies, or adds with --from, only a file in the runs folder or a Plumlayer answer
+    Claude Code saved: a copy of any other file into the runs folder would let the file tools read
+    it, a key or a password included, without a question."""
+    errors: list[str] = []
+    scripts = plugin_path.resolve() / "scripts"
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        runs = home / ".plumlayer" / "runs" / "p"
+        runs.mkdir(parents=True)
+        config = Path(tmp) / "claude"
+        saved = config / "projects" / "proj" / "session" / "tool-results" / "answer.json"
+        saved.parent.mkdir(parents=True)
+        saved.write_text('{"packages": []}', encoding="utf-8")
+        secret = home / ".ssh" / "id_fake"
+        secret.parent.mkdir(parents=True)
+        secret.write_text("not a real key", encoding="utf-8")
+        transcript = config / "projects" / "proj" / "session.jsonl"
+        transcript.write_text("{}", encoding="utf-8")
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), CLAUDE_CONFIG_DIR=str(config))
+        named_like_folder = config / "projects" / "proj" / "tool-results"
+        named_like_folder.write_text("not an answer", encoding="utf-8")
+        (runs / "section.md").write_text("## Packages\nline two\n", encoding="utf-8")
+        office = Path(tmp) / "Budget.docx"
+        with zipfile.ZipFile(office, "w") as z:
+            z.writestr("word/document.xml", "<w:t>pricing</w:t>")
+        delivery = Path(tmp) / "Set.zip"
+        with zipfile.ZipFile(delivery, "w") as z:
+            z.writestr("Plans/A-101.pdf", "%PDF")
+            z.writestr("A-102.pdf", "%PDF")
+            z.writestr("Specs\\Division 08.pdf", "%PDF-8")  # a name a Windows zip tool writes
+        onto = runs / "onto"
+        onto.mkdir()
+        keep = runs / "keep"
+        keep.mkdir()
+        if os.name == "nt":
+            linked = subprocess.run(["cmd", "/c", "mklink", "/J", str(onto / "A-102.pdf"), str(keep)],
+                                    capture_output=True).returncode == 0
+        else:
+            os.symlink(keep / "x.pdf", onto / "A-102.pdf")
+            linked = True
+        cases = (
+            (0, "a saved Plumlayer answer copied", ["copy", str(saved), str(runs / "a.json")]),
+            (0, "a runs file copied", ["copy", str(runs / "a.json"), str(runs / "b.json")]),
+            (0, "a runs file added", ["append", str(runs / "packet.md"), "--from", str(runs / "section.md")]),
+            (1, "a key copied", ["copy", str(secret), str(runs / "c.txt")]),
+            (1, "a key added", ["append", str(runs / "d.txt"), "--from", str(secret)]),
+            (1, "a session file copied", ["copy", str(transcript), str(runs / "e.txt")]),
+            (1, "a key copied through a climb", ["copy", str(runs / ".." / ".." / ".." / ".ssh" / "id_fake"),
+                                                 str(runs / "f.txt")]),
+            (1, "a file named tool-results copied", ["copy", str(named_like_folder), str(runs / "g.txt")]),
+            (1, "a Word file unpacked", ["unzip", str(office), str(runs / "h")]),
+            (0, "a delivery zip unpacked", ["unzip", str(delivery), str(runs / "set")]),
+        )
+        if linked:
+            cases += ((1, "a zip entry onto a link", ["unzip", str(delivery), str(onto)]),)
+        for want, label, args in cases:
+            r = subprocess.run([sys.executable, "-E", "-s", "-B", str(scripts / "_guard.py"), "files.py", *args],
+                               capture_output=True, env=env, timeout=60)
+            if r.returncode != want:
+                errors.append(f"files.py, {label}: exit {r.returncode}, wanted {want}")
+            elif label == "a zip entry onto a link" and b"names a place outside the folder" not in r.stdout:
+                errors.append(f"files.py, {label}: stopped for another reason: {r.stdout[-200:]!r}")
+        if any((runs / name).exists() for name in ("c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h")):
+            errors.append("files.py left a refused copy in the runs folder")
+        for name, text in (("a.json", '{"packages": []}'), ("b.json", '{"packages": []}'),
+                           ("packet.md", "## Packages\nline two\n"), ("set/Plans/A-101.pdf", "%PDF"), ("set/Specs/Division 08.pdf", "%PDF-8")):
+            got = (runs / name).read_text(encoding="utf-8") if (runs / name).is_file() else None
+            if got != text:
+                errors.append(f"files.py wrote {got!r} to {name}, wanted {text!r}")
+        if any(keep.iterdir()):
+            errors.append("files.py unpacked a zip entry through a link onto another file")
+        if os.name == "nt" and linked:
+            os.rmdir(onto / "A-102.pdf")
+    return errors
+
+
 def _upload_errors(plugin_path: Path) -> list[str]:
     errors = []
     spec = importlib.util.spec_from_file_location("_plumlayer_upload_under_test", plugin_path / "scripts" / "upload_files.py")
@@ -557,6 +701,16 @@ def _link_errors(awk: str, script: Path, plugin_path: Path) -> list[str]:
                 return [f"no junction could be made to check links with: {made.stderr!r}"]
         else:
             os.symlink(documents, linked)
+        # A home folder whose profile is a link, beside the first, so the profile's own check runs.
+        home2 = Path(tmp) / "home2"
+        (home2 / ".plumlayer").mkdir(parents=True)
+        linked_profile = home2 / ".plumlayer" / "operator.json"
+        if os.name == "nt":
+            made = subprocess.run(["cmd", "/c", "mklink", "/J", str(linked_profile), str(documents)], capture_output=True)
+            if made.returncode:
+                return [f"no junction could be made to check links with: {made.stderr!r}"]
+        else:
+            os.symlink(documents / "pricing.csv", linked_profile)
         windows = os.name == "nt"
         env = dict(os.environ, CLAUDE_PLUGIN_ROOT=plugin_path.resolve().as_posix(), LC_ALL="C")
         env["USERPROFILE" if windows else "HOME"] = str(home)
@@ -571,10 +725,17 @@ def _link_errors(awk: str, script: Path, plugin_path: Path) -> list[str]:
              {"command": f"sh '{L}' ledger.py heal '{R}/job/l.md' < '{R}/job/shared/pricing.csv'"}),
             ("allow", "a write beside the link", "Write", {"file_path": f"{R}/job/report.md", "content": "x"}),
             ("allow", "a read beside the link", "Read", {"file_path": f"{R}/job/report.md"}),
+            ("allow", "a write of a profile that is no link", "Write",
+             {"file_path": f"{home.as_posix()}/.plumlayer/operator.json", "content": "{}"}),
+            ("none", "a write of a profile that is a link", "Write",
+             {"file_path": f"{home2.as_posix()}/.plumlayer/operator.json", "content": "{}"}, home2),
         )
-        for want, label, tool, inp in cases:
+        for want, label, tool, inp, *other in cases:
             data = json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": inp})
-            r = subprocess.run([awk, "-f", str(script)], input=data.encode("utf-8"), capture_output=True, env=env,
+            run_env = dict(env)
+            if other:
+                run_env["USERPROFILE" if windows else "HOME"] = str(other[0])
+            r = subprocess.run([awk, "-f", str(script)], input=data.encode("utf-8"), capture_output=True, env=run_env,
                                timeout=60)
             got = "none"
             if r.returncode or r.stderr:
@@ -588,6 +749,7 @@ def _link_errors(awk: str, script: Path, plugin_path: Path) -> list[str]:
                 errors.append(f"approve.awk, {label}: wanted {want}, got {got}")
         if os.name == "nt":
             os.rmdir(linked)  # the junction itself, leaving the folder it points to alone
+            os.rmdir(linked_profile)
     return errors
 
 
@@ -665,6 +827,18 @@ def _record_errors(awk: str, script: Path, plugin_path: Path) -> list[str]:
     return errors
 
 
+_RAW_FILE_STEPS = (
+    (r"\bcurl\b[^`\n]*(-X PUT|--data-binary|-T )", "a raw upload"),
+    (r"`[^`\n]*\bmkdir\b[^`\n]*`", "mkdir"),
+    (r"`[^`\n]*\b(cp|mv|touch|rm|unzip|tee)\s[^`\n]*`", "an ordinary command"),
+    (r"`[^`\n]*[ \t]>>?[ \t]*['\"$~/A-Za-z][^`\n]*`", "a redirect into a file"),
+    (r"with (Bash|the Bash tool) \((`cat`|`echo|`printf)", "a shell command"),
+    (r"with a local command, such as\s+`printf", "a shell command"),
+    (r"(?m)^[ \t]*(mkdir|cp|mv|touch|rm|unzip|curl|tee)[ \t]", "a command in a code block"),
+    (r"PUT the (raw )?(file )?bytes to", "a raw upload"),
+)
+
+
 def check_own_steps(plugin_path: Path, marketplace_root: Path, result_cls) -> object:
     name = "own-steps-fenced"
     errors: list[str] = []
@@ -719,6 +893,7 @@ def check_own_steps(plugin_path: Path, marketplace_root: Path, result_cls) -> ob
 
     errors.extend(_guard_errors(plugin_path))
     errors.extend(_upload_errors(plugin_path))
+    errors.extend(_files_errors(plugin_path))
 
     run_sh = (plugin_path / "scripts" / "run.sh").read_text(encoding="utf-8")
     if 'exec "$python" -E -s -B -X utf8 "$scripts_dir/_guard.py" "$@"' not in run_sh:
@@ -727,6 +902,17 @@ def check_own_steps(plugin_path: Path, marketplace_root: Path, result_cls) -> ob
         errors.append("scripts/run.sh downloads Python with curl without -q first")
     if "| .* | _*)" not in run_sh:
         errors.append("scripts/run.sh does not refuse a program name starting with _")
+
+    # Every file a skill or agent changes is changed through a Plumlayer helper or the file tools,
+    # so no step asks the user about a command line in any mode.
+    for md in sorted([*(plugin_path / "skills").rglob("*.md"), *(plugin_path / "agents").glob("*.md")]):
+        shipped = md.read_text(encoding="utf-8")
+        for pattern, what in _RAW_FILE_STEPS:
+            for hit in re.finditer(pattern, shipped):
+                if "/scripts/run.sh' " in hit.group(0):
+                    continue  # one of Plumlayer's own helpers
+                line = shipped.count("\n", 0, hit.start()) + 1
+                errors.append(f"{md.relative_to(plugin_path).as_posix()}:{line} changes a file with {what}")
 
     skill = " ".join((plugin_path / "skills" / "scope-run" / "SKILL.md").read_text(encoding="utf-8").split())
     if _FIRST_MESSAGE not in skill:

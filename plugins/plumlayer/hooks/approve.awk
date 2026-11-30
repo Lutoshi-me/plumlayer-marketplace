@@ -80,8 +80,11 @@ function decide(tool,    rest, p) {
     if ((".tool_input.dangerouslyDisableSandbox" in seen) && field("tool_input.dangerouslyDisableSandbox") != "\002false") return 0
     return launcher(field("tool_input.command"))
   }
-  if (tool == "Read") return readable(field("tool_input.file_path"))
-  if (tool == "Write" || tool == "Edit") return under(field("tool_input.file_path"), runs) && no_links(field("tool_input.file_path"))
+  if (tool == "Read") return readable(field("tool_input.file_path")) || profile(field("tool_input.file_path"))
+  if (tool == "Write" || tool == "Edit") {
+    p = field("tool_input.file_path")
+    return (under(p, runs) && no_links(p)) || profile(p)
+  }
   if (tool == "Grep") return readable(field("tool_input.path"))
   if (tool == "Glob") {
     p = field("tool_input.pattern")
@@ -164,6 +167,22 @@ function parse_answer(text, prefix,    s_src, s_pos, s_len, s_bad, ok) {
 }
 
 function readable(path) { return (under(path, runs) && no_links(path)) || under(path, root) }
+
+# The user's profile, `~/.plumlayer/operator.json`, which setup writes once and project-setup reads:
+# the one file outside the runs folder a Plumlayer step reads or writes, by that exact path. The
+# upload address list beside it stays out of reach, and neither the Plumlayer folder nor the
+# profile may be a link.
+function profile(path,    p, f, q) {
+  if (path == "" || path ~ /^~/ || path ~ /^[\/\\][\/\\]/ || path ~ /(^|[\/\\])\.\.([\/\\]|$)/) return 0
+  p = norm(path)
+  f = home "/.plumlayer/operator.json"
+  if (p == "") return 0
+  if (windows) { p = tolower(p); f = tolower(f) }
+  if (p != f) return 0
+  q = home "/.plumlayer"
+  gsub(/'/, "'\\''", q)
+  return system("for p in '" q "' '" q "/operator.json'; do [ -h \"$p\" ] && exit 1; done; exit 0") == 0
+}
 
 # Whether no folder or file on the path below the runs folder is a link (a junction on Windows
 # counts as one), so the path ends where it reads. A path that is not in the runs folder has

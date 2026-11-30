@@ -1080,7 +1080,8 @@ before going on.
      the earliest addendum of it that landed after that pass; the line says which, and names the
      addenda still waiting behind this one. Each of those gets a pass of its own, one at a time,
      in the order they landed. The line names its run folder
-     and its unit tag. Make the folder, and check the tag on the record:
+     and its unit tag. Make the folder with `sh '${CLAUDE_PLUGIN_ROOT}/scripts/run.sh' files.py folder '<run folder>'`, and check the tag on
+     the record:
      `search(projectId, subjectPrefix: "scopeItem:i<n>-", limit: 1)`, reading `count`. A tag is
      free where no subject starts `scopeItem:<unit tag>-`; a count above zero is rows from a pass
      whose run folder is not on this seat, so take the next number and count again until one reads
@@ -1187,7 +1188,8 @@ Run these in order; each is read-or-run, never re-created (net-new facts only, e
    `onNoPackage` holds: when it is true the placement count is incomplete, and the closing report
    says so. For each section still on `onNoPackage` after that, append one
    `unplaced: <section code> <what stopped its placing>` line, which the closing report names. Then send one fresh agent to copy the final `solicitation_list_packages` response
-   to `<run folder>/plan/packages.json`, byte for byte, returning one line; the plan script reads
+   to `<run folder>/plan/packages.json`, byte for byte, by the rules of the grid fetch in stage 3
+   step 2, returning one line; the plan script reads
    it from there, and you never hold it.
 
 ## 3. The read plan
@@ -1231,11 +1233,11 @@ lines.
       then again at offset 500, 1000, and so on, until the rows you have seen cover the response's
       own `count`.
    2. Where a call's result came back as a path to a file on disk, copy that file into
-      `<run folder>/grid/` with the Bash tool, named `page-000.json`, `page-001.json`, and so on
-      in call order. Copy it. Never retype it: a model retyping a grounded read is an unrecorded
+      `<run folder>/grid/`, named `page-000.json`, `page-001.json`, and so on in call order, with
+      `sh '${CLAUDE_PLUGIN_ROOT}/scripts/run.sh' files.py copy '<that file>' '<run folder>/grid/page-000.json'`. Copy it. Never retype it: a model retyping a grounded read is an unrecorded
       rewrite of it.
    3. Where a call's result came back inline instead, write the whole response object to the same
-      place yourself, as JSON, and say so in your returned line.
+      place yourself with the Write tool, as JSON, and say so in your returned line.
    4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for
       each page. No account of what the sheets are, no sheet numbers, no titles.
    5. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or
@@ -1664,12 +1666,14 @@ that was skipped has none, and a window 3 that planned no review has none:
    was deleted, and the door holds a list to the sections the record keeps, so it refuses such a
    section by number: take each one it names off and send again. Its review reads its sections
    for their cost. In a pass on an addendum, first move the copy stage 2 made
-   to `<run folder>/plan/packages-start.json` with a local command, since stage 8 compares the two,
+   to `<run folder>/plan/packages-start.json` with
+   `sh '${CLAUDE_PLUGIN_ROOT}/scripts/run.sh' files.py move '<run folder>/plan/packages.json' '<run folder>/plan/packages-start.json'`, since
+   stage 8 compares the two,
    only where `packages-start.json` is not there yet: a baseline already moved is never written
    over.
    Then send one fresh agent to copy a fresh
    `solicitation_list_packages` response over `<run folder>/plan/packages.json`, byte for byte,
-   returning one line, and one more to copy a fresh `list_spec_sections(projectId)` response, with
+   by the rules of the grid fetch in stage 3 step 2, returning one line, and one more to copy a fresh `list_spec_sections(projectId)` response, with
    no `sections` filter, over `<run folder>/plan/spec-sections.json` the same way. Then run the
    plan script for window 3. It reads no sheets and takes no inventory, and plans the window in
    two stages. Stage A is each package's chain: its manual sections, in its `manualSections`
@@ -1857,9 +1861,10 @@ says the short version again, which is accepted.
       arguments one JSON object.
    2. For each line, call the plugin's tool of that verb with those arguments, exactly as written.
    3. Where a call's result came back as a path to a file on disk, copy that file to
-      `<run folder>/plan/close/<file name>` with the Bash tool. Copy it. Never retype it. Where it
-      came back inline, write the whole response object there yourself, as JSON, and say so in your
-      returned line.
+      `<run folder>/plan/close/<file name>` with `sh '${CLAUDE_PLUGIN_ROOT}/scripts/run.sh' files.py copy '<that file>'
+      '<run folder>/plan/close/<file name>'`. Copy it. Never retype it. Where it came back inline,
+      write the whole response object there yourself with the Write tool, as JSON, and say so in
+      your returned line.
    4. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, skip it and go on to the next.
    5. Return exactly one line: calls made, files on disk, calls skipped and why. No account of what

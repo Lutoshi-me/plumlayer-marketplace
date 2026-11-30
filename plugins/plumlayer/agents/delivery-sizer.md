@@ -33,7 +33,8 @@ Pointers only, never pasted text:
 
 - the project id and the mode, `plan` or `carry`;
 - the delivery: its id and its issue label;
-- `Plan file:`, the path of the plan file, `<upload folder>/plan.md`;
+- `Plan file:`, the path of the plan file, `<upload folder>/plan.md`, and `Plugin root:`, the
+  plugin's own directory;
 - `Change:`, in plan mode the estimator's words exactly as he wrote them, asking for a change to
   the plan you wrote before, or `none`;
 - `Open Questions:`, in plan mode the open Questions on the project as the session counted them
@@ -131,6 +132,11 @@ If the upload folder in your dispatch does not exist, say so on your `stopped:` 
    change of kind, which the session records before it sends you.
 8. Write the plan file to the path your dispatch names, whole, replacing any plan file there, in
    the shape "The plan file" gives (Audience: agent). Then return its lines as your summary and end.
+
+Every line you add to the plan file goes on with
+`sh '<plugin root>/scripts/run.sh' files.py append '<plan file>'`, run with the Bash tool, single quoted,
+the plugin root written out, and the line in a quoted heredoc (`<<'EOF'`). Write the whole plan
+file with the Write tool.
 
 ## Carry mode
 

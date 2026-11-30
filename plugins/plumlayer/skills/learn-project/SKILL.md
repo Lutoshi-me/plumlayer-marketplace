@@ -55,7 +55,7 @@ the project's name, so two projects of one name never write over each other's pa
 ```text
 subagent_type: plumlayer:orientation
 run_in_background: false
-Project: <projectId>. Project folder: <runs root>/<projectId>/.
+Project: <projectId>. Project folder: <runs root>/<projectId>/. Plugin root: ${CLAUDE_PLUGIN_ROOT}.
 Summary: <project folder>/learn-project-summary.md.
 Orient on this project as your definition says, write your summary to that path, then return it.
 ```
