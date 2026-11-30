@@ -127,17 +127,15 @@ sentence on why we need the answer.
   drawings are, and whether a project manual / spec book came with them. Give the one-line reason:
   the baseline package split anchors on the spec table of contents, so a manual handed over now
   saves re-running the split later. Local paths are all you need here; step 5 does the upload.
-- **Procurement**, how the owner buys the job (a hard bid, a negotiated job), a contract fact often
-  absent from the drawings. The choices are the labels on the company's own `owner_process` list
-  from `list_project_options`, called once before this ask and reused in step 4, so the answer is one step 4 can fill as given; the saved delivery
-  method default is put forward only when it plainly names one of those labels. Take it if known;
-  skip if not (the contract confirms it later). Don't argue it against the user default, just
-  take what they say. When a document the user handed over (an ITB, an RFP, a bid form) states how
-  the owner buys the job, you do not ask it: you fill it from that document in step 4, the closing
-  report names the document and page, and the user corrects it on Overview if it is wrong. The
-  contract form
-  (`contract_type`) is not asked; it is filled in step 4 when the user says it or a document
-  states it.
+
+**Never asked: procurement**, how the owner buys the job (a hard bid, a negotiated job). Never put
+it to the user, and never offer the company's `owner_process` choices or a saved delivery method
+default. When a document the user handed over with the set (an ITB, an RFP, a bid form) states how
+the owner buys the job, you fill it from that document in step 4, the closing report names the
+document and page, and the user corrects it on Overview if it is wrong. When the user says it
+unasked, step 4 fills it as said. Otherwise the field stays empty for the user to fill on
+Overview, and the closing report says nothing about procurement. The contract form (`contract_type`) is not asked; it is filled in step
+4 when the user says it or a document states it.
 
 Anything the user volunteers beyond this, an exclusion, a date, a strategy note, is still written
 per step 4, but nothing of the kind is asked for.
@@ -202,21 +200,19 @@ it into a git repo is safe.
 <!-- user-facing -->
 Example choice-question content, once the drawings and manual are found: project name, pre-filled
 from the folder name or a cover sheet / ITB found with the set when one names the job, otherwise a
-short free-text entry; procurement (left out when a document found with the set states it), the
-company's own choices with the held default as the first, recommended option and its source named,
-plus a skip option; and, in the same group, "Write a short starter file so I work the same way here
-every time?" with "yes" recommended. When the folder also holds files beyond the drawings, the
+short free-text entry; and, in the same group, "Write a short starter file so I work the same way
+here every time?" with "yes" recommended. When the folder also holds files beyond the drawings, the
 manual and any bid invitation (bid tabs, a budget), one more entry in the same group: "Also found
 <files> here, use them too or leave them?" with "leave them" recommended.
 <!-- /user-facing -->
 The drawings and the project manual found are never put to the user as a question: they are named
 in the question's framing as what will be uploaded. A bid invitation found with them (an ITB, an
 RFP, a bid form) is not put to the take-or-leave question either: read it before the ask, as the
-end of this step says, and leave procurement out of the group when it states it. The choice group
-holds the project name (pre-filled when a held answer exists, otherwise a short free-text entry),
-procurement when no document found with the set states it, the starter-file offer, and, when other
-files exist, that one take-or-leave question. The one ask with no held answer, when nothing at all
-is found, is the exception the one-turn rule allows: a plain request for the drawings' path.
+end of this step says. The choice group holds the project name (pre-filled when a held answer
+exists, otherwise a short free-text entry), the starter-file offer, and, when other files exist,
+that one take-or-leave question. Procurement is never in the group. The one ask with no held
+answer, when nothing at all is found, is the exception the one-turn rule allows: a plain request
+for the drawings' path.
 
 When the user says to use the other files, each is a handed-over document, read as the end of this
 step says: seed what it plainly states, cited to it, and pass any that belongs to the drawing
@@ -286,7 +282,7 @@ fact the document states. Anything the source leaves unclear is `uncertain`, and
 sources disagree on is `conflicting`; neither is ever a seed, and each is handled as the top of
 this step says. Defer the gaps to the read rather than interrogating for them. A bid invitation
 found with the set (an ITB, an RFP, a bid form) is read before the ask, so what it states fills its
-fact in step 4 and takes that fact out of the group.
+fact in step 4.
 
 ---
 
@@ -324,14 +320,17 @@ not what from, so the closing report names where each field's value came from.
 Fill only what the user said or a handed-over document states; a sparse project is the correct
 early state.
 
-- **Project type, procurement, contract.** Use the `list_project_options` answer from step 2
-  (call it once now if step 2 did not). For each fact given,
+- **Project type, procurement, contract.** Call `list_project_options` once here. For each fact
+  given,
   pick the option on its list (`project_type`, `owner_process`, `contract_type`) whose label
   plainly names what was given, and send the picked ids together:
   `update_project(projectId, projectTypeId, ownerProcessId, contractTypeId)`, only the ones
   picked. When no label plainly names what was given, leave that field empty and name the fact and
   what was given in the closing report. Never create an option, and never pick a near match: a
   contract given as "design-build" against a list of Lump sum, GMP and Cost plus fills nothing.
+  Procurement is given only by a handed-over document that states how the owner buys the job, or
+  by the user saying it unasked, never by a saved default. Where neither gives it, leave
+  `ownerProcessId` out and say nothing about procurement in the closing report.
 - **Phase.** Where the user names the phase the number is for, pick the option on the `stage`
   list of `list_project_options` whose label plainly names it and send
   `update_project(projectId, stage: { optionId: "<that option's id>", source: { asked: "<the
@@ -571,9 +570,11 @@ rather than restating it from what an earlier step said:
   "Running one level down" says, and its summary is all this session reads of it. Neither is
   restated here, run partially, or swapped for a shortcut through its tools.
 - **Run, or stop and report; never create a consent step.** The user's decisions are the ask-now
-  set in step 2, put once with a pre-filled answer and its source where you hold one; procurement
-  that a handed-over document plainly states is not put at all, and step 4 fills it. Nothing else
-  is put to the user as a question or a confirmation.
+  set in step 2, put once with a pre-filled answer and its source where you hold one. Nothing else
+  is put to the user as a question or a confirmation. Procurement is never put to the user, and
+  the company's procurement choices are never offered: step 4 fills it only from a handed-over
+  document that states it, cited to that document and page, or from the user saying it unasked,
+  and otherwise the field stays empty and the closing report says nothing about it.
 - **Look inside the folder you were handed, quietly.** When no path was named, look through the
   folder the session started in, up to three levels down, for the drawing set, the project
   manual and any bid invitation; never above that folder, never siblings, never elsewhere on the machine, and never into a

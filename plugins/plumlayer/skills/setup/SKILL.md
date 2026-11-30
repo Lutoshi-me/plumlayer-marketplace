@@ -55,7 +55,6 @@ than compose it. Ask each thing once. Do not ask anything that is not on this li
 - Region (e.g. "Massachusetts / New England") and unit system (`imperial` / `metric`).
 
 **Defaults** (sensible starting points project-setup can override per job)
-- Default delivery method (`Design-Bid-Build` / `design-build` / `CM-at-risk` / …).
 - Default project type (e.g. `interior fit-out`, `ground-up`, `renovation`).
 
 ## 3. Write, then say what was written
@@ -65,7 +64,7 @@ to the user: the file is local, theirs, and editable by re-running this skill, s
 to approve. Never ask "sound right?", "save it as-is?", or any form of "shall I write it?".
 <!-- user-facing -->
 Then say what is in it, in plain language, not raw JSON, for example: "Saved: Acme Construction,
-GC, focused on interior fit-out work in Massachusetts, defaulting to CM-at-risk projects. Tell me
+GC, focused on interior fit-out work in Massachusetts. Tell me
 if any of that is off and I'll change it."
 <!-- /user-facing -->
 Change whatever they correct and write again.
@@ -89,7 +88,6 @@ Schema (`~/.plumlayer/operator.json`):
     "units": "imperial | metric"
   },
   "defaults": {
-    "deliveryMethod": "<Design-Bid-Build | design-build | CM-at-risk | ...>",
     "projectType": "<interior fit-out | ground-up | renovation | ...>"
   },
   "instructions": {
@@ -106,7 +104,7 @@ Schema (`~/.plumlayer/operator.json`):
 
 <!-- user-facing -->
 Tell the user: the profile is saved at `~/.plumlayer/operator.json`; give a one-line summary of what's
-in it (company, role, delivery default, project type default) so they know exactly what they configured;
+in it (company, role, project type default) so they know exactly what they configured;
 confirm it's local-only and never committed; and that `project-setup` will now reuse these defaults
 so each new project only asks for project-specific facts. Point them at `/project-setup` to start
 their first project.
