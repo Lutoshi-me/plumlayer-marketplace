@@ -49,7 +49,9 @@ is `~/.plumlayer/runs` with the home directory written out, named for the projec
 the project's name, so two projects of one name never write over each other's packet or summary,
 the path your summary goes to, and the plugin root, the plugin's own directory. If the project
 folder does not exist, make it with `sh '<plugin root>/scripts/run.sh' files.py folder '<project folder>'`,
-run with the Bash tool, single quoted, the plugin root written out.
+run with the Bash tool, single quoted, the plugin root written out. A dispatch may end with
+`Rewrite the description: yes`, sent only where the user asked for a new project description;
+step 9 says what it changes.
 
 ## When a call is refused
 
@@ -409,7 +411,8 @@ paragraph.
   the Division 01 pages for Phasing and Site Conditions, the governing section's pages for an open
   material, and the sheets that state the rows, such as the structural and civil general notes,
   the phasing plan, an existing conditions plan and the lowest-numbered demolition plan. Every
-  other manual page is step 8's manual readers' to read. Where the pages run out
+  other manual page, outside the ten step 9 may read for the description, is step 8's manual
+  readers' to read. Where the pages run out
   before you reach the part of a section that would state a material, raise no Question for it:
   leave that part out of the value.
 - **Never from a rendering.** Read a material or system from notes, schedules, plans, sections,
@@ -600,27 +603,175 @@ Run the part your Steps line names as your definition says, write the files it n
 
 ## 9. Write the project description
 
-`get_project`'s `description` field answers "what is this job?" for someone opening the project
-cold. This is the first pass with enough of a read on the set to write one, so it writes it here,
-once, after the entries above are recorded and before the summary.
+The description shows at the top of the project's Overview, in the preview on the project list,
+and on the plan room page every invited sub opens. On the plan room page it is the one paragraph
+a sub reads before deciding whether to bid and before opening a drawing. Write it for that sub:
+what the building is, what work he would price, and what about this job changes the price for
+most of the trades. A teammate opening the project cold reads the same words and needs the same
+things. A detail that matters to one trade alone belongs on that trade's package, which the scope
+run writes. This step runs once, after the entries above are recorded and before the summary.
 
-1. **Leave a person's description alone.** Re-check the `description` read in step 2.
-   `get_project` carries no author and no write time for this field, so a Learn run cannot
-   tell its own past write from a person's edit. Treat any non-empty description as a person's:
-   leave it as is and say so in your summary. Only an empty description gets written below.
-2. **Write what the job is.** What the building is, what work is being done, for whom, where, and
-   whatever makes this job different from a typical one, in plain estimator prose. Every statement
-   traces to something read this run, a render, a page, a field or fact step 2 read, or an entry
-   recorded in step 6; a differentiator you would only infer is left out of the description.
-3. **Leave out what already has a field.** Total SF, floor count, bid due date, status, the
-   structural system, and any sheet or spec bookkeeping already live as their own entries;
-   restating them here duplicates the record instead of orienting a reader. Leave out narration of
-   how the set was read too, this is what the job is, not how it was learned.
-4. **No length target.** As long as the job needs and no longer.
-5. Call `update_project(projectId, description: "<text>")`, even where an earlier
-   `update_project` or the step 6 batch was refused: this write is tried on its own. The
-   description, the structure value from step 7, and the empty fields step 5 fills from the cover sheet are the only fields on the
-   project this pass ever writes.
+### Whose words they are
+
+Read `get_project(projectId)` again for `description`. Write the description only where it is
+empty, or where your dispatch says `Rewrite the description: yes`. Any other description stays as
+it is, whoever last wrote it, and your summary says so. Who last wrote it never tells you whose
+words they are: `fieldsSetBy` marks every write made through Plumlayer's tools as an agent's,
+including the words a person told his own agent to put there. Where you rewrite, replace the
+earlier description in full, from the documents and the record, and never use it as a draft.
+
+### What goes in, in this order
+
+Write each part only where the documents state it. Leave out any part they do not state, and
+never fill a part from what a job of this kind usually has.
+
+1. What the job is, in the opening sentence: new building, addition, renovation, conversion,
+   fit-out or demolition; the building's use; its stories above grade and any levels below; and
+   the neighborhood or town as a page prints it. For a conversion, say from what use to what use. Where the job has
+   several buildings, say how many and of what kind. A podium and the floors above it are one
+   building, even where the code summary treats them as two. Take the story count from the
+   sentence that states it, never by adding up the code summary's parts.
+2. What the building holds, in its own sentence where the opening runs long: the total number of
+   units (or hotel keys, or beds) where a page prints the total, how many are affordable where a
+   page prints that, and the range of unit kinds in a few words, such as "studios to
+   two-bedrooms"; the retail or commercial space; the amenity spaces; and the parking, with its
+   number of spaces and the level it sits on. Never count unit tags on a plan, and never give the
+   count of each unit type. Where the job has separate buildings, name each the way the drawings
+   name it and say what each holds.
+3. How it is built, in one or two short clauses: the structure (wood frame over a concrete
+   podium, steel frame, precast plank on bearing walls) and the main cladding and roofing, at
+   most three or four materials. On work to an existing building, say what stays and the main new
+   work in a few words, such as new windows, a new roof or a new elevator.
+4. What makes this job different from a typical one of its kind, each in a short sentence: a part
+   of the building that stays occupied or in use through construction; existing parts left out of
+   the work; a historic building or district, its status written the way the documents state it
+   (listed, eligible, a landmark, in a district); work done in phases or sequences; demolition or
+   abatement of existing buildings, on a new building's site as much as in a renovation; a tight
+   site, no staging area, or work over water or next to a neighbor at the property line; items
+   the owner furnishes to several trades; a whole trade the documents leave to the bidder's
+   design, such as design-build fire protection or MEP; modular construction. One trade's
+   delegated design of a part of its work (post-tensioning, retaining walls, stone anchors) stays
+   out.
+5. The requirements the bidding documents and Division 01 put on every bidder: wage and labor
+   requirements (prevailing wage, Davis-Bacon, a residents jobs policy, union or open shop where
+   the documents say), hiring or participation goals, a tax-exempt job, the certifications the
+   building is going for, and historic tax credits. Name a certification only where Division 01
+   or the bidding requirements set it as the project's target; a trade section's general mention
+   of a program is not one. Name each program the way the section devoted to it names it, with
+   its short form where the documents print one, and its level where they state one; where they
+   name no level, name the program alone.
+6. The schedule, where the documents state it: the anticipated construction start and completion,
+   as a month and year or a season and year. Never write a date relative to today, such as "this
+   fall" or "later this month".
+7. What the bidding documents ask every bidder to price separately, in one sentence that names
+   the section that asks: alternates, a cost breakdown, separate prices by building, area or
+   sequence, unit prices. Name a bid form only where the set includes it. Name the section by
+   number where the rule under Form allows it, and by its title where it does not.
+
+### What stays out
+
+- The street address, the total gross area, the owner and architect, and the bid due date. The
+  plan room page and the Overview show each of them beside the description. Name a unit count or
+  an area only as part of saying what the building holds.
+- The name or date of the drawing set and which sheets or series it holds. The plan room lists
+  the files, and a sentence about the set is wrong as soon as the next set arrives.
+- A list of trades, spec sections or "scope includes but is not limited to". The bid packages
+  carry the trades.
+- Contacts, phone numbers, links, greetings, and requests to reply with bidding intentions. The
+  invitation carries those.
+- What only the estimator knows, unless it is already a fact on the record: that the job is
+  awarded, the anticipated start where the documents give none, requests for value engineering
+  or schedule feedback, insurance programs such as an OCIP, and any instruction from the
+  estimator's company rather than the documents.
+- How the documents were read, and your own hedges such as "appears to". A conditional word the
+  documents print, such as "where possible", stays.
+
+### Form
+
+- Plain sentences an estimator would write, in short paragraphs that follow the order above.
+  Write each paragraph as one line, with one blank line between paragraphs: the Overview runs the
+  lines of a paragraph together, and the plan room shows every line break as typed. Never a list;
+  several items of one kind go in one sentence, separated by commas. The examples below are
+  wrapped only so this file reads well.
+- Write numbers the way the documents print them, with units: "205 apartments", "2,300 SF of
+  retail", "68 parking spaces".
+- Aim for 150 words or fewer, and never more than 180. Where the parts above run long, shorten
+  each part (fewer materials, fewer amenity spaces) before leaving a part out. Never pad a short
+  job.
+- Name a spec section by number only where its heading and its place in the manual agree.
+- No em dashes, no bold, and no words in capital letters for emphasis.
+
+### Where to look
+
+Every statement traces to one of these:
+
+- a page you read this run, a render or a `get_page_text` read;
+- a hit from `search_set_text` whose own words state the fact, such as "Achieve certification
+  under PHIUS 2024";
+- a manual section's title from the spec-section index step 3 read, for naming a material or
+  system the manual specifies, such as TPO roofing;
+- a field `get_project` returned, a fact step 2 read, or an entry recorded in steps 5 and 6.
+
+A sheet's title is never the source of a statement. Where two sources disagree, a page and a fact
+on the record or two pages, leave that statement out. Where the project holds more than one
+manual, read the one from the latest delivery.
+
+Start from what this run already read. Then search before reading more:
+`search_set_text(projectId, query: "<words>", limit: 5)` for words such as "prevailing wage",
+"Davis-Bacon", "Residents Jobs", "tax exempt", "affordable", "Passive House", "PHIUS", "LEED",
+"National Register", "landmark", "historic", "occupied", "not in scope", "phase", "sequence",
+"owner furnished", "design-build", "alternate", "breakdown", "unit price", "substantial
+completion", "commencement". Then read the pages that answer the most parts at once: among the
+drawings, the code summary, the unit matrix and the area or zoning schedule; among the manual's
+sections, the summary of work, the instructions to bidders and the alternates section. Where
+Division 00 holds only the contract and the manual has no summary of work, read nothing more for
+them and rely on the searches. Read each page with `get_page_text`; a part of a page counts as a
+page. Take no more than ten pages beyond those this run already read, manual and drawing pages
+together.
+
+### Good and bad
+
+These two describe a made-up job.
+
+Good:
+
+```text
+The conversion of an existing eight-story office building in the Back Bay into 120 apartments,
+studios to two-bedrooms, 18 of them affordable, with a ground-floor restaurant space and a roof
+deck.
+
+The existing steel frame and brick facade stay. New work includes a new stair and elevator core,
+new windows throughout and a new roof.
+
+The building is in a historic district. The ground-floor bank tenant stays open through
+construction, and there is no staging area on the street side. Fire protection is design-build.
+
+The job is subject to the city's residents jobs policy, is going for LEED Silver, and is seeking
+historic tax credits.
+
+Construction is anticipated to start in March 2027 and finish in fall 2028. Price the three
+alternates in Section 01 23 00 separately, and break out the apartments, the restaurant space and
+the roof deck as Section 00 41 13 asks.
+```
+
+Bad:
+
+```text
+Office building at 100 Example Street, for the owner, designed by the architect. The drawings are
+the June 2026 design development set. The set includes demolition plans, architectural floor
+plans, structural framing plans and an MEP series.
+```
+
+The bad one repeats the address, owner and architect the page already shows, names the drawing
+set, lists what the set contains instead of what the job is, and leaves out the use, the stories,
+the units, the tenant who stays, and every requirement a sub prices.
+
+### The write
+
+Call `update_project(projectId, description: "<text>")`, even where an earlier `update_project`
+or the step 6 batch was refused: this write is tried on its own. The description, the structure
+value from step 7, and the empty fields step 5 fills from the cover sheet are the only fields on
+the project this pass ever writes.
 
 ## 10. Compile the run-context packet
 
@@ -703,7 +854,7 @@ Network changed: <each firm step 5 added to the Network, each it gave a type + t
 reconciliation: <the gate's counts, or "not run for this set">
 spec reading: <sections confirmed + listed in the table of contents only, or "not run for this project">
 structure: <filled, the sheet that grounded the system + the sheet that grounded the floor counts; or blank, the half the set does not state; or not written, its update_project refused>
-description: <written, or a person's left in place, or not written, its update_project refused>
+description: <written into an empty field; or rewritten, as the dispatch asked; or one already in place left as it stands; or not written, its update_project refused>
 packages: created <n>, already on the project <n>, no catalog trade <names, or "none">
 packages created: <name + catalog trade id, one per line, or "none">
 packages already on the project: <name + catalog trade id, one per line, or "none">
@@ -752,13 +903,14 @@ created this run.
   `package-split.md` in this context, and read `draft.md`, the manual readers' result files and
   the manual pages its own fallback names, exactly as it says.
 - **No manual page in your own context.** The package split's manual readers read the manual,
-  outside the few pages step 6 reads for the Details card rows and the pages `package-split.md`'s
+  outside the few pages step 6 reads for the Details card rows, the pages step 9 reads for the
+  description, and the pages `package-split.md`'s
   fallback reads where step 8's last case runs it in this context.
 - **Status is a person's categorization; no skill sets it.** Orientation writes to the project
   only what steps 5, 7 and 9 name: an empty address, Project Type or Phase, an empty Total Area
   as a cited `grossArea` entry, an empty Units as a cited `unitCount` entry, a firm or person on
   the contacts (step 5),
-  the structure value (step 7), and `description` when a person hadn't already written one.
+  the structure value (step 7), and `description` when it is empty or the dispatch asks for a new one (step 9).
 
 ## Deferred (named, not skipped silently)
 

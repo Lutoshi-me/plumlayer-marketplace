@@ -33,7 +33,10 @@ manual they once filled most of that session. A user typing /learn-project, `pro
    /learn-project, call `list_projects` and confirm with the user which project record this
    orientation pass is for. If there is no project yet, hand off to `project-setup` first, the same
    way `drawing-upload` step 1 does, and dispatch nothing.
-2. Dispatch the orientation agent with the dispatch below. Where the Agent tool takes
+2. Dispatch the orientation agent with the dispatch below. Only where the user asked in this
+   conversation for a new project description, add one line at its end, `Rewrite the description:
+   yes`; without that line, the agent writes a description only into an empty field. Where the
+   Agent tool takes
    `run_in_background`, as in a headless session, send it `false`, as the dispatch does: the call
    is then the wait, because a headless session stops a background agent after ten idle minutes.
    Where the call comes back with an agent id instead, the agent's report arrives later as its own
@@ -67,7 +70,9 @@ them, and defaults are in `agents/package-split.md` beside it. You never run a r
 or a package call of those steps yourself. A client that ships this plugin's skills without its
 agents has no agent to dispatch: there, read that definition and run its steps 1 to 11 in this
 conversation, exactly as it says, step 8 by `agents/package-split.md` as it says, and at step 11
-tell the user what the block below says rather than returning a summary.
+tell the user what the block below says rather than returning a summary. There, the user's own
+request in this conversation for a new project description stands in for the dispatch's
+`Rewrite the description: yes` line at step 9.
 
 The summary comes back in the shape the definition's "Your summary" section gives, counts and
 named items only (Audience: agent; you word it for the user). Its first line is the counts, where
@@ -125,8 +130,9 @@ Where a user typed /learn-project, tell them, in plain terms, off that summary:
 - **The structure**, the sheet that grounded the system and the sheet that grounded the floor
   counts when it was filled, that it was left blank and which half the set does not state, or
   that its write was refused.
-- **The description**, whether one was written, a person's was already in place and left alone,
-  or its write was refused.
+- **The description**, whether one was written into an empty field, rewritten as they asked, or
+  left as it stands because one was already in place, or that its write was refused. Where one was
+  left as it stands, say they can ask for a new one written from the documents.
 - **Where the packet landed**, the full path.
 - **What a person should look at**, the facts recorded, visible on plumlayer.com with the page each
   one was read from, and any Question raised for a disagreement between documents or for a
