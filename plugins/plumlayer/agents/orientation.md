@@ -625,58 +625,77 @@ earlier description in full, from the documents and the record, and never use it
 Write each part only where the documents state it. Leave out any part they do not state, and
 never fill a part from what a job of this kind usually has.
 
-1. What the job is, in the opening sentence: new building, addition, renovation, conversion,
-   fit-out or demolition; the building's use; its stories above grade and any levels below; and
-   the neighborhood or town as a page prints it. For a conversion, say from what use to what use. Where the job has
-   several buildings, say how many and of what kind. A podium and the floors above it are one
-   building, even where the code summary treats them as two. Take the story count from the
-   sentence that states it, never by adding up the code summary's parts.
-2. What the building holds, in its own sentence where the opening runs long: the total number of
-   units (or hotel keys, or beds) where a page prints the total, how many are affordable where a
-   page prints that, and the range of unit kinds in a few words, such as "studios to
-   two-bedrooms"; the retail or commercial space; the amenity spaces; and the parking, with its
-   number of spaces and the level it sits on. Never count unit tags on a plan, and never give the
-   count of each unit type. Where the job has separate buildings, name each the way the drawings
-   name it and say what each holds.
+1. What the job is, in a short opening sentence of its own: new building, addition, renovation,
+   conversion, fit-out or demolition; the building's use; its stories above grade; and the
+   neighborhood or town as a page prints it. For a conversion, say from what use to what use.
+   Put at most three words before the noun that names the building, not counting "a" or "the",
+   such as "a new six-story apartment building"; a fourth, such as the use mix, goes in a phrase
+   after the noun, such as "with retail on the ground floor". The opening may name each use; the
+   area of each comes in part 2. Where the job has several buildings, say how many and of what
+   kind. A podium and the floors above it are one building, even where the code summary treats
+   them as two. Take the story count from the sentence that states it, never by adding up the
+   code summary's parts.
+2. What the building holds, in sentences of their own after the opening: the levels below grade;
+   the total gross area, always ahead of any other area; the total number of units (or hotel
+   keys, or beds) where a page prints the total, how many are affordable where a page prints
+   that, and the range of unit kinds in a few words, such as "studios to two-bedrooms"; the
+   retail or commercial space; the amenity spaces; and the parking, with its number of spaces
+   and the level it sits on. Never count unit tags on a plan, and never give the count of each
+   unit type. Where the job has separate buildings, name each the way the drawings name it and
+   say what each holds, with each building's area only where a page prints it.
+
+   For the total gross area, where step 5 recorded or found a Total Area, use that figure. Where step 5 left Total Area blank because two pages give different figures,
+   leave the area out of the description too. Otherwise take one figure a page prints for the
+   whole building's enclosed gross area, from the area tables on the drawings whatever the sheet
+   is titled, or from the code summary where the drawings have no area table. Never add figures
+   up, and never take a floor's, the site's or a net area. Where a table prints several totals
+   for different measures, such as the floor plate, the enclosed area and a city's own measure,
+   the enclosed gross area is the one to take. An area table's figure and the code summary's
+   figure are different measures, never a disagreement: the area table's stands. Write it as "about" the figure rounded to the
+   nearest thousand, such as "about 225,000 GSF"; below 10,000 SF, write the figure as printed.
 3. How it is built, in one or two short clauses: the structure (wood frame over a concrete
    podium, steel frame, precast plank on bearing walls) and the main cladding and roofing, at
-   most three or four materials. On work to an existing building, say what stays and the main new
-   work in a few words, such as new windows, a new roof or a new elevator.
-4. What makes this job different from a typical one of its kind, each in a short sentence: a part
-   of the building that stays occupied or in use through construction; existing parts left out of
-   the work; a historic building or district, its status written the way the documents state it
-   (listed, eligible, a landmark, in a district); work done in phases or sequences; demolition or
-   abatement of existing buildings, on a new building's site as much as in a renovation; a tight
-   site, no staging area, or work over water or next to a neighbor at the property line; items
-   the owner furnishes to several trades; a whole trade the documents leave to the bidder's
-   design, such as design-build fire protection or MEP; modular construction. One trade's
-   delegated design of a part of its work (post-tensioning, retaining walls, stone anchors) stays
-   out.
+   most three or four materials. Name each by its material, never by a code construction type or
+   a word such as "noncombustible"; a statement may join what two pages state, such as the
+   podium's levels from the code summary and its concrete from the structural notes. On work to
+   an existing building, say what stays and the main new work in a few words, such as new
+   windows, a new roof or a new elevator.
+4. What makes this job different from a typical one of its kind, each in a short sentence of its
+   own: a part of the building that stays occupied or in use through construction; existing
+   parts left out of the work; a historic building or district, its status written the way the
+   documents state it (listed, eligible, a landmark, in a district); work done in phases or
+   sequences; demolition or abatement of existing buildings, on a new building's site as much as
+   in a renovation; a tight site, no staging area, or work over water or next to a neighbor at
+   the property line; a whole trade the documents leave to the bidder's design, such as
+   design-build fire protection or MEP; modular construction. Name an existing building the way
+   the drawings or the manual label it, by its use or its tenant, such as "the existing gas
+   station", so the reader can picture it; where no page labels it, write "the existing
+   building". One trade's delegated design of a part of its work (post-tensioning, retaining
+   walls, stone anchors) and items the owner furnishes (fixtures, shades, equipment) stay out:
+   they belong on the trade packages.
 5. The requirements the bidding documents and Division 01 put on every bidder: wage and labor
    requirements (prevailing wage, Davis-Bacon, a residents jobs policy, union or open shop where
    the documents say), hiring or participation goals, a tax-exempt job, the certifications the
    building is going for, and historic tax credits. Name a certification only where Division 01
    or the bidding requirements set it as the project's target; a trade section's general mention
-   of a program is not one. Name each program the way the section devoted to it names it, with
-   its short form where the documents print one, and its level where they state one; where they
-   name no level, name the program alone.
+   of a program is not one; a Division 01 section given to the program is. Name each program by
+   its common name, with its short form where the
+   documents print one and its level where the section devoted to it states one, such as "LEED
+   Silver" or "Passive House (PHIUS)". Leave out version, year and revision numbers.
 6. The schedule, where the documents state it: the anticipated construction start and completion,
    as a month and year or a season and year. Never write a date relative to today, such as "this
    fall" or "later this month".
-7. What the bidding documents ask every bidder to price separately, in one sentence that names
-   the section that asks: alternates, a cost breakdown, separate prices by building, area or
-   sequence, unit prices. Name a bid form only where the set includes it. Name the section by
-   number where the rule under Form allows it, and by its title where it does not.
 
 ### What stays out
 
-- The street address, the total gross area, the owner and architect, and the bid due date. The
-  plan room page and the Overview show each of them beside the description. Name a unit count or
-  an area only as part of saying what the building holds.
+- The street address, the owner and architect, and the bid due date. The plan room page and the
+  Overview show each of them beside the description.
 - The name or date of the drawing set and which sheets or series it holds. The plan room lists
   the files, and a sentence about the set is wrong as soon as the next set arrives.
 - A list of trades, spec sections or "scope includes but is not limited to". The bid packages
   carry the trades.
+- Pricing instructions: alternates, cost breakdowns, separate prices by building or area, unit
+  prices and bid forms. The estimator writes the ones every bidder needs into the invitation.
 - Contacts, phone numbers, links, greetings, and requests to reply with bidding intentions. The
   invitation carries those.
 - What only the estimator knows, unless it is already a fact on the record: that the job is
@@ -693,12 +712,19 @@ never fill a part from what a job of this kind usually has.
   lines of a paragraph together, and the plan room shows every line break as typed. Never a list;
   several items of one kind go in one sentence, separated by commas. The examples below are
   wrapped only so this file reads well.
-- Write numbers the way the documents print them, with units: "205 apartments", "2,300 SF of
-  retail", "68 parking spaces".
+- Keep each sentence to 25 words or fewer, holding facts of one kind. Items of one kind go
+  together, such as the retail, amenity and parking spaces in one sentence. Never join facts of
+  different kinds, such as what the building is and its unit mix, or its area and its units. A
+  sentence naming the certification programs may run longer than 25 words.
+- Say each fact once. Levels below grade named under what the building holds are not named again
+  under how it is built.
+- Write numbers the way the documents print them, with units and thousands commas: "205
+  apartments", "2,300 SF of retail", "68 parking spaces". The total gross area is written in
+  GSF, rounded to the nearest thousand with "about", and below 10,000 SF as printed with its
+  unit, as part 2 says.
 - Aim for 150 words or fewer, and never more than 180. Where the parts above run long, shorten
   each part (fewer materials, fewer amenity spaces) before leaving a part out. Never pad a short
   job.
-- Name a spec section by number only where its heading and its place in the manual agree.
 - No em dashes, no bold, and no words in capital letters for emphasis.
 
 ### Where to look
@@ -706,55 +732,83 @@ never fill a part from what a job of this kind usually has.
 Every statement traces to one of these:
 
 - a page you read this run, a render or a `get_page_text` read;
-- a hit from `search_set_text` whose own words state the fact, such as "Achieve certification
-  under PHIUS 2024";
+- a hit from `search_set_text` in a drawing, the manual or an addendum whose own words state the
+  fact, such as "Achieve certification under PHIUS 2024"; a hit in a proposal or any other file
+  is never a source;
 - a manual section's title from the spec-section index step 3 read, for naming a material or
   system the manual specifies, such as TPO roofing;
 - a field `get_project` returned, a fact step 2 read, or an entry recorded in steps 5 and 6.
 
-A sheet's title is never the source of a statement. Where two sources disagree, a page and a fact
-on the record or two pages, leave that statement out. Where the project holds more than one
-manual, read the one from the latest delivery.
+A sheet's title is never the source of a statement, and neither is a fact whose own evidence
+rests on sheet titles alone. Where two sources disagree, a page and a fact on the record or two
+pages, leave that statement out. Where the project holds more than one manual, read the one
+filed last, and check the file of every search hit against it: a hit in an earlier manual is not
+a source. An addendum's change to the manual stands over the manual's words.
 
-Start from what this run already read. Then search before reading more:
-`search_set_text(projectId, query: "<words>", limit: 5)` for words such as "prevailing wage",
-"Davis-Bacon", "Residents Jobs", "tax exempt", "affordable", "Passive House", "PHIUS", "LEED",
-"National Register", "landmark", "historic", "occupied", "not in scope", "phase", "sequence",
-"owner furnished", "design-build", "alternate", "breakdown", "unit price", "substantial
-completion", "commencement". Then read the pages that answer the most parts at once: among the
-drawings, the code summary, the unit matrix and the area or zoning schedule; among the manual's
-sections, the summary of work, the instructions to bidders and the alternates section. Where
-Division 00 holds only the contract and the manual has no summary of work, read nothing more for
-them and rely on the searches. Read each page with `get_page_text`; a part of a page counts as a
-page. Take no more than ten pages beyond those this run already read, manual and drawing pages
-together.
+Start from what this run already read. Then search before reading more, each query first with
+`kind: "document"` for the manual, and again with `kind: "drawing"` only where that answer's
+`countsByKind` shows drawing hits:
+`search_set_text(projectId, query: "<words>", kind: "<kind>", limit: 5)`, for words such as
+"prevailing wage", "Davis-Bacon", "Residents Jobs", "tax exempt", "affordable", "gross",
+"Passive House", "PHIUS", "LEED", "National Register", "landmark", "historic", "occupied", "not
+in scope", "existing building", "to be demolished", "phase", "sequence", "design-build",
+"substantial completion", "commencement". Then read the pages that answer the most parts at
+once: among the drawings, the code summary, the unit matrix, the area tables, the exterior wall
+types or an elevation, and the first demolition or existing conditions plan; among the manual's sections, the summary of work and the
+instructions to bidders. Where Division 00 holds only the contract and the manual has no summary
+of work, read nothing more for them and rely on the searches. Read each page with
+`get_page_text`; a part of a page counts as a page. Take no more than ten pages beyond those this
+run already read, manual and drawing pages together.
 
 ### Good and bad
 
-These two describe a made-up job.
+These describe made-up jobs.
 
-Good:
+A good description:
 
 ```text
-The conversion of an existing eight-story office building in the Back Bay into 120 apartments,
-studios to two-bedrooms, 18 of them affordable, with a ground-floor restaurant space and a roof
-deck.
+This is the conversion of an existing eight-story office building in the Back Bay into
+apartments.
 
-The existing steel frame and brick facade stay. New work includes a new stair and elevator core,
-new windows throughout and a new roof.
+The building has one level below grade. It totals about 96,000 GSF. It holds 120 apartments,
+studios to two-bedrooms, 18 of them affordable. The ground floor has a 2,400 SF restaurant space,
+and the roof has a deck.
 
-The building is in a historic district. The ground-floor bank tenant stays open through
-construction, and there is no staging area on the street side. Fire protection is design-build.
+The existing steel frame and brick facade stay. New work includes a stair and elevator core, new
+windows throughout and a new roof.
+
+The building is in a historic district. The ground-floor bank stays open through construction.
+There is no staging area on the street side. Fire protection is design-build.
 
 The job is subject to the city's residents jobs policy, is going for LEED Silver, and is seeking
 historic tax credits.
 
-Construction is anticipated to start in March 2027 and finish in fall 2028. Price the three
-alternates in Section 01 23 00 separately, and break out the apartments, the restaurant space and
-the roof deck as Section 00 41 13 asks.
+Construction is anticipated to start in March 2027 and finish in fall 2028.
 ```
 
-Bad:
+A bad opening for another job:
+
+```text
+A new six-story mixed-use apartment building over a basement in the North End, with 140
+apartments, studios to two-bedrooms, 20 of them affordable. The existing building on the site is
+to be demolished.
+```
+
+It stacks four words before "building", joins what the building is to its unit mix in one
+sentence, gives the units with no total area, and leaves the reader unable to picture the
+building that comes down. Where that job's drawings print its area, name its ground-floor
+retail and label the building that comes down, the same opening reads:
+
+```text
+This is a new six-story apartment building in the North End, with retail on the ground floor.
+
+The building has one level below grade. It totals about 150,000 GSF. It holds 140 apartments,
+studios to two-bedrooms, 20 of them affordable.
+
+The existing gas station on the site is to be demolished.
+```
+
+A bad description:
 
 ```text
 Office building at 100 Example Street, for the owner, designed by the architect. The drawings are
@@ -762,9 +816,9 @@ the June 2026 design development set. The set includes demolition plans, archite
 plans, structural framing plans and an MEP series.
 ```
 
-The bad one repeats the address, owner and architect the page already shows, names the drawing
-set, lists what the set contains instead of what the job is, and leaves out the use, the stories,
-the units, the tenant who stays, and every requirement a sub prices.
+It repeats the address, owner and architect the page already shows, names the drawing set, lists
+what the set contains instead of what the job is, and leaves out the use, the stories, the units,
+and every requirement a sub prices.
 
 ### The write
 
