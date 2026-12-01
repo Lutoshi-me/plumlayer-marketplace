@@ -182,7 +182,8 @@ beside it.
      stays at or under 8. Name the groups `M1`, `M2`, and so on. Eight sections at three pages
      each fit one reader's page cap, so each reader stays small enough to finish.
    - This run's manual folder is `<project folder>/manual-read/<stamp>/`, `<stamp>` the time you
-     make it, `YYYYMMDD-HHMMSS` as `date +%Y%m%d-%H%M%S` prints it, so no file an earlier run left
+     make it, `YYYYMMDD-HHMMSS` as the last word `sh '<plugin root>/scripts/run.sh' files.py now`
+     prints, so no file an earlier run left
      is ever read as this run's. Write the groups with the Write tool to `groups.md` in it, which
      makes the folder, `Audience: agent`, one
      block per group: a line `<group id>. <the divisions it covers>`, then one line per section,

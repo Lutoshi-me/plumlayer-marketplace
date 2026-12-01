@@ -11598,13 +11598,14 @@ def check_lead_pass(plugin_path: Path, marketplace_root: Path) -> Result:
     # ------------------------------------------------------------------ #
     skill = plugin_path / "skills" / "scope-run" / "SKILL.md"
     skill_text = skill.read_text(encoding="utf-8").replace("\\\n", " ") if skill.is_file() else ""
-    commands = re.findall(r"sh '<plugin root>/scripts/run\.sh' lead_pass\.py (\w+)([^\n]*)", skill_text)
+    commands = re.findall(r"sh '<plugin root>/scripts/run\.sh' lead_pass\.py (\w+)([^\n`]*)", skill_text)
     modes = sorted(mode for mode, _rest in commands)
-    if modes != ["passes", "passes", "record", "reread", "reread", "reread", "reread", "skipped", "skipped", "wait"]:
+    if modes != ["passes", "passes", "record", "reread", "reread", "reread", "reread", "skipped", "skipped", "wait", "wait"]:
         errors.append(
             f"the skill carries the lead_pass commands {modes}, expected one record, passes "
-            f"twice, whole and with --reported, the wait between tries, skipped over a run folder and "
-            f"over a project, and reread for a unit, with --due, with --due over a plan, and with --withdraw"
+            f"twice, whole and with --reported, the wait between tries and the wait for a runner's file, skipped "
+            f"over a run folder and over a project, and reread for a unit, with --due, with --due over a plan, and "
+            f"with --withdraw"
         )
     # The skill names the line an empty window prints, so the lead reads it as a window with
     # nothing to run.
@@ -11625,8 +11626,8 @@ def check_lead_pass(plugin_path: Path, marketplace_root: Path) -> Result:
         argv = [mode, *[token.strip("'") for token in re.findall(r"'[^']*'|\S+", filled)]]
         if mode == "wait":
             # Its seconds are read as written and then not waited out here.
-            if argv[1:] != ["280"]:
-                errors.append(f"the skill's wait command reads {argv}, not a wait of 280 seconds")
+            if argv[1:] not in (["280"], ["120"]):
+                errors.append(f"the skill's wait command reads {argv}, not a wait of 280 or 120 seconds")
             argv = ["wait", "0"]
         if mode in ("skipped", "reread"):
             # Reading again what was skipped: this folder skipped nothing, so a named refusal is the
@@ -18636,7 +18637,7 @@ _FAILED_UNIT_PINS: tuple[tuple[str, str], ...] = (
      "of its trades, kinds, names and restore a runner before you stopped short of"),
     # The trades marker names the read whose set was written, and a stale one is written over.
     (_FAILED_UNIT_RUNNER, "does not carry the line `<unit id> read <k>`, `<k>` the read that `verified` line "
-     "closed, as a whole line, found with a local filter, since a set written for an earlier read is not "
+     "closed, as a whole line, found with the Grep tool, since a set written for an earlier read is not "
      "this read's: through the trades command above"),
     (_FAILED_UNIT_RUNNER, "and writes `<unit id> read <k>` on `<run folder>/trades/<pass id>.written`, `<k>` the "
      "read the unit's latest `verified` line closed"),
@@ -28912,6 +28913,7 @@ def check_replan_reports(plugin_path: Path, marketplace_root: Path) -> Result:
 
 
 from own_steps_check import check_own_steps  # noqa: E402
+import chain_check  # noqa: E402
 
 
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
@@ -28987,6 +28989,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_read_again_asked(plugin_path, marketplace_root),
         check_replan_reports(plugin_path, marketplace_root),
         check_removal_asked(plugin_path, marketplace_root),
+        *(check(plugin_path, marketplace_root, Result) for check in chain_check.CHECKS),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

@@ -67,8 +67,9 @@ and nine skills that use it.
 
 A skill is a step; what you run is a process. There are five:
 
-- **New pursuit**: `project-setup` stands the whole thing up in one session, then `scope-run` builds
-  the scope list in a session of its own.
+- **New pursuit**: `project-setup` stands the whole thing up in one session, and when you answer yes
+  at the start, the same session goes on into `scope-run` and builds the scope list; answer no and
+  you run `scope-run` later.
 - **New paper**: `drawing-upload`, every time a bulletin, an addendum, or a re-issued set arrives.
 - **Invite**: `prepare-invitations`, any time after project setup: reads the bidding requirements
   into the invitations; you review and send on plumlayer.com.
@@ -83,14 +84,17 @@ Plus two utilities you reach for directly: `project-record` and `setup`.
   takes in the few facts only you carry (or reads them out of an invitation to bid or a project
   summary you already have), uploads and reads in the drawing delivery and the project manual, then
   orients on what came back. On a project that already exists it tells you where you are instead of
-  creating a second one. When the job is going out to bid, it offers `prepare-invitations` at its
-  close.
+  creating a second one. Before you leave, it asks whether to build the scope list once the set is
+  in, under a few lines on what you handed over; answer yes and it goes on through `scope-run` to
+  the scope list's closing report in the same session, stopping only where it cannot go on without
+  you. When the job is going out to bid, it offers `prepare-invitations` at its close.
 - **`learn-project`**: the orientation pass `project-setup` runs at the end of that session. It reads
   the cover sheet, the drawing index, and the key plans, records what it found so every other skill
   starts from a shared picture of the project, and drafts and creates the baseline trade-package
   split off the spec table of contents, so a package already exists for every trade before
   `scope-run` starts. It also runs on its own against a set that is already uploaded.
-- **`scope-run`**: session two, and it wants a session to itself. Reads the drawing set and builds one
+- **`scope-run`**: started by `project-setup` when you answer yes at the start, or by you later.
+  Reads the drawing set and builds one
   complete, cited scope list for the whole job, checks it for gaps, then amends and tags the trade
   packages. Draws on a bundled reference set of 45 trade packages (see below) so each split follows
   how that trade actually bids and scopes work in the market.

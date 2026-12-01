@@ -12,6 +12,19 @@ description: >
 
 # Scope run
 
+## On a chain from project setup
+
+Arguments: $ARGUMENTS
+
+You are on a chain when the arguments name a chain journal, or when the file
+`~/.plumlayer/runs/setup/session-${CLAUDE_SESSION_ID}.txt`, the home directory written out, is
+there: read it with the Read tool before your first step. Its one line is the journal's path. A
+journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
+chain, read `${CLAUDE_PLUGIN_ROOT}/skills/project-setup/chain.md` before your next step, append
+the journal lines it names for this skill as you go, and after a compaction pick up as its table
+says before you repeat any call. Off a chain, pass over every sentence of this skill that starts
+"On a chain".
+
 ## What this is
 
 The production scope run: it reads the set in three windows, each of which leaves the project
@@ -617,7 +630,7 @@ record files, never recorded as project entries:
   Nothing else goes in the ledger: no headings, no bullets, no paragraphs, no re-telling of a
   report, except the `anomaly` notes, each a report's line copied whole, as the runner definition
   says. It is appended, never rewritten and never reformatted, and never read whole by anyone:
-  the lead reads its `phase:` and `pass:` lines with a local command (a filter on the line
+  the lead reads its `phase:` and `pass:` lines with the Grep tool (a search on the line
   prefix), the closing report's script reads it whole (stage 9), and a runner reads only its own filtered look
   for a unit's `verified` line and `anomaly` notes, as the runner definition says. A unit carries
   one `verified` line, or after a mismatch one per check, the runner having read the unit again
@@ -625,6 +638,25 @@ record files, never recorded as project entries:
   pass off this file alone, and the lead's record script holds the summary to its first lines, so
   nobody copies it, filters it into another file, or edits a line of it. Audience: agent, and it feeds the closing report, so whatever crosses into that
   report becomes user-facing at the crossing and is translated there.
+- `started.txt`: the runners the lead has out, one line per start and per return: `out <pass id>
+  <session> <stamp>` appended in the same response as each runner dispatch, the boundary runner's
+  as `boundary-<window>`, and `back <pass id> <session> <stamp>`, with the stamp of the `out` line
+  it answers, once its hand-back is acted on: the pass recorded, the boundary's phase line
+  appended, or the runner found never started. `<session>` is this session's id,
+  `${CLAUDE_SESSION_ID}`, or `none` where the client gives the session no id. `<stamp>` is the
+  second value `files.py now` prints, a dash, and the count `files.py lines` prints for this file
+  just before the append, 0 where the file is not there yet, such as `20260131-140509-14`, so no
+  two dispatches share one. A runner whose last line here reads `out` is out, started by the
+  session that line names. Only the lead writes it, with `files.py append`, and it is read with
+  the Grep tool. Audience: machine.
+- `runners/<session>/<pass id>.<stamp>.txt`: one runner's own file, named off its `out` line and
+  handed to it on its dispatch's `Mark:` line. The runner's first act makes it holding `begun`,
+  and the runner starts nothing where the file is already there; its last act, in every ending,
+  appends `ended` and then its final message whole, so its hand-back is on disk even where a
+  compaction took it from the conversation. Only that runner writes it; the lead reads it on a
+  resume and before it takes a hand-back. Audience: machine.
+- `plan/before-run.txt`: the lines the ledger would take before `run.json` is written, held until
+  then, as stage 3 step 1 says. Audience: machine.
 
   Every line reaches the ledger through one script, yours as much as a runner's: each `phase:`,
   `amended:`, `unplaced:` and `note` line this skill tells you to append goes on with
@@ -761,7 +793,7 @@ record files, never recorded as project entries:
   against each unit's verified item count and matched for overlaps by `names_scan.py`, in the pass
   and across passes at the window boundary. Audience: machine.
 - `kinds/`: one file per pass, the definition kinds each unit's reader named, one per line,
-  appended a unit at a time, and the window boundary takes their union with a local command to
+  appended a unit at a time, and the window boundary takes their union with the Grep tool to
   find every kind a reader named without holding any of them itself. Audience: machine.
 - `trades/`: one file per pass, the trades each unit's own verification read, written a unit at a
   time by the report script's `trades` command, which replaces the unit's earlier lines with its
@@ -911,7 +943,7 @@ window's read plan now carries. A part a replan folded into another pass after i
 line was written is counted in the pass that took it in, and never twice.
 
 On every start, and whenever the estimator says go on after a stop or a pause, read the ledger's
-`phase:` and `pass:` lines first, with a local filter, never the file, and pick up from what is on
+`phase:` and `pass:` lines first, with the Grep tool, never the file, and pick up from what is on
 disk. An older ledger's `checkin:` lines are read past, and its `phase: plan approved` is the
 reading started line. Where the active window, the operation in flight and the operations
 finished stand:
@@ -942,11 +974,55 @@ finished stand:
 
 "Its plan again" is that window's plan script, run exactly as its stage wrote it, with the same
 arguments: window 1's `--include` and `--exclude` and a slice's `--only`, each with its reason, are
-on that window's `plan/window-<n>.json`, taken off it with a local filter. The script keeps every
-id the ledger and the plan file already hold and marks the units already settled. Then take the
-one `lead_pass.py passes` call stage 4 step 1 gives, with no `--running`, since a resume has no
-pass out, and carry on from what it names: a pass out when the session stopped is not finished, so
-it is started again, and its runner picks up at the unit it stopped on. A pass is finished when its
+on that window's `plan/window-<n>.json`, taken off it with the Grep tool. The script keeps every
+id the ledger and the plan file already hold and marks the units already settled. Then judge the
+runners out as the next paragraph says, and take the one `lead_pass.py passes` call stage 4 step 1
+gives, with `--running` naming each pass whose runner that paragraph finds live, and carry on from
+what it names: a pass whose runner is dead or never started is not finished, so it is started
+again, and its runner picks up at the unit it stopped on.
+
+A runner this session started keeps running across a compaction and reports when it ends, and a
+runner of another session ended with that session. So on every start of this skill, a resume
+included, and after a compaction in this same session, where the conversation goes on from a
+summary of itself, before you list the passes or dispatch anything, read `started.txt` with the
+Grep tool and find every runner file this session started with the Glob tool on
+`<run folder>/runners/<session>/`. Judge each runner by the session that started it and by its
+runner file, `<run folder>/runners/<session>/<pass id>.<stamp>.txt` off its `out` line, never by
+the ledger's unit lines and never by how long a runner that made its file has run. A runner file
+of this session with no `out` line, left where the append failed and a compaction came before it
+was sent again, counts as out all the same: append the `out` line it lacks, built off its name,
+and judge it as below. So a failed append never leads to a second dispatch.
+
+- Out under another session's id, or under `none` on a start of this skill with no memory in this
+  conversation of having dispatched it: it is dead. Append its `back` line under this session's
+  id, and plan its pass or its boundary as the ledger shows, as any pass not finished.
+- Out under this session's id, or under `none` after a compaction: read its runner file with the
+  Read tool, and go by what it holds.
+  - `ended`: the runner has ended, and the lines after `ended` are its hand-back. Where the listing
+    no longer names the pass after `to dispatch:`, or for a boundary the ledger carries its phase
+    line, the hand-back was acted on before the compaction: append the `back` line. Otherwise act
+    on that hand-back now, as stage 4 step 3 says for a pass and step 4 for a boundary; that ends
+    in the `back` line.
+  - `begun` and no `ended`: the runner is live until its hand-back arrives. Never dispatch its pass
+    or its boundary again; name the pass after `--running`, and wait for the hand-back by ending
+    the turn, as the windows section says.
+  - No file: the runner has not started yet, since making that file is its first act and comes
+    before any slow work, or it never will, because its dispatch came back refused. A compaction
+    never falls between the `out` line and the dispatch, which go in one response, and a runner can
+    be slow to take its first step, so give it ten minutes from the time its stamp names. Until
+    then, name the pass after `--running`, a boundary excepted, start nothing in its place, and
+    decide nothing, whatever wakes you. Where another runner is live, end the turn as you would and
+    look again when you are woken; where none is, wait with
+    `sh '<plugin root>/scripts/run.sh' lead_pass.py wait 120` as a call of its own, a wait on a file
+    and never on an agent's report, and look again. Read the time with `files.py now`. Only where
+    the file is still not there ten minutes after its stamp's time did the runner never start:
+    append its `back` line and plan its pass or its boundary as the ledger shows.
+
+A boundary runner is never named after `--running`, which takes only the read plan's passes. It is
+finished once the ledger carries the phase line its boundary appends, and until then it is live,
+ended or dead by the same rule.
+
+A pass is finished when its
 units verified and skipped add up to its `units:` and it reads `summed: yes`. Window 1's repeated
 lines pass is a pass like any other here. It reads `summed: yes` only while the pass's summary on
 file names exactly the unit ids the block now carries, no unit of it was asked for again or read
@@ -1018,7 +1094,8 @@ minutes or more, it is a call that could not be made, class server.
 At every stop, first write the closing report so far, `close_report.py write` as stage 9 step 1
 gives it with `--stopped '<why, in plain words>'` and no copy, and link the file in the message the
 way stage 9 links it, where that call exits 0. The run is not closed. When he says to go on, pick up
-at the operation that stopped, as the windows section's table reads the run folder.
+at the operation that stopped, as the windows section's table reads the run folder. On a chain,
+the stop also goes on the journal, with its line, as `chain.md` says.
 
 <!-- user-facing -->
 The messages, each with what you finished named in plain words and the link to the report so far:
@@ -1166,10 +1243,13 @@ Before any of these, a resume included, run `claude --version`. The run leans on
 an agent that stops answering: an older client has been seen waiting over an hour on one reader,
 with the whole run waiting behind it. Below 2.1.283, stop and ask the user to update Claude Code
 first. Where the command is not found, ask the user once to confirm their Claude Code is up to date
-before going on.
+before going on. On a chain, run nothing here: read the journal's `client:` line, which project
+setup wrote while the user was there. A version below 2.1.283 never starts a chain, and `not found`
+goes on and is named in the closing message.
 
 1. **Project exists and is the user's intent.** `list_projects`, confirm which project with the
-   user, get its `projectId`. No project → hand off to `project-setup`.
+   user, get its `projectId`. No project → hand off to `project-setup`. On a chain, the
+   `projectId` is the journal's `project:` line: list nothing and confirm nothing.
 2. **The plugin's helper programs ready.** Which pass runs, and the read plan of every window,
    are written by the plugin's scripts, and every script runs through `run.sh`, which keeps the
    plugin's own copy of what runs them and fetches it the first time on a computer. Run
@@ -1199,10 +1279,11 @@ before going on.
    places and the run stops until they are moved into one, and hand over. The folders stay in the script's line; never say a folder path.
    - `resume <run folder>`: a pass is in flight, and it finishes before another starts, whatever
      has landed since; a later delivery gets a pass of its own once this one closes out. Read the
-     `phase:` and `pass:` lines of that folder's `ledger.md` with a local filter on the line
+     `phase:` and `pass:` lines of that folder's `ledger.md` with the Grep tool on the line
      prefix; never open the file whole, and pick up where the windows section's table says, so
      nothing already settled is read again. Where the ledger carries no `phase:` line yet, reading
-     never started: take stage 3 again from step 1 in that folder. Once reading has started, never
+     never started: run preconditions 4 to 7 and stage 2 again, each of whose steps reads or runs
+     only what is not yet done, then take stage 3 again from step 1 in that folder. Once reading has started, never
      fetch the grid of a pass you resume: its `inventory.json` is its sheet list, and the plan script refuses a grid
      or an inventory whose deliveries differ from its `run.json`. A pass begun before passes had
      folders of their own resumes in the project folder itself, exactly as it always has. A run is
@@ -1228,6 +1309,8 @@ before going on.
      closed out there, and nothing records which set it read: start all the same, never guess
      which set that was, and say so in the first message.
    - `none`: there is nothing to start, and the run stops here.
+
+   On a chain, nothing goes on the journal here: the `scope run:` line waits for the end of stage 2.
 <!-- user-facing -->
    Say what the line says, plainly: you already ran a scope pass on the latest set, naming it,
      and on every addendum of it since. Where no delivery is stated as a new set yet, say the drawings are
@@ -1246,12 +1329,15 @@ before going on.
    substantially weaker without it. If the project genuinely has no spec book, proceed and name
    that in the ledger and the closing report: orientation created no baseline packages for this
    project (no spec sections, no anchor), and stage 8 below derives the whole split from the
-   finished scope list instead.
+   finished scope list instead. On a chain, ask nothing: read the journal's `manual:` line. `none`
+   means the project genuinely has no spec book; `read failed <file>` means go on, and the closing
+   message names that failed read first.
 6. **The start-up calls, while the user is there.** Before the first message (stage 3), make one
    `whoami`, the readiness check of precondition 2 if this session has not made it, and one
    `search(projectId, subjectPrefix: "scopeItem:", limit: 1)`, so a permission prompt for any of
    them comes up while the user is at the keyboard. A `whoami` that errors naming signing in is the
-   sign-in stop before any reading.
+   sign-in stop before any reading. On a chain these calls come after the user has left; they are
+   Plumlayer's own steps, which Claude Code runs without asking.
    Take the first message's rough time off what runs have measured: window 1 about 5 to 6 minutes
    a sheet and window 2 about 3 minutes a sheet, with six passes running at once, so divide the
    sheet minutes by six; window 3 took about 45 minutes of reading a package with its manual
@@ -1260,9 +1346,9 @@ before going on.
    compaction, context, or usage with the user, at run start or at any point after it.
 7. **The plan the user approved for the delivery.** On `start <deliveryId>`, and on a resume whose
    ledger carries no `phase: reading started`, nor an older `phase: plan approved`, yet, look for the delivery's plan file,
-   `<runs root>/<projectId>/upload/<deliveryId>/plan.md`, with a local command (`ls`), the file
+   `<runs root>/<projectId>/upload/<deliveryId>/plan.md`, with the Glob tool, the file
    `drawing-upload`'s step 9a writes and appends to as its `size-delivery.md` says. Read its
-   `status:`, `carry:`, `carried:` and `stopped:` lines with a local filter on the line prefix and
+   `status:`, `carry:`, `carried:` and `stopped:` lines with the Grep tool on the line prefix and
    never the file whole (Audience: agent).
    - Its last `status:` line reads `approved`, and a `carried:` line follows it or its `carry:`
      line reads `left out`: go on. The pass reads what the plan says, and the recheck runs after
@@ -1291,7 +1377,10 @@ Run these in order; each is read-or-run, never re-created (net-new facts only, e
    orientation when the project has spec sections (`inDivision` entries present) but no packages on
    it yet (`solicitation_list_packages(projectId)` empty): orientation owns the baseline split, and
    a spec book with no packages means it hasn't drafted one yet. Readers name every item's trade
-   off that split, so a run never reads before it exists.
+   off that split, so a run never reads before it exists. On a chain whose journal carries an
+   `oriented:` line, orientation already ran in this session: skip the dispatch and take the
+   reconcile branch of step 2, and put each call on the journal's `refused:` lines on step 4's
+   `Refused so far:` line.
 2. **Orientation runs one level down.** Where step 1 finds orientation needs to run, start it as
    `learn-project`'s own "Running one level down" section says, with the orientation dispatch it
    gives, the way a pass is dispatched to a runner: pointers only, no seed facts, no inventory rows,
@@ -1321,11 +1410,16 @@ Run these in order; each is read-or-run, never re-created (net-new facts only, e
    buys it, before window 1 starts. Each manual reader that step sends carries a `Refused so far:`
    line: put on it each call the user refused in this session, or `none`. Read `manualSectionPlacement.truncated` whatever
    `onNoPackage` holds: when it is true the placement count is incomplete, and the closing report
-   says so. For each section still on `onNoPackage` after that, append one
-   `unplaced: <section code> <what stopped its placing>` line, which the closing report names. Then send one fresh agent to copy the final `solicitation_list_packages` response
+   says so. For each section still on `onNoPackage` after that, write one
+   `unplaced: <section code> <what stopped its placing>` line into `plan/before-run.txt`, which
+   reaches the ledger at stage 3 step 1 and which the closing report names. Then send one fresh agent to copy the final `solicitation_list_packages` response
    to `<run folder>/plan/packages.json`, byte for byte, by the rules of the grid fetch in stage 3
    step 2, returning one line; the plan script reads
    it from there, and you never hold it.
+
+On a chain, once that copy's line has come back, append `scope run: <run folder> <time>` to the
+journal: from here the run folder holds what a resume needs, and the scope run's own table takes
+over from the journal's.
 
 ## 3. The read plan
 
@@ -1355,6 +1449,15 @@ lines.
    delivery landed since, take this call again, write `run.json` again from it, and fetch again.
    Once `phase: reading started` is on the ledger it never changes, and the pass reads the sheet
    list it started on.
+
+   No line goes on the ledger before `run.json` is there, since the plan script refuses a run
+   folder holding a ledger and no `run.json`, and a restart would then never reach the resume.
+   Each line the preconditions or stage 2 would append, each `unplaced:` line among them, is held
+   in `<run folder>/plan/before-run.txt`, written whole with the Write tool each time stage 2
+   runs, so a stage 2 run again replaces it and never holds a line twice. Right after `run.json` is
+   written the first time, read that file and append, through `ledger.py append`, each of its lines
+   the ledger does not already carry, looked for with the Grep tool, so a stage run again adds
+   nothing twice.
 2. **Send one agent for the grid.** Dispatch a fresh general agent, whose whole job is this and
    which then ends, with the fetch below. It pages the grid, puts it on disk under
    `<run folder>/grid/`, and returns one line. Read that line and nothing else.
@@ -1454,7 +1557,7 @@ lines.
    `run.json`, and every window's bounds line names it.
 
 Then, in the same turn, append `phase: reading started <the time now in UTC>` to the ledger,
-the time off `date -u +%Y-%m-%dT%H:%M:%SZ`, start window 1 as stage 4 says, and give the first
+the time as `sh '<plugin root>/scripts/run.sh' files.py now` prints it after `now`, start window 1 as stage 4 says, and give the first
 message. Nothing reads before that line exists, and nothing waits on an answer to the message.
 
 <!-- user-facing -->
@@ -1514,10 +1617,12 @@ nothing else:
 
 1. **Start one runner per pass, as the listing says.** At the window's start, and each time the
    plan script has run again, a resume among them, list the window's passes whole with one call,
-   single quoted as every script call is:
+   single quoted as every script call is, with `--running` naming each pass you started and have
+   not recorded whose runner is live, as the resume section judges it, which you leave off where
+   there is none:
 
    ```sh
-   sh '<plugin root>/scripts/run.sh' lead_pass.py passes --plan '<run folder>/read-plan.md'
+   sh '<plugin root>/scripts/run.sh' lead_pass.py passes --plan '<run folder>/read-plan.md' --running '<pass id>,<pass id>'
    ```
 
    It prints two lines per pass: its id with its `units`, `units verified`
@@ -1529,7 +1634,22 @@ nothing else:
    keep no prefix: step 3's call prints a pass's prefixes when it reports.
 
    You start what `start now:` names, a fresh `plumlayer:scope-round-runner` for each with the
-   runner dispatch below: pointers only, no pass brief and no read-plan text. When a pass hands back,
+   runner dispatch below: pointers only, no pass brief and no read-plan text. For each runner
+   dispatch, in every window and the boundary runner's too, first take the time with
+   `sh '<plugin root>/scripts/run.sh' files.py now` and the count with
+   `sh '<plugin root>/scripts/run.sh' files.py lines '<run folder>/started.txt'`, 0 where it says
+   the file is not there: `<stamp>` is the second value `now` printed, a dash, and that count. One
+   time and one count serve every runner you start in one response, since each file also carries
+   its pass id. Then send, in one response, two tool calls
+   together: the append of `out <pass id> <session> <stamp>` to `<run folder>/started.txt`, with
+   `sh '<plugin root>/scripts/run.sh' files.py append '<run folder>/started.txt'` and the line in a
+   quoted heredoc (`<<'EOF'`), and the runner dispatch, its `Mark:` line naming
+   `<run folder>/runners/<session>/<pass id>.<stamp>.txt`. Send them in the same message, never one in a
+   response of its own, so no compaction can fall between the line and the runner it names. Where
+   the dispatch comes back refused or failed, append that runner's `back` line at once; where the
+   append comes back failed, send it again at once, and where a compaction comes first, the resume
+   section finds the runner by its file. A runner whose final message says its file was already
+   there started nothing: append its `back` line and start it again with a new stamp. When a pass hands back,
    step 3 takes its count, records it and lists again, and you start what that last listing names. The
    listing holds you to six at once in every window, because Claude Code stops agents past 20
    running together and each pass runs a runner and its reader or reviewer. It holds a discipline's
@@ -1553,7 +1673,14 @@ nothing else:
    per-unit loop lives in the `scope-round-runner` agent definition and the reader mandates live
    in the `scope-vocabulary-reader` and `scope-reader` agent definitions. Neither is restated here, and neither is ever trimmed.
 3. **Take a pass's count when it reports, then record it.** A runner returns one short hand-back
-   (shape below) that names the pass's summary file. Read its `stopped:`, `skipped:` and
+   (shape below) that names the pass's summary file and, on its first line, the stamp of the
+   dispatch it answers. First make sure it is the one you are waiting for: read the pass's lines on
+   `started.txt` with the Grep tool. Act on the hand-back only where its stamp is the stamp of the
+   pass's latest `out` line and no `back` line follows that `out` line. Skip any other: record
+   nothing, say nothing, dispatch nothing, and go on as the listing says. A hand-back an earlier
+   dispatch sent late, or one the resume section already took off its runner file, then neither
+   starts a pass again nor stands in for the hand-back of the runner out now. Recording a
+   hand-back twice is never right. Read its `stopped:`, `skipped:` and
    `unverified:` lines first. A `stopped:` line is a call that could not be made or one unit cut
    off three reads in a row: handle it as the stops section says. A `skipped:` line names a unit
    whose two reads both failed their check: its writes stay on the record, the closing report names
@@ -1604,7 +1731,8 @@ nothing else:
    and trade written with the new items, and is your own check: say the new items, the items
    updated and the Questions as the line under it gives them, and never the entry count.
 
-   Once the pass is recorded, make the `--reported` call again, with the same passes. Its closing
+   Once the pass is recorded, append `back <pass id> <session> <stamp>` to `started.txt` the same way; a
+   boundary runner's `back` line goes on once its phase line is appended. Then make the `--reported` call again, with the same passes. Its closing
    lines now count the pass you recorded, and they are the ones you act on: start what `start now:`
    names, and where nothing is left, close the window.
 <!-- user-facing -->
@@ -1617,7 +1745,9 @@ nothing else:
    declares any kind a reader named and did not declare, and ends. It copies no definition to disk:
    no window plans off the definitions, so a copy of them would be a file with no reader, and a
    reader asks the record. The only file it writes beside its summary is the names of any unit whose
-   names its pass left unwritten, off the record. Then append
+   names its pass left unwritten, off the record. When its hand-back arrives, act on it only where
+   its stamp is the stamp of the boundary's latest `out` line with no `back` line after it, and
+   skip any other, as step 3 says. Then append
    `phase: window 1 complete` to the ledger with the window's verified totals,
    and go straight to stage 5: the index runs before window 2, so every trade's page carries every
    sheet before the sheets are read.
@@ -1909,8 +2039,8 @@ rather than re-drafting it. This stage is for the splits and folds a review surf
 First, where the fold's report carries a `deleted:` line, dispatch the folder in mode `recheck`,
 as stage 6 step 5 says. In a pass on an addendum the rest of this stage runs only where the pass
 made a package: one whose `id` is in
-`plan/packages.json` and in no row of `plan/packages-start.json`, found with a local comparison of
-the two. A pass that made none appends `phase: packages amended` with no amendment and goes to
+`plan/packages.json` and in no row of `plan/packages-start.json`, found by comparing the ids
+`sh '<plugin root>/scripts/run.sh' files.py packages` prints for each of the two. A pass that made none appends `phase: packages amended` with no amendment and goes to
 close out; the split the earlier passes settled stands.
 
 1. **Scope-driven amendments.** Where the scope list surfaces what the TOC cannot see (a
@@ -2029,9 +2159,17 @@ again what was skipped says in its step 2, and closes out again.
    Questions raised, how many things could not be read and up to five of them by name, how many
    items are flagged to look at, how many package changes, and the link to the full report, the
    way `size-delivery.md` links its plan. Never paste the script's lines as they printed.
+
+   On a chain, a project manual whose read failed is said first, and two lines follow the short
+   version: "Setup's report is above, from <time>; it names <n> facts left off.", the time and the
+   count off the journal's `report given:` and `left off:` lines, and, where its `bid:` line reads
+   yes, the offer of `/prepare-invitations` in the words project setup's report gives it. Where its
+   `client:` line reads not found, say once that Claude Code's version could not be read.
 <!-- /user-facing -->
 
 3. **Append `phase: closed out`.**
+
+On a chain, then append `ended: <time>` to the journal: the chain has ended.
 
 The report the script writes reads, in this order, a short body and then the detail:
 
@@ -2156,6 +2294,7 @@ Project: <projectId>. Window: <1, 2, or 3>.
 Pass: <pass id, or "review-<pass id>", or "boundary">.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
 Plan: <run folder>/read-plan.md, or <run folder>/reread-plan.md where the section Reading again what was skipped made a closed window's plan again.
+Mark: <run folder>/runners/<session>/<pass id>.<stamp>.txt, off the `out` line sent with this dispatch.
 Run your pass as your definition says.
 ```
 
@@ -2355,10 +2494,11 @@ ledger lines: <whole lines read> sha256 <the hash of those lines>
 ```
 
 **The runner's hand-back** is what the runner returns to you, printed by the same script, and the
-whole of what a pass's report puts in your context. The `review:` line is window 3's only:
+whole of what a pass's report puts in your context. The `review:` line is window 3's only, and
+the stamp is the dispatch's, off its `Mark:` line:
 
 ```text
-window: <n>   pass: <pass id>
+window: <n>   pass: <pass id>   stamp: <stamp>
 units: <n>, verified <k>
 unverified: <unit id + mismatch | read <k> no verified line, one per line, or "none">
 skipped: <unit id + its unread note, one per line, or "none">
@@ -2411,10 +2551,10 @@ owed: <each `not written by read` line of the Owed file, copied whole, then ` | 
 ```
 
 A boundary runner returns this shape instead, or the one line `blocked: <tool> <class>` where a
-call of its own could not be made:
+call of its own could not be made, each carrying the dispatch's stamp:
 
 ```text
-window: <n>   pass: boundary
+window: <n>   pass: boundary   stamp: <stamp>
 cross-pass overlaps: <item name + the two units, one per line, or "none", or "not checked, names missing for <n> units" + the passes>
 names scanned: <the figures off the scan's last line: new item names read, units, passes>
 kinds declared: <n>

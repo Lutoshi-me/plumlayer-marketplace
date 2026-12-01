@@ -135,12 +135,13 @@ additional items → report. Each stage has gates; they are non-negotiable and c
    one per bidder, or several from one bidder if a base plus revisions). Confirm which bidder each
    path is for when the filename does not make it obvious; do not guess a bidder from a filename.
 5. **Sanity-check each PDF before upload.** The corpus contains at least one 0-byte file. For each
-   path, confirm it exists, is non-empty, and is a readable PDF before you upload it:
+   path, confirm it exists, is non-empty, and is a readable PDF before you upload it, with one run
+   of the plugin's look, with the Bash tool, single quoted, `<plugin root>` written out:
    ```bash
-   for f in "$@"; do
-     [ -s "$f" ] && head -c 5 "$f" | grep -q '%PDF' && echo "OK   $f" || echo "SKIP $f (empty or not a PDF)"
-   done
+   sh '<plugin root>/scripts/run.sh' pdf_look.py look '<proposal>' '<proposal>'
    ```
+   It prints one line per file. A file whose line ends `it is empty`, `it is not a PDF` or `there is
+   no such file` is skipped; any other line, its page count unknown or not, goes on to upload.
    Report any file you skip and why. An unreadable proposal is named, never silently dropped and never
    guessed at.
 6. **Check for byte-identical duplicates.** The corpus has produced the same proposal saved under two

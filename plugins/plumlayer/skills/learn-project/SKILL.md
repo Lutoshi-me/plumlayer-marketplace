@@ -19,6 +19,19 @@ spec table of contents. Every later pass in the scope run gets this context inst
 from scratch. It does not upload a drawing delivery (`drawing-upload`) or run any later stage of
 the scope run (`scope-run`).
 
+## On a chain from project setup
+
+Arguments: $ARGUMENTS
+
+You are on a chain when the arguments name a chain journal, or when the file
+`~/.plumlayer/runs/setup/session-${CLAUDE_SESSION_ID}.txt`, the home directory written out, is
+there: read it with the Read tool before your first step. Its one line is the journal's path. A
+journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
+chain, read `${CLAUDE_PLUGIN_ROOT}/skills/project-setup/chain.md` before your next step, append
+the journal lines it names for this skill as you go, and after a compaction pick up as its table
+says before you repeat any call. Off a chain, pass over every sentence of this skill that starts
+"On a chain".
+
 ## Running one level down
 
 The pass runs in the plugin's `orientation` agent, never in the session that starts this skill,
@@ -50,6 +63,10 @@ manual they once filled most of that session. A user typing /learn-project, `pro
 4. Where the summary names a step as refused or not tried, leave it so. Never make the refused
    call yourself, in this session or through another verb, and never dispatch the agent again for
    it: the user hears in the closing report which call was refused, and decides.
+5. On a chain, append `orient dispatch: <summary path> <time>` to the journal before the dispatch.
+   Once you have read the summary, append one `refused:` line for each refused call it names, and
+   `oriented: <time>` where it has no `stopped:` line and no step reads not tried. Project setup's
+   step 6 says how the chain goes on from there.
 
 The project folder is `<runs root>/<projectId>/`, where `<runs root>` is `~/.plumlayer/runs` with
 the home directory written out: the folder `scope-run` uses, named for the project id and never for

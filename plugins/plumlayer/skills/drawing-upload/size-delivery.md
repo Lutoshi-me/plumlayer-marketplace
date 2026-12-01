@@ -56,7 +56,7 @@ handoff is the one it gives when this step does not size:
 
 The plan file is `<upload folder>/plan.md`. It is local, never committed, never uploaded, and never
 recorded: the scope pass that follows reads it, and you only append to it. Note the time with
-`date -u +%Y-%m-%dT%H:%M:%SZ`, then dispatch the sizer in plan mode:
+`sh '<plugin root>/scripts/run.sh' files.py now`, then dispatch the sizer in plan mode:
 
 ```text
 subagent_type: plumlayer:delivery-sizer
@@ -88,8 +88,8 @@ to step 9b; step 10 says no scope pass is planned until he asks for one.
 
 ## 4. Put the plan to him
 
-Append the shown line, `status: shown <time>`, the time as `date -u +%Y-%m-%dT%H:%M:%SZ` prints
-it, to the plan file with `sh '<plugin root>/scripts/run.sh' files.py append '<plan file>'` and the line
+Append the shown line, `status: shown <time>`, the time as
+`sh '<plugin root>/scripts/run.sh' files.py now` prints it after `now`, to the plan file with `sh '<plugin root>/scripts/run.sh' files.py append '<plan file>'` and the line
 in a quoted heredoc (`<<'EOF'`), then put the plan
 to the user off the summary.
 
@@ -151,7 +151,8 @@ change it, or stop it."
 
 ## 5. His answer
 
-Take his answer in his words, and note the time of it with `date -u +%Y-%m-%dT%H:%M:%SZ`.
+Take his answer in his words, and note the time of it with
+`sh '<plugin root>/scripts/run.sh' files.py now`.
 
 - Approve. Append `status: approved <time> "<his words>"` to the plan file the same way, then dispatch the
   sizer in carry mode with `Change: none`. Read its summary, the `carried:` line, and say the

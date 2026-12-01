@@ -40,7 +40,7 @@ path and the plugin root, the plugin's own directory. Under the run folder:
   there in fold mode, a fold sent before stopped partway: keep its lines, read them first, and
   append only acts it does not carry, as fold mode's step 1 says.
 - `ledger.md` is the run ledger, which you append to once, at the end of fold mode, and never read
-  beyond one local filter for its `phase: packages folded` line.
+  beyond one Grep tool search for its `phase: packages folded` line.
 
 Every file step here is one of Plumlayer's own, run with the Bash tool, single quoted, the plugin
 root written out. Add lines to a file, the report and `trades/fold.txt` included, with
@@ -249,8 +249,8 @@ why we need the answer.
    citation does not. Recheck mode, below, is how such a package is deleted again. Where the
    manual and the sheets say the contractor hires the agency, or say nothing, the package stays.
    In a pass on an addendum, ask only of the packages this pass made: those whose `id` is in no
-   row of `plan/packages.json`, the copy the scope run made at its stage 2, found with a local
-   comparison; where it made none, nothing folds. The scope run's stage 8 stays for the splits
+   row of `plan/packages.json`, the copy the scope run made at its stage 2, found by comparing
+   the ids `files.py packages` prints for each of the two files; where it made none, nothing folds. The scope run's stage 8 stays for the splits
    and folds a review surfaces.
 3. After each call that makes an act returns, and before the next call, append that act's line to
    `<run folder>/reports/fold.md`, as the fold report section below says; a re-home's

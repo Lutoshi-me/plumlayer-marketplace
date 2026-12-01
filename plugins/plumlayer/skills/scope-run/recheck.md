@@ -95,8 +95,11 @@ Project: <projectId>. Window: r.
 Pass: <"recheck-<pass id>" or "retire-<pass id>">.
 Delivery: <deliveryId>, label <the delivery's label>. Plan file: <plan file>.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
+Mark: <run folder>/runners/<session>/<pass id>.<stamp>.txt, off the `out` line sent with this dispatch.
 Run your pass as your definition says.
 ```
+
+The `out` line and the dispatch go in one response, as stage 4 step 1 says.
 
 `recheck-<pass id>` runs a pass whose `reads for:` reads `the recheck`; `retire-<pass id>` one that
 reads `retiring`.

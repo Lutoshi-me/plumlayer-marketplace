@@ -187,8 +187,9 @@ them is ever trimmed.
    common.
    A call refused with `too many requests` is the rate limit on the user's login, which every agent
    of the run shares; it says nothing about the set, and a refused search is never read as one that
-   returned nothing. Wait ten seconds with `sleep 10` in a local command, then send that call again,
-   alone in its message; where the tool refuses the sleep, do your next step of other work first,
+   returned nothing. Wait ten seconds with `sh '<the folder holding the reader definition>/../scripts/run.sh' lead_pass.py wait 10`,
+   run with the Bash tool, single quoted, then send that call again,
+   alone in its message; where the tool refuses the wait, do your next step of other work first,
    or send it at once where none is left. Send it again that way up to three times. From the first
    refusal to the end of the review, send one search per message. A search whose first send and
    three resends were all refused goes to the end of your list and is sent once more after your
@@ -1027,8 +1028,8 @@ Every create batch creates at most three rows and holds at most 40 entries, so a
 little. Each row's entries and its citations go in the batch that creates it, never split across
 two batches, and rows a mandate sends in one batch, as an exclusion row goes with the row that
 carries its work, count as one row. After a refusal, send again only the batch the door refused,
-fixed as reader mandates 1 and 7 say. A batch is never printed through a local command before you
-send it.
+fixed as reader mandates 1 and 7 say. A batch is never printed through a shell command before you send
+it.
 
 ## The bounds of one review
 

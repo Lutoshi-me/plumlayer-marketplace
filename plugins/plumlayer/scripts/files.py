@@ -6,7 +6,12 @@
     EOF
     sh '<scripts path>/run.sh' files.py append '<file>' --from '<another file>'
     sh '<scripts path>/run.sh' files.py empty '<file>'
+    sh '<scripts path>/run.sh' files.py new '<file>' <<'EOF'
+    <lines>
+    EOF
     sh '<scripts path>/run.sh' files.py time '<file>'
+    sh '<scripts path>/run.sh' files.py now
+    sh '<scripts path>/run.sh' files.py lines '<file>'
     sh '<scripts path>/run.sh' files.py folder '<folder>'
     sh '<scripts path>/run.sh' files.py move '<from>' '<to>'
     sh '<scripts path>/run.sh' files.py unzip '<archive>' '<folder>'
@@ -17,7 +22,14 @@ append  adds the lines on standard input to the end of <file>, making it and its
         what it adds with a line break. With --from, it adds that file's lines instead, so a long
         section reaches the file without passing through the agent's context.
 empty   makes <file> empty where it is not there yet, and leaves a file already there as it is.
+new     makes <file> holding the lines on standard input, making its folders, and refuses, changing
+        nothing, where <file> is already there: one start of a runner gets one file of its own.
 time    writes the time now, UTC, as 2026-01-31T14:05:09Z, over <file>.
+now     prints the time now, UTC, as `now 2026-01-31T14:05:09Z 20260131-140509`: the time a line
+        carries, then the same time as a folder name takes it. It writes nothing.
+lines   counts the lines of <file>, a last line with no line break included, and prints
+        `lines <n> <file>`. It reads the file anywhere the user's own account can, and writes
+        nothing.
 folder  makes the folder and the folders above it; a folder already there is fine.
 move    renames a file; both places are in the runs folder, and a file already at <to> is never
         written over.
@@ -27,8 +39,8 @@ packages  reads a saved package list and prints `packages <n>`, then one line pe
         its id, name, tradeCode, codes and manualSections, and changes nothing.
 
 Each prints one line, `copied <to>`, `appended <n> lines to <file>`, `empty <file>`,
-`time <file>`, `folder <folder>`, `moved <to>` or `unpacked <n> files into <folder>`, or one plain
-sentence and exits 1.
+`new <file>`, `time <file>`, `now <time> <stamp>`, `lines <n> <file>`, `folder <folder>`, `moved <to>` or
+`unpacked <n> files into <folder>`, or one plain sentence and exits 1.
 
 These are Plumlayer's own steps: run.sh starts this script through _guard.py, which lets it change
 files only in the Plumlayer runs folder, `~/.plumlayer/runs`. A <to>, <file>, <folder> or move
@@ -139,11 +151,51 @@ def empty(target: str) -> int:
     return 0
 
 
+def new(target: str) -> int:
+    lines = sys.stdin.read().splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    os.makedirs(os.path.dirname(os.path.abspath(target)) or ".", exist_ok=True)
+    try:
+        # Made only where nothing is there yet, in one step, so two starts never share a file.
+        with open(target, "x", encoding="utf-8", newline="\n") as handle:
+            for line in lines:
+                handle.write(line + "\n")
+    except FileExistsError:
+        return fail(f"Plumlayer did not make {target}: it is already there.")
+    print(f"new {target}")
+    return 0
+
+
 def time(target: str) -> int:
     os.makedirs(os.path.dirname(os.path.abspath(target)) or ".", exist_ok=True)
     with open(target, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(clock.strftime("%Y-%m-%dT%H:%M:%SZ", clock.gmtime()) + "\n")
     print(f"time {target}")
+    return 0
+
+
+def now() -> int:
+    moment = clock.gmtime()
+    print(f"now {clock.strftime('%Y-%m-%dT%H:%M:%SZ', moment)} {clock.strftime('%Y%m%d-%H%M%S', moment)}")
+    return 0
+
+
+def lines(source: str) -> int:
+    if not os.path.isfile(source):
+        return fail(f"Plumlayer could not count the lines of {source}: there is no such file.")
+    count = 0
+    last = b""
+    with open(source, "rb") as handle:
+        while True:
+            block = handle.read(1 << 20)
+            if not block:
+                break
+            count += block.count(b"\n")
+            last = block[-1:]
+    if last not in (b"", b"\n"):
+        count += 1  # a last line with no line break is a line too
+    print(f"lines {count} {source}")
     return 0
 
 
@@ -238,8 +290,8 @@ def main(argv: list[str]) -> int:
     if not argv:
         return fail(usage)
     step, args = argv[0], argv[1:]
-    steps = {"copy": (copy, (2,)), "append": (append, (1, 3)), "empty": (empty, (1,)),
-             "time": (time, (1,)), "folder": (folder, (1,)), "move": (move, (2,)),
+    steps = {"copy": (copy, (2,)), "append": (append, (1, 3)), "empty": (empty, (1,)), "new": (new, (1,)),
+             "time": (time, (1,)), "now": (now, (0,)), "lines": (lines, (1,)), "folder": (folder, (1,)), "move": (move, (2,)),
              "unzip": (unzip, (2,)), "packages": (packages, (1,))}
     if step not in steps or len(args) not in steps[step][1]:
         return fail(usage)

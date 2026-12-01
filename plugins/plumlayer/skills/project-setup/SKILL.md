@@ -1,11 +1,11 @@
 ---
 name: project-setup
 description: >
-  Set up a new pursuit end to end: create the project record, seed the facts only you carry, read the
-  drawing delivery and the project manual in, then orient and draft the baseline packages. Trigger on
-  "set up this project", "new project", "create a project", "start a new bid or pursuit", "onboard
-  this project", "/project-setup". Drives create_project, record_batch, and the drawing-upload and
-  learn-project skills in full. Does not build the scope list (scope-run), prepare the invitations
+  Set up a new pursuit end to end: create the project, seed the facts only you carry, read the
+  drawings and the project manual in, orient and draft the baseline packages, and, when you say so
+  at the start, go on to build the scope list. Trigger on "set up this project", "new project",
+  "start a new bid or pursuit", "/project-setup". Drives create_project, record_batch, and the
+  drawing-upload, learn-project and scope-run skills in full. Does not prepare the invitations
   (prepare-invitations), read sub proposals (bid-intake), or place takeoff measurements (takeoff).
 ---
 
@@ -30,15 +30,29 @@ the drawing delivery and the project manual in, and orients on what came back.
 
 ---
 
+## On a chain from project setup
+
+Arguments: $ARGUMENTS
+
+You are on a chain when the arguments name a chain journal, or when the file
+`~/.plumlayer/runs/setup/session-${CLAUDE_SESSION_ID}.txt`, the home directory written out, is
+there: read it with the Read tool before your first step. Its one line is the journal's path. A
+journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
+chain, read `${CLAUDE_PLUGIN_ROOT}/skills/project-setup/chain.md` before your next step, append
+the journal lines it names for this skill as you go, and after a compaction pick up as its table
+says before you repeat any call. Off a chain, pass over every sentence of this skill that starts
+"On a chain".
+
 ## Where this sits (read this before you start asking questions)
 
-A skill is a step; what a user runs is a process. This skill is **New pursuit, session 1**, and it
-runs that session end to end: the shell, the seed facts, the delivery read in, and the orientation
-pass. The scope run is session 2, its own skill (`scope-run`), and it wants its own session; do
-not start it from here. Getting the invitations ready is its own step too (`prepare-invitations`),
-callable any time after this session; it does not wait for the scope run. When new paper arrives
-later (a bulletin, an addendum, a re-issue), that is a different process and its first step is
-`drawing-upload` on its own.
+A skill is a step; what a user runs is a process. This skill is **New pursuit**, and it runs it end
+to end: the shell, the seed facts, the delivery read in, and the orientation pass. Step 2 asks once
+whether to build the scope list once the set is in. On yes, this same session goes on into the
+scope run, its own skill (`scope-run`), as step 7 says, and on to the scope run's closing report;
+on no, this skill ends at its own report, and the scope list is built later with `/scope-run`.
+Getting the invitations ready is its own step too (`prepare-invitations`), callable any time after
+setup; it does not wait for the scope run. When new paper arrives later (a bulletin, an addendum,
+a re-issue), that is a different process and its first step is `drawing-upload` on its own.
 
 **The load-bearing consequence, don't interrogate for what the set is about to tell you.** Almost
 everything about a project is read off the drawings later in this same session, cited to the
@@ -57,7 +71,9 @@ on.
 **One turn, start to finish.** With the drawing set and the project manual in hand, and the user able
 to answer the few ask-now questions, this skill should run start to finish in one turn. Ending the
 turn to ask something in prose is the failure mode to avoid. The stop points inside `drawing-upload`
-and `learn-project` are unchanged, and they are the only reasons to stop this session early.
+and `learn-project` are unchanged, and they are the only reasons to stop this session early. On a
+chain the rule runs on through the scope run: no turn ends with nothing running, except at a stop
+`chain.md` names or once the scope run's closing report is given.
 
 ---
 
@@ -71,7 +87,28 @@ and `learn-project` are unchanged, and they are the only reasons to stop this se
 2. **Load user defaults (optional).** Read `~/.plumlayer/operator.json` if it exists (written by
    the `setup` skill), use its `defaults` to pre-fill and avoid re-asking. If it's missing and the
    user wants personalization, suggest running `/setup` first (optional, not required).
-3. **The project may already exist.** Call `list_projects`. When the project the user names is
+3. **The client and the helpers.** In Claude Code, run `claude --version` with the Bash tool and
+   keep the line it prints, or `not found`. Then run
+   `sh '<plugin root>/scripts/run.sh' --ready` with the Bash tool, single quoted, with a timeout of
+   ten minutes, `<plugin root>` the plugin directory `${CLAUDE_PLUGIN_ROOT}` names, written out; the
+   first time on a computer it fetches what the helpers run on, and it prints `ready`. Both run
+   while the user is here, so any question the client asks about them comes up now. Step 2's look
+   at the set and its scope list question need both: a version below 2.1.283, or anything but
+   `ready`, leaves them out, and you say in one line that Claude Code needs updating first, or
+   give the helper's last line as it stands. A version not found leaves them in, and the scope
+   run's closing report names it.
+4. **A chain an earlier session left.** Only in Claude Code, where the pointer path in the section
+   at the top of this file names a session id, which Claude Code fills in; elsewhere, as in Codex,
+   skip this item and take no journal over. Where that section finds this session on no chain, look
+   for a chain an earlier session stopped, before anything else: the Grep
+   tool, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
+   `^(folder|ended): `, `<runs root>` being `~/.plumlayer/runs` with the home directory written
+   out. A journal whose `folder:` line names the folder this session started in, with no `ended:`
+   line, is one an earlier session stopped; where several are, take the newest folder. Then say so
+   in one line, write this session's pointer to that journal, append a `session:` line as
+   `chain.md` says, and pick up as its table says, never at the existing-project stop below. No
+   other skill of the chain takes a journal over this way.
+5. **The project may already exist.** Call `list_projects`. When the project the user names is
    already there, create nothing. Read where they are and tell them, then stop:
    - `list_drawing_deliveries(projectId)`: which deliveries are registered, if any.
    - `search(projectId, predicate: "appearsOnPage", limit: 1)`: whether any sheet has been
@@ -127,6 +164,8 @@ sentence on why we need the answer.
   drawings are, and whether a project manual / spec book came with them. Give the one-line reason:
   the baseline package split anchors on the spec table of contents, so a manual handed over now
   saves re-running the split later. Local paths are all you need here; step 5 does the upload.
+- **Whether to build the scope list once the set is in**, where "A look at the set before the
+  group" below runs, with yes recommended.
 
 **Never asked: procurement**, how the owner buys the job (a hard bid, a negotiated job). Never put
 it to the user, and never offer the company's `owner_process` choices or a saved delivery method
@@ -165,7 +204,8 @@ it; a pre-filled answer is how their own context earns its keep. Only `name` is 
 everything else is "skip if you don't have it handy." Everything else this skill does is its own
 work, recorded with who did it and when, and editable on plumlayer.com: never ask whether to proceed with it,
 never ask the user to confirm a summary of what you are about to do, and never put your own next
-step to them as a choice. Do not reconcile the user's saved defaults against this project here.
+step to them as a choice. The one exception is the scope list question in that same group, which
+is how the user decides whether this session goes on into the scope run. Do not reconcile the user's saved defaults against this project here.
 Package and trade-fit decisions belong to `scope-run`, not this step.
 
 Put the ask-now group as a single choice question through the client's choice-question tool where
@@ -209,10 +249,85 @@ The drawings and the project manual found are never put to the user as a questio
 in the question's framing as what will be uploaded. A bid invitation found with them (an ITB, an
 RFP, a bid form) is not put to the take-or-leave question either: read it before the ask, as the
 end of this step says. The choice group holds the project name (pre-filled when a held answer
-exists, otherwise a short free-text entry), the starter-file offer, and, when other files exist,
-that one take-or-leave question. Procurement is never in the group. The one ask with no held
-answer, when nothing at all is found, is the exception the one-turn rule allows: a plain request
-for the drawings' path.
+exists, otherwise a short free-text entry), the starter-file offer, when other files exist, that
+one take-or-leave question, and, where the look below runs, the scope list question: four at most.
+Procurement is never in the group. The one ask with no held answer, when nothing at all is found,
+is the exception the one-turn rule allows: a plain request for the drawings' path; the look and
+the cover read run once the path comes back.
+
+### A look at the set before the group
+
+The group carries the scope list question only in Claude Code, where preflight 3 left it in and the
+pointer path in the section at the top of this file names a session id, which Claude Code fills in.
+Elsewhere, as in Codex, leave out the question and the lines above it, and run as before. Before
+the group, once the drawings and the manual are found:
+
+1. Make this setup's folder, `<runs root>/setup/<stamp>/`, `<stamp>` the last word
+   `sh '<plugin root>/scripts/run.sh' files.py now` prints, with
+   `sh '<plugin root>/scripts/run.sh' files.py folder '<setup folder>'`.
+2. Measure every PDF found, the drawings and the manual, with one run, single quoted:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' pdf_look.py look '<file>' '<file>' --out '<setup folder>/look.txt'
+   ```
+
+   It prints one line per file, with its page count and how Plumlayer sorts it once uploaded, and a
+   total line. Read those lines and nothing else.
+3. Send one sheet checker over the drawings' cover and index, so no page lands in this
+   conversation. Write `<setup folder>/cover-pages.txt` with the Write tool, two lines in the line
+   shape `drawing-upload` gives a local PDF, the file being the drawing file whose name says cover,
+   general or index, or else the first drawing file in name order:
+
+   ```text
+   local | <local path> | 1 | none | none | local cover | none
+   local | <local path> | 2 | none | none | local cover | none
+   ```
+
+   Then dispatch it:
+
+   ```text
+   subagent_type: plumlayer:sheet-checker
+   run_in_background: false
+   Project: none. Mode: pages.
+   Delivery: none, label none, issued none, sequence none, issue none.
+   Jobs: none, a local file has no fileId.
+   Pages file: <setup folder>/cover-pages.txt lines 1-2.
+   Index pages: none.
+   Since: none.
+   Upload folder: <setup folder>. Plugin root: ${CLAUDE_PLUGIN_ROOT}.
+   Report: <setup folder>/reports/cover.md.
+   Check your unit as your definition says, write your report to that path, then return it.
+   ```
+
+   Where the Agent tool takes `run_in_background`, send it `false`: the call is then the wait.
+   Where the call comes back with an agent id instead, the agent's report arrives later as its own
+   message: end the turn with one line naming what is running, and take the report when it
+   arrives. Here that line is "Looking over the set." Read only the report's `files:` line, and
+   put the group to the user once it is in.
+
+<!-- user-facing -->
+Above the group, a few short lines, never a paragraph, off those two reads alone. For example:
+
+```text
+Here is what you handed me:
+- Drawings: 512 pages in 3 files, with architectural, structural, plumbing, mechanical, electrical and civil sheets
+- Project manual: 1,148 pages
+- The job: a four-story, 96-unit apartment building over a parking garage
+```
+
+Where the look left some files' pages unknown, say "Drawings: <k> files; the page count comes once
+they are uploaded", giving the pages of the files it counted. Where the cover's pages print no
+index, drop the disciplines. With no manual, say "Project manual: none found here". Where the
+cover was not read, leave the job line out; never fill it from the folder name.
+
+The question, in the same group as the name:
+- Header: "Scope List". Question: "Build the scope list once the set is in?"
+- "Yes (Recommended)": "I upload the set, sort the sheets, draft the packages and build the scope
+  list in this session. It takes several hours. Keep this computer on and awake until it
+  finishes."
+- "No": "I stop once the set is in and the packages are drafted. Build the scope list later with
+  /scope-run."
+<!-- /user-facing -->
 
 When the user says to use the other files, each is a handed-over document, read as the end of this
 step says: seed what it plainly states, cited to it, and pass any that belongs to the drawing
@@ -270,6 +385,25 @@ setup does not offer it again either.
 Say in one short line that you won't offer it again.
 <!-- /user-facing -->
 
+### On yes to the scope list
+
+In this order, all before you tell the user they can leave, so nothing after that line waits on
+them:
+
+1. Write the starter file where they accepted it, and the declined setting where they declined,
+   as above.
+2. Read the other files where they said to use them, as above.
+3. Read `chain.md` beside this file. Write the journal at `<setup folder>/journal.md` with its
+   first lines, `folder:`, `session:`, `asked:`, `client:` and `look:`, then the pointer, as it
+   says.
+4. Tell the user they can leave, in one line:
+
+<!-- user-facing -->
+"You can leave now. I'll keep going until the scope list is built, and the report will be here."
+<!-- /user-facing -->
+
+Then go on to step 3 in the same turn. On no, write no journal and no pointer, and run as before.
+
 Reading a document they handed you is not interrogation, it's the high-value path. Good sources:
 - An **ITB / invitation-to-bid** or project summary → name, type, parties, key dates.
 - A **drawing index** the architect or the transmittal supplied (a drawing list in the ITB, a
@@ -303,7 +437,8 @@ it.
 <!-- user-facing -->
 Confirm back to the user: "Created project **<name>** (`<projectId>`)."
 <!-- /user-facing -->
-One project = one project record.
+One project = one project record. On a chain, append `project: <projectId> <time>` to the
+journal.
 
 ---
 
@@ -432,6 +567,10 @@ The project type, procurement, contract, address, owner's bid date and the firms
 are never recorded as entries; they go into Overview's fields above. Keep values literal and
 sourced. Every entry carries a `sourceInstrument` and evidence, no exceptions.
 
+On a chain, append one `left off:` line for each fact the closing report will name as not filled or
+recorded, as you decide it, and `seeded: <time>` once this step's writes are done. A refused write
+here is named in the closing report and the chain goes on.
+
 ---
 
 ## 5. Read the delivery in
@@ -452,6 +591,9 @@ manual's table of contents, and the reconciliation gate. Every gate in it applie
   projects, and that this is the project's first delivery. What follows from that is stated once,
   in `drawing-upload` step 1b, the file that owns the rule.
 - **Come back here** once it has emitted its closing report, and carry on at step 6.
+- **On a chain**, start it with the Skill tool and the arguments `chain <journal path>; project
+  <projectId>`. Its questions to the user are then only its stops; everything else it would ask
+  it settles as its own "On a chain" sentences say and names in its closing report.
 
 ---
 
@@ -469,6 +611,12 @@ Its preconditions 1 and 2 (a project exists, the set is recognized) hold by cons
 path: step 3 created the project and step 5 read the set in. If either check fails anyway, its
 summary's `stopped:` line names it, and that is a real finding out of step 5, not a precondition
 to wave through.
+
+On a chain, start it with the Skill tool and the same arguments as step 5. Its summary decides how
+the chain goes on: a `stopped:` line, or a step not tried because a write's count did not match, is
+a stop as `chain.md` says, with no `oriented:` line; a step refused goes on, one `refused:` line
+for each refused call, and the closing report names each; otherwise `oriented:` goes on and so does
+the chain.
 
 ---
 
@@ -534,12 +682,19 @@ rather than restating it from what an earlier step said:
   name and the time; and the facts recorded, each carrying your name, the time, and what you read
   it from. What you filled and recorded is the project's starting frame now; anyone who changes a
   value later by hand replaces it, and a drawing read fills only what is still empty.
-- **Next:** when the job is going out to bid, offer `/prepare-invitations` as the next step in this
-  same session: it reads the bidding requirements into the invitations in about a minute and does
-  not wait for the scope run, and the user starts it by typing it now or any time later. Then name
-  `/scope-run`, which builds the scope list and wants its own session. When nothing you hold says
-  the job is going out to bid, say plainly that this session is done and name `/scope-run` alone.
+- **Next:** on a chain, say "Going on to the scope list now." and nothing more here; the offer of
+  the invitations comes at the end of the scope run. Otherwise, when the job is going out to bid,
+  offer `/prepare-invitations` as the next step in this same session: it reads the bidding
+  requirements into the invitations in about a minute and does not wait for the scope run, and the
+  user starts it by typing it now or any time later. Then name `/scope-run`, which builds the scope
+  list. When nothing you hold says the job is going out to bid, say plainly that setup is done and
+  name `/scope-run` alone.
 <!-- /user-facing -->
+
+On a chain, append `bid: <yes and the reason above, or no>` and `report given: <time>` to the
+journal, then start `scope-run` with the Skill tool and the arguments `chain <journal path>;
+project <projectId>`, in the same response as the report: the report is never the last thing
+said in a turn on a chain.
 
 ---
 
@@ -547,7 +702,7 @@ rather than restating it from what an earlier step said:
 
 - **One turn, start to finish.** With the set and the manual in hand and the ask-now questions
   answerable, run this session to completion in one turn; only the stop points inside
-  `drawing-upload` and `learn-project` end it early.
+  `drawing-upload` and `learn-project` end it early, and on a chain those of `scope-run` too.
 - **Cite everything.** Every seeded entry carries `sourceInstrument` + evidence. No citation → don't
   seed it. An Overview field is filled only from what the user said or a document states, and
   the closing report names which.
@@ -567,11 +722,12 @@ rather than restating it from what an earlier step said:
   stands and ends there; it writes nothing.
 - **The two sub-skills run in full, where each says.** `drawing-upload` runs in this conversation
   and sends its page reads to its sheet checker; `learn-project` runs one level down, as its
-  "Running one level down" says, and its summary is all this session reads of it. Neither is
-  restated here, run partially, or swapped for a shortcut through its tools.
+  "Running one level down" says, and its summary is all this session reads of it. On a chain,
+  `scope-run` runs in full after them, in this conversation. None is restated here, run
+  partially, or swapped for a shortcut through its tools.
 - **Run, or stop and report; never create a consent step.** The user's decisions are the ask-now
-  set in step 2, put once with a pre-filled answer and its source where you hold one. Nothing else
-  is put to the user as a question or a confirmation. Procurement is never put to the user, and
+  set in step 2, put once with a pre-filled answer and its source where you hold one, the scope
+  list question among them. Nothing else is put to the user as a question or a confirmation. Procurement is never put to the user, and
   the company's procurement choices are never offered: step 4 fills it only from a handed-over
   document that states it, cited to that document and page, or from the user saying it unasked,
   and otherwise the field stays empty and the closing report says nothing about it.
@@ -584,7 +740,8 @@ rather than restating it from what an earlier step said:
 - **Every count in the closing report is read back from the record**, never carried across from a
   sub-skill's own report or from memory.
 - **Invitations are offered, never run from here.** `prepare-invitations` is named at the close
-  when the job is going out to bid, and this skill never starts it. Reading an invitation to bid in
+  when the job is going out to bid, at the end of the scope run on a chain, and this skill never
+  starts it. Reading an invitation to bid in
   step 2 for the identity facts it fills (name, type, procurement, the owner, architect and
   engineers, the address, the owner's bid date) is this skill's; setting what the invitations go out under (labor,
   places, site visits and the project's other dates) is `prepare-invitations`'.

@@ -28,11 +28,8 @@ config file in your environment. Re-run it any time to review or update.
 
 ## 1. Check for an existing profile
 
-```bash
-CONFIG="$HOME/.plumlayer/operator.json"
-[ -f "$CONFIG" ] && echo "FOUND, reviewing/updating" || echo "NONE, creating fresh"
-ls -la "$CONFIG" 2>/dev/null
-```
+Read `~/.plumlayer/operator.json`, the home directory written out, with the Read tool. A read that
+answers that the file does not exist means there is no profile yet.
 
 - **If it exists:** read it, show the user the current values, and take whatever they change.
   **Update in place, never silently overwrite.** Preserve fields the user doesn't touch. Never show

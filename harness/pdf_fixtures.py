@@ -1,0 +1,210 @@
+"""pdf_fixtures.py: invented PDFs for the look check, written the same bytes on every run.
+
+Each case is built from plain objects here, so no fixture holds a real drawing. The page sizes the
+look has to report for each case are in fixtures/pdf-look-expected.json, measured once with the
+worker's own reader (PyMuPDF's `page_cropbox`, as the worker's `probe_pdf(page_sizes=True)` reads
+them), so the check holds the look to the worker, not to a tally of its own.
+"""
+
+from __future__ import annotations
+
+import zlib
+
+
+def _obj(number: int, body: bytes) -> bytes:
+    return b"%d 0 obj\n" % number + body + b"\nendobj\n"
+
+
+def _head() -> bytes:
+    return b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n"
+
+
+def _classic(objects: dict[int, bytes], trailer_extra: bytes = b"", head: bytes | None = None) -> bytes:
+    out = head if head is not None else _head()
+    offsets: dict[int, int] = {}
+    for number in sorted(objects):
+        offsets[number] = len(out)
+        out += _obj(number, objects[number])
+    size = max(objects) + 1
+    xref_at = len(out)
+    rows = [b"0000000000 65535 f \n"]
+    for number in range(1, size):
+        rows.append(b"%010d 00000 n \n" % offsets[number] if number in offsets else b"0000000000 00001 f \n")
+    out += b"xref\n0 %d\n" % size + b"".join(rows)
+    out += b"trailer\n<< /Size %d /Root 1 0 R %s>>\nstartxref\n%d\n%%%%EOF\n" % (size, trailer_extra, xref_at)
+    return out
+
+
+def _page(box: bytes = b"", extra: bytes = b"") -> bytes:
+    return b"<< /Type /Page /Parent 2 0 R " + box + b" " + extra + b" >>"
+
+
+def _tree(page_bodies: list[bytes], pages_extra: bytes = b"") -> dict[int, bytes]:
+    kids = b" ".join(b"%d 0 R" % (3 + i) for i in range(len(page_bodies)))
+    objects = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        2: b"<< /Type /Pages /Kids [" + kids + b"] /Count %d " % len(page_bodies) + pages_extra + b" >>",
+    }
+    for i, body in enumerate(page_bodies):
+        objects[3 + i] = body
+    return objects
+
+
+ARCH = b"/MediaBox [0 0 2592 1728]"
+LETTER = b"/MediaBox [0 0 612 792]"
+
+
+def _png_rows(rows: list[bytes]) -> bytes:
+    """Rows filtered with the PNG Up filter, the way many writers pack a part table."""
+    out = b""
+    previous = bytes(len(rows[0]))
+    for row in rows:
+        out += b"\x02" + bytes((row[i] - previous[i]) & 0xFF for i in range(len(row)))
+        previous = row
+    return out
+
+
+def _stream_file(plain: dict[int, bytes], packed: dict[int, bytes], hybrid: bool = False) -> bytes:
+    """A file whose `packed` objects sit in one object stream, listed by a part table stream with
+    the PNG predictor; with `hybrid`, a plain table lists the rest and points at that stream."""
+    holder = max([*plain, *packed]) + 1
+    table = holder + 1
+    out = _head()
+    offsets: dict[int, int] = {}
+    for number in sorted(plain):
+        offsets[number] = len(out)
+        out += _obj(number, plain[number])
+    header = b""
+    body = b""
+    for number in sorted(packed):
+        header += b"%d %d " % (number, len(body))
+        body += packed[number] + b"\n"
+    data = header + body
+    first = len(header)
+    packed_data = zlib.compress(data)
+    offsets[holder] = len(out)
+    out += _obj(holder, b"<< /Type /ObjStm /N %d /First %d /Filter /FlateDecode /Length %d >>\nstream\n"
+                % (len(packed), first, len(packed_data)) + packed_data + b"\nendstream")
+    size = table + 1
+    rows = []
+    for number in range(size):
+        if number in packed:
+            index = sorted(packed).index(number)
+            rows.append(bytes([2]) + holder.to_bytes(4, "big") + index.to_bytes(2, "big"))
+        elif number in offsets:
+            rows.append(bytes([1]) + offsets[number].to_bytes(4, "big") + bytes(2))
+        elif number == table:
+            rows.append(None)
+        else:
+            rows.append(bytes([0]) + bytes(4) + b"\xff\xff")
+    table_at = len(out)
+    rows[table] = bytes([1]) + table_at.to_bytes(4, "big") + bytes(2)
+    stream = zlib.compress(_png_rows(rows))
+    dictionary = (b"<< /Type /XRef /Size %d /W [1 4 2] /Root 1 0 R /Filter /FlateDecode "
+                  b"/DecodeParms << /Predictor 12 /Columns 7 >> /Length %d >>" % (size, len(stream)))
+    out += _obj(table, dictionary + b"\nstream\n" + stream + b"\nendstream")
+    if not hybrid:
+        return out + b"startxref\n%d\n%%%%EOF\n" % table_at
+    # The plain table lists only the parts it holds, one subsection each, and leaves the packed
+    # parts out, so a reader that knows only plain tables finds no entry for them.
+    plain_rows = b"0 1\n0000000000 65535 f \n"
+    for number in range(1, size):
+        if number in offsets and number not in packed:
+            plain_rows += b"%d 1\n%010d 00000 n \n" % (number, offsets[number])
+        elif number == table:
+            plain_rows += b"%d 1\n%010d 00000 n \n" % (number, table_at)
+    xref_at = len(out)
+    out += b"xref\n" + plain_rows
+    out += b"trailer\n<< /Size %d /Root 1 0 R /XRefStm %d >>\nstartxref\n%d\n%%%%EOF\n" % (size, table_at, xref_at)
+    return out
+
+
+def _update(base: bytes, changed: dict[int, bytes], size: int, prev_at: int | None = None) -> bytes:
+    """An incremental update: the changed objects and a plain table section pointing back."""
+    previous = prev_at if prev_at is not None else int(base.rsplit(b"startxref", 1)[1].split()[0])
+    out = base
+    offsets = {}
+    for number in sorted(changed):
+        offsets[number] = len(out)
+        out += _obj(number, changed[number])
+    xref_at = len(out)
+    section = b"xref\n"
+    for number in sorted(offsets):
+        section += b"%d 1\n%010d 00000 n \n" % (number, offsets[number])
+    back = xref_at if prev_at == -1 else previous
+    out += section + b"trailer\n<< /Size %d /Root 1 0 R /Prev %d >>\nstartxref\n%d\n%%%%EOF\n" % (size, back, xref_at)
+    return out
+
+
+def cases() -> dict[str, bytes]:
+    """Every fixture by name. The names ending in a reason are read as unknown."""
+    out: dict[str, bytes] = {}
+    out["classic-mixed"] = _classic(_tree([
+        _page(ARCH), _page(b"/MediaBox [0 0 1728 2592]", b"/Rotate 90"), _page(LETTER)]))
+    out["stream-packed"] = _stream_file(
+        {1: b"<< /Type /Catalog /Pages 2 0 R >>", 2: b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>"},
+        {3: _page(ARCH), 4: _page(ARCH), 5: _page(b"/MediaBox [0 0 842 595]")})
+    out["hybrid"] = _stream_file(
+        {1: b"<< /Type /Catalog /Pages 2 0 R >>", 2: b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+         3: _page(LETTER)},
+        {4: _page(b"/MediaBox [0 0 3024 2160]")}, hybrid=True)
+    base = _classic(_tree([_page(ARCH), _page(ARCH)]))
+    out["prev-chain"] = _update(base, {4: _page(LETTER)}, 5)
+    out["crop-smaller"] = _classic(_tree([_page(ARCH + b" /CropBox [36 36 1036 736]"), _page(ARCH)]))
+    out["crop-inherited"] = _classic(_tree([_page(ARCH), _page(ARCH), _page(ARCH + b" /CropBox [0 0 2592 1728]")],
+                                           pages_extra=b"/CropBox [0 0 1000 700]"))
+    out["media-inherited"] = _classic(_tree([_page(), _page(), _page(LETTER)], pages_extra=b"/MediaBox [0 0 3024 2160]"))
+    indirect = _tree([_page(b"/MediaBox 6 0 R"), _page(b"/MediaBox [0 0 7 0 R 792]"), _page(b"/MediaBox [2592 1728 0 0]")])
+    indirect[6] = b"[0 0 2592 1728]"
+    indirect[7] = b"612"
+    out["indirect-boxes"] = _classic(indirect)
+    out["edge-1100-1101"] = _classic(_tree([
+        _page(b"/MediaBox [0 0 1100 800]"), _page(b"/MediaBox [0 0 1101 800]"), _page(b"/MediaBox [0 0 800 1101]")]))
+    out["tie"] = _classic(_tree([_page(ARCH), _page(LETTER)]))
+    out["zero-crop"] = _classic(_tree([_page(ARCH + b" /CropBox [0 0 0 0]")]))
+
+    # Unknown, never guessed.
+    out["unknown-locked"] = _classic(_tree([_page(ARCH)]),
+                                     trailer_extra=b"/Encrypt << /Filter /Standard /V 1 /R 2 /O <00> /U <00> /P -4 >> ")
+    broken = _classic(_tree([_page(ARCH)]))
+    out["unknown-damaged"] = broken.rsplit(b"startxref", 1)[0] + b"startxref\n9\n%%EOF\n"
+    out["unknown-empty"] = b""
+    out["unknown-not-a-pdf"] = b"Bid form, invented text.\n"
+    cyc = _classic(_tree([_page(ARCH)]))
+    out["unknown-prev-cycle"] = _update(cyc, {3: _page(LETTER)}, 4, prev_at=-1)
+    deep: dict[int, bytes] = {1: b"<< /Type /Catalog /Pages 2 0 R >>"}
+    depth = 40
+    for level in range(depth):
+        number = 2 + level
+        parent = b"/Parent %d 0 R " % (number - 1) if level else b""
+        deep[number] = b"<< /Type /Pages " + parent + b"/Kids [%d 0 R] /Count 1 >>" % (number + 1)
+    deep[2 + depth] = b"<< /Type /Page /Parent %d 0 R " % (1 + depth) + ARCH + b" >>"
+    out["unknown-deep-tree"] = _classic(deep)
+    out["unknown-bomb"] = _bomb()
+    many = 60
+    out["unknown-many-parts"] = _classic(_tree([_page(ARCH) for _ in range(many)]))
+    packed = out["stream-packed"]
+    parms = b"/DecodeParms << /Predictor 12 /Columns 7 >>"
+    assert packed.count(parms) == 1
+    out["unknown-bad-parms"] = packed.replace(parms, b"/DecodeParms 42" + b" " * (len(parms) - len(b"/DecodeParms 42")))
+    out["unknown-count-differs"] = _classic(_tree([_page(ARCH), _page(ARCH)])).replace(b"/Count 2", b"/Count 5", 1)
+    return out
+
+
+def _bomb() -> bytes:
+    """A part table stream that unpacks past 16 MB."""
+    out = _head()
+    offsets = {}
+    for number, body in sorted(_tree([_page(ARCH)]).items()):
+        offsets[number] = len(out)
+        out += _obj(number, body)
+    table = 4
+    table_at = len(out)
+    rows = b""
+    for number in range(table + 1):
+        at = offsets.get(number, table_at if number == table else 0)
+        rows += bytes([1 if number else 0]) + at.to_bytes(4, "big") + bytes(2)
+    data = zlib.compress(rows + bytes(17 * 1024 * 1024), 9)
+    out += _obj(table, b"<< /Type /XRef /Size %d /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length %d >>\nstream\n"
+                % (table + 1, len(data)) + data + b"\nendstream")
+    return out + b"startxref\n%d\n%%%%EOF\n" % table_at

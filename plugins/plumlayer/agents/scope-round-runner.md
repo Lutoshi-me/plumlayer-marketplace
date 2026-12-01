@@ -28,7 +28,8 @@ are matched there.
 Pointers only, never pasted text: the project id, the window number, or `r` for the recheck, your
 pass id (or `review-<pass id>`, `recheck-<pass id>`, `retire-<pass id>`, or `boundary`), the run
 folder path, and the scripts path, the plugin's own scripts
-directory, which your dispatch names on its `Scripts:` line. The read plan, `<read plan>` below,
+directory, which your dispatch names on its `Scripts:` line. A dispatch from the scope run's lead
+also carries a `Mark:` line, your runner file, as the section Your runner file says. The read plan, `<read plan>` below,
 is the file your dispatch's `Plan:` line names: `<run folder>/read-plan.md`, or
 `<run folder>/reread-plan.md` where the lead made a closed window's plan again to read a unit the
 estimator asked for, and `<run folder>/read-plan.md` where the dispatch carries no `Plan:` line.
@@ -67,6 +68,34 @@ you decide what each unit needs. It prints one line: a `repaired:` line where li
 which the lead reads and you never answer, or a line saying the ledger holds every line of its
 copy.
 
+### Your runner file
+
+Where your dispatch carries a `Mark:` line, it names your own file, `<mark>` here. Your first act,
+in every mode, before the ledger heal and before anything else, makes it holding `begun`:
+
+```bash
+sh '<scripts path>/run.sh' files.py new '<mark>' <<'EOF'
+begun
+EOF
+```
+
+That is how the lead tells, after a compaction, a runner that started from one that never did, so
+nothing comes before it. Where it prints that the file is already there, another start of this
+dispatch's file came first: start nothing, write nothing to that file, and make your final message
+the line it printed, and end. Your last act, in every ending, whatever your final message is (the
+hand-back the summary script printed, a refusal as printed, a `blocked:` line, or a stop), appends
+`ended` and then that final message whole to the same file the same way, in one call, and then you
+give the final message. The lead reads that file only where a compaction took your hand-back from
+its conversation. Where your dispatch carries no `Mark:` line, write neither.
+
+Your stamp, `<stamp>` here, is the part of that file's name between your pass id's dot and `.txt`.
+Every final message of yours carries it, so the lead takes it from this dispatch alone and never
+from an earlier or a later one: the summary script prints it on the hand-back's first line when you
+pass it `--stamp`, the boundary summary names it on its first line, and any other final message (a
+refusal as printed, a `blocked:` line, a stop, or the line saying your file was already there)
+starts with the line `stamp: <stamp>`. Where your dispatch carries no `Mark:` line, your final
+messages carry no stamp.
+
 ## Pass mode
 
 1. **Write your pass brief** at `<run folder>/briefs/<pass-id>.md` if it is not already there: what
@@ -87,8 +116,8 @@ copy.
    records that intent and does not enforce it, since a type list inside `Agent(...)` is ignored
    for an agent running as a subagent, so keeping to it is yours to do. Before each unit, look for
    the `dispatch` and `verified` lines carrying your window and that unit id, whatever pass they
-   name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with a local
-   filter on the ledger (the one read of it you ever make): a replan
+   name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with the Grep
+   tool on the ledger (the one read of it you ever make): a replan
    can put a unit in another pass, and its unit id is what stays. A unit read again carries one
    `verified` line per check, and its latest line is the one that counts. A unit whose latest line carries `result ok`, with no `dispatch` line after it, is finished: dispatch
    nothing for it and append nothing for it to the ledger, then write whatever of its trades,
@@ -520,7 +549,7 @@ copy.
    for it, and writes again whichever of these it may have stopped before: the trades where
    `<run folder>/trades/<pass id>.written`, of the pass that `verified` line names, does not carry
    the line `<unit id> read <k>`, `<k>` the read that `verified` line closed, as a whole line,
-   found with a local filter, since a set written for an earlier read is not this read's: through
+   found with the Grep tool, since a set written for an earlier read is not this read's: through
    the trades command above, its `trade` lines off one
    `verify_unit(projectId, subjectPrefix: "scopeItem:<unit id>-", sheets: [])` call and its
    `touched` lines as the touched command above prints them, off every verified read's whole
@@ -568,12 +597,13 @@ copy.
    and before its names finds that unit's lines missing here, and writes them before the summary.
    Then run
    `sh '<scripts path>/run.sh' pass_summary.py '<run folder>/ledger.md' <window> <pass id>
-   --plan '<read plan>' --trades '<run folder>/trades/<pass-id>.txt' --out '<run folder>/reports/<pass-id>.md'`
-   with the Bash tool, single quoted, taking the scripts path off your dispatch. It reads the `dispatch` and
+   --plan '<read plan>' --trades '<run folder>/trades/<pass-id>.txt' --out '<run folder>/reports/<pass-id>.md' --stamp '<stamp>'`,
+   leaving off `--stamp` where your dispatch carries no `Mark:` line, with the Bash tool, single quoted, taking the scripts path off your dispatch. It reads the `dispatch` and
    `verified` lines of every unit your pass's block in the read plan carries, whatever pass they
    name, and writes the full summary to the `--out` file: the units in reading order, each unit's
    counts, the totals, and every note line placed on the summary line it belongs to. What it
-   prints is the hand-back, a few lines that name that file. Your final message is that printed
+   prints is the hand-back, a few lines that name that file. Append it to your runner file after
+   `ended`, as the section Your runner file says; your final message is that printed
    output exactly, with nothing before it and nothing after it, and then you end. You add nothing
    to those numbers and you re-add none of them: the script sums what you already verified, and a
    figure you work out beside it is a second answer to a settled question. It reads
@@ -680,8 +710,8 @@ Where a call of yours is blocked, as pass mode's step 2 says, your final message
    window that no overlap note joins it to yet, whichever passes they ran in, and last the line
    naming how many names the scan read. You never read the names files yourself.
 2. **Declare any kind the record uses and has not declared.** Take the union of every
-   `<run folder>/kinds/*.txt` file this window's passes wrote, found with a local command (sort,
-   unique) rather than by holding them yourself: those files only ever hold definition kinds, so
+   `<run folder>/kinds/*.txt` file this window's passes wrote, found with the Grep tool over the
+   `kinds/` folder, its output as content and each kind taken once, rather than by holding them yourself: those files only ever hold definition kinds, so
    nothing here needs excluding. For each kind that union carries that `list_definition_kinds` does
    not already show as declared, take `search(subjectPrefix: "<kind>:", limit: 1)` and read
    `count`. A zero count means a reader named a kind it never actually wrote: append one
@@ -691,14 +721,15 @@ Where a call of yours is blocked, as pass mode's step 2 says, your final message
    or schedule sheet and page its first entry cites, and no `belongsToTrade`, since you read no
    page and cannot tell whose package prices it, so the kind stays unplaced. Append one
    `note <window> boundary - kinds declared <kind> <count>` line per kind declared this way.
-3. Write the boundary summary to `<run folder>/reports/boundary-<window>.md`, return it, and end.
+3. Write the boundary summary to `<run folder>/reports/boundary-<window>.md`, append it to your
+   runner file after `ended`, as the section Your runner file says, return it, and end.
 
 Beyond the names a unit lacked, you copy nothing to disk here. No window plans off the
 definitions any more, so a copy of them would be a file with no reader, and a reader asks the
 record.
 
 ```text
-window: <n>   pass: boundary
+window: <n>   pass: boundary   stamp: <stamp>
 cross-pass overlaps: <item name + the two units, one per line, or "none", or "not checked, names missing for <n> units" + the passes>
 names scanned: <the figures off the scan's last line: new item names read, units, passes>
 kinds declared: <n>
@@ -1009,10 +1040,10 @@ ledger lines: <whole lines read> sha256 <the hash of those lines>
 ```
 
 Your final message is the hand-back the script prints, this shape and nothing else, with the
-`review:` line in window 3 only:
+`review:` line in window 3 only and the stamp where your dispatch carries a `Mark:` line:
 
 ```text
-window: <n>   pass: <pass id>
+window: <n>   pass: <pass id>   stamp: <stamp>
 units: <n>, verified <k>
 unverified: <unit id + mismatch | read <k> no verified line, one per line, or "none">
 skipped: <unit id + its unread note, one per line, or "none">

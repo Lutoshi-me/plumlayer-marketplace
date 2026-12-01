@@ -42,6 +42,12 @@ Pointers only, never pasted text:
 If a path in your dispatch does not exist, say so in your report and stop rather than reading
 blind.
 
+`Project: none` comes only on a pages unit whose every line reads `local cover` or `local file`,
+which project setup sends before the project exists. Such a unit reads the local file alone and
+makes no project read or write: no `search`, no `render_page` or `get_page_text`, and no
+`record_batch`, since an empty one is refused. Its report reads `sent: 0   landed: 0`. A
+`Project: none` dispatch with any other line is wrong: say so in your report and stop.
+
 ## What you never do
 
 - Never ask the user anything, and never wait for an answer. A reading you cannot settle goes in
@@ -378,9 +384,11 @@ anywhere in the set.
 
 ## Pages mode
 
-Read your lines of the pages file with a local command (`sed -n '<a>,<b>p' <path>`), never the
-whole file. For each line, render the title-block corner and take the page's text, then act on its
-reasons, writing each entry under the delivery its line names:
+Read your lines of the pages file with the Read tool, `offset` set to `<a>` and `limit` to
+`<b>` less `<a>` plus 1, never the whole file. For each line, render the title-block corner and
+take the page's text, then act on its reasons, writing each entry under the delivery its line
+names. A `local file` or `local cover` line takes no render and no text: read it as its reason
+below says.
 
 - `unnamed` or `unread`: judge the number, title and discipline, and write the full bundle, or a
   confident correction, or a toss-up, or a flag, as "Judging a page" says. Look the number up first
@@ -405,11 +413,18 @@ reasons, writing each entry under the delivery its line names:
   parameter, never a cloud read, and give what the page is and its issue label, date and sequence,
   as `file` does. A local read decides which files go up and what the delivery is called; it never
   grounds an entry, so write nothing.
+- `local cover`: the cover or index page of a local drawing file, before project setup has made
+  the project, at most two pages a unit. Read each page with one Read tool call, `pages` set to
+  that page alone; a Read that fails goes on `files:` as `not read` with its error, and you go on.
+  Give, off what the pages print and nothing else: the job as the cover prints it, the building,
+  its size where printed and the place, in at most 20 words; the disciplines the drawing index
+  lists, in the set's own words, or `no index on these pages`; and the issue label, date and
+  sequence, each with its page and the words exactly as printed, or `not printed`. Write nothing.
 - `opening pages`: say whether the manual's opening pages print a table of contents and how many
   sections it lists. Write nothing.
 
-The `file`, `local file` and `opening pages` lines go on your report's `files:` line. Then make the
-unit's one write.
+The `file`, `local file`, `local cover` and `opening pages` lines go on your report's `files:`
+line. Then make the unit's one write, where it has any entry.
 
 ## Index mode
 
@@ -472,7 +487,7 @@ toss-ups: <sheet + both readings, one per line, or "none">
 same number on two pages: <sheet + both pages, one per line, or "none">
 flagged: <page + why, one per line, or "none">
 no letters left: <sheet + what you read, one per line, or "none">
-files: <file + page + what it is + the issue label, date and sequence each with its page and words, or "not printed", one per line, or "none">
+files: <file + page + what it is + the issue label, date and sequence each with its page and words, or "not printed", one per line; on a local cover line also "job: <at most 20 words>" and "disciplines: <the index's words, or no index on these pages>"; or "none">
 recovered: <n, or "none">
 sent: <n>   landed: <n>
 ```

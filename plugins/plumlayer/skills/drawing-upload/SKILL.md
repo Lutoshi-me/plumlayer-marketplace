@@ -60,6 +60,25 @@ and when, and editable afterward. Never stop to collect approval for a course yo
 never put your own next step to the user as a choice: if something is wrong, stop, say what is
 wrong, and hand it over; if nothing is wrong, proceed and say what you did.
 
+On a chain, none of those decisions is put to the user: the user has left. Each is settled as this
+skill's "On a chain" sentences say and named in the closing report, and only the stops `chain.md`
+names are left: a stop below that a chain still stops at says so. On a chain, append each journal
+line `chain.md` names for this skill as you go, and `upload done: <time>` once the closing report
+is given.
+
+## On a chain from project setup
+
+Arguments: $ARGUMENTS
+
+You are on a chain when the arguments name a chain journal, or when the file
+`~/.plumlayer/runs/setup/session-${CLAUDE_SESSION_ID}.txt`, the home directory written out, is
+there: read it with the Read tool before your first step. Its one line is the journal's path. A
+journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
+chain, read `${CLAUDE_PLUGIN_ROOT}/skills/project-setup/chain.md` before your next step, append
+the journal lines it names for this skill as you go, and after a compaction pick up as its table
+says before you repeat any call. Off a chain, pass over every sentence of this skill that starts
+"On a chain".
+
 ## Narration to the user
 
 <!-- user-facing -->
@@ -141,7 +160,8 @@ The upload folder is `<runs root>/<projectId>/upload/<deliveryId>/`, or
 `<runs root>` is `~/.plumlayer/runs` with the home directory written out: inside the project folder
 `scope-run` uses, named for the project id and never for the project's name, so two projects of one
 name never write over each other's upload files. It holds the pages file `pages.txt`,
-written by the set unit, which you count with `awk 'END{print NR}'` and never read (Audience:
+written by the set unit, which you count with
+`sh '<plugin root>/scripts/run.sh' files.py lines '<pages file>'` and never read (Audience:
 agent), any small pages file of your own, and `reports/`, one report per unit, written by the unit
 before it returns (Audience: agent). It is never committed to any repo, never uploaded, and never
 recorded as project entries.
@@ -176,10 +196,12 @@ Check your unit as your definition says, write your report to that path, then re
 
 Read the report that comes back and nothing else: the record holds what the unit wrote. Dispatch
 page units one after another, never two at once, since two units can reach the same sheet. Before
-each dispatch, note the time with a local command (`date -u +%Y-%m-%dT%H:%M:%SZ`). Where a unit's
-report did not arrive in the message, its report file is the report: open that file rather than
-dispatching the unit again. Where the file is absent too, dispatch that unit once more, against the
-live record, with `Since:` set to the time you noted before its first dispatch: the first copy's
+a unit's first dispatch, write the time to the file `<report path>.dispatched` beside its report,
+with `sh '<plugin root>/scripts/run.sh' files.py time '<report path>.dispatched'`, run with the Bash
+tool, single quoted. Where a unit's report did not arrive in the message, its report file is the
+report: open that file rather than dispatching the unit again. Where the file is absent too,
+dispatch that unit once more, against the live record, with `Since:` set to the time its
+`.dispatched` file holds, read with the Read tool: the first copy's
 writes may already have landed, and the second copy counts them off the record as its own, so its
 report carries the whole unit. A second miss stops the run here, reported with the pages it covered.
 
@@ -200,7 +222,10 @@ project record); get its `projectId`. When `project-setup` runs this skill it ha
 `projectId` it just created: that project is confirmed, so skip `list_projects`. If there is no project yet, hand off to `project-setup` first; this
 skill does not create projects. Confirm you also know the **issue label** for this delivery (e.g. a
 generic "2025-12-22 CD Set" or "Bulletin 01"): ask the user, or plan to read it off the cover sheet
-during recognition. It is load-bearing for supersession later.
+during recognition. It is load-bearing for supersession later. On a chain, the label is the one
+the `files:` line of project setup's cover report gives, the report the journal's `cover:` names;
+where that line says `not printed` or the cover was not read, the label is the drawing file's
+name as it was sent, and the closing report says so.
 
 ## 1b. Set or addendum: you state it
 
@@ -288,6 +313,16 @@ page in this conversation. This local sampling is file-selection judgment only: 
 local files you upload next; it never grounds an entry, and no entry's evidence ever cites a local
 read (every entry's evidence comes from the cloud reads in steps 5 and 6).
 
+On a chain, no local page is read after the user has left: take each file's page count and how it
+sorts off the lines in the journal's `look:` file, for the classes above and for the page-total
+check of a dual-source delivery alike, and dispatch no local sampling unit. A file the look left
+unknown is uploaded with no `kind`, Plumlayer's sort decides it, and the closing report names it.
+Once the packaging report is given and before step 3, append the whole selection in one append,
+one quoted heredoc: one `source: <local path> | <drawings, manual or left out> | <why>` line for
+every file the estimator handed over, then `sources done: <time>` last. After a compaction only the
+files chosen are uploaded, a file left out, such as a second packaging of the same set, never is,
+and a selection whose append did not finish is made again.
+
 <!-- user-facing -->
 Emit a short packaging report before uploading: the class, which file(s) are the drawings and why,
 page counts, which file(s) (if any) are the project manual / spec book headed to step 8, which files
@@ -303,7 +338,9 @@ reuse it rather than registering a duplicate. Otherwise call `create_drawing_del
 - `label`: the human issue label from step 1.
 - `issuedOn` (`YYYY-MM-DD`) and `sequence`: read these off the documents themselves (a cover sheet, a
   bulletin header), as a `local file` or `file` unit's `files:` line gives them with the page and
-  the words printed; a value it says is not printed is asked of the user, never guessed. Never
+  the words printed; a value it says is not printed is asked of the user, never guessed. On a
+  chain, the value comes off project setup's cover report, and one it says is not printed is left
+  out of the call and named in the closing report, never asked and never guessed. Never
   substitute upload time: chronology drives supersession resolution.
   **When issue-date signals disagree** (the filename says one date, a cover sheet or transmittal says
   another), the drawing set's own revision table governs `issuedOn`: it's the
@@ -374,8 +411,8 @@ litter (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX/`, names starting `._
 **Wait for the sort.** A file registered with no `kind` reads `unsorted` in `list_files` until the
 server has measured it. A PDF whose pages are mostly large-format sheets becomes `drawing`, and
 because it carries the `deliveryId`, the server starts its sheet read itself; any other file becomes
-`document`. Call `list_files(projectId)` every ~5s until none of the files you just registered reads
-`unsorted`, and never decide a file's kind yourself while it is unsorted. A sort that fails leaves
+`document`. Call `list_files(projectId)` every ~5s, on a chain with step 5's wait between calls,
+until none of the files you just registered reads `unsorted`, and never decide a file's kind yourself while it is unsorted. A sort that fails leaves
 the file `unsorted`, and nothing an agent calls starts it again, so the wait has one exit of your
 own: a file still `unsorted` after 10 minutes of polls with no file changing kind. Stop there, carry
 on with the files already sorted, and tell the user:
@@ -396,7 +433,10 @@ Then:
 - A file now `document` that step 2 judged a drawing (a set printed mostly on letter paper, say):
   put it to the user. If the user confirms it is drawings, `update_file(projectId, fileId, kind:
   "drawing")` files it as one, and it goes on to step 5, where `recognize_sheets` with the
-  `deliveryId` reads its sheets. If not, treat it as a document as above.
+  `deliveryId` reads its sheets. If not, treat it as a document as above. On a chain, where the
+  look said the file sorts as a drawing and Plumlayer sorted it a document, leave it a document,
+  and the closing report names it: on the Documents page, the user files it as drawings, and
+  `/drawing-upload` then reads its sheets.
 
 Name `kind: "drawing"` on the register call only for a file step 2 judged a drawing that is printed
 on letter or legal paper (a sketch with a title block), which the sort would file as a document.
@@ -420,7 +460,9 @@ second one. A drawing the server sorted in step 4 already has its read started, 
 answers with that job and `alreadyActive: true`.
 Run `recognize_sheets` once per file, never twice for the same file+delivery.
 
-Poll `recognize_sheets_status(projectId, jobId)` every ~3-5s. The loop has exactly two exits, and
+Poll `recognize_sheets_status(projectId, jobId)` every ~3-5s, and on a chain with
+`sh '<plugin root>/scripts/run.sh' lead_pass.py wait 30` between polls, run with the Bash tool in
+the foreground, single quoted, so a long read takes a few dozen polls. The loop has exactly two exits, and
 both are the server's: `state` is `succeeded` or `failed`, or `state` is `stale`. Nothing else ends
 it. Not the clock (a big set can run many minutes and still be working), not a poll that looks the
 same as the last one, not a connection drop (reconnect and poll again with the same `jobId`), and
@@ -469,6 +511,8 @@ did not observe that. What the server says on each poll:
   user {sheetNumber} stays on page {pageInPdf} although the drawing now reads {read} there (or no
   number), and ask whether to move that work and take {sheetNumber} off the page with
   `remove_sheet_from_page`. Never take a number off yourself without the user's answer.
+- On a chain, name each of these three lists in the closing report and change nothing on them.
+  The project's first delivery holds no value anyone entered, so none is expected.
 - `report.pagesUnread` lists pages the pass did not read at all (each such `unnamedPages` row says
   why in `unread`). Those pages are not in `enteredValuesKept`; the set unit in step 6 sends them
   to be read.
@@ -513,7 +557,9 @@ disagree with it, by asking him as point 4 says.
 4. Where they disagree or say nothing, ask the estimator in chat, naming what each shows, for
    example: "The package is named Addendum 1 and its revision rows name Addendum 1, but it carries
    all 212 sheets of the bid set. Is it an addendum to the bid set, or a new set?" Then record his
-   answer with `issueSource.asked`, his words exactly as he wrote them.
+   answer with `issueSource.asked`, his words exactly as he wrote them. On a chain the project's
+   first delivery whose cover names no addendum is a set by point 3; a cover that calls the first
+   delivery an addendum, or evidence that disagrees, is still asked here, and is a stop.
 
 The sheet count never decides it: an architect hands out an addendum as a full reissue, and a new
 set can print fewer sheets than the one before it. Where `update_drawing_delivery` refuses a
@@ -538,13 +584,16 @@ run, not left for later.
 1. **Check for an earlier run's entries first.** The server's idempotency covers the entries the
    recognition pass recorded, not the ones an agent authored, and an earlier run may have been on
    another machine, so the upload folder alone never answers it. Before this run dispatches any
-   unit for this delivery, look in the upload folder's `reports/` with a local command (`ls`):
+   unit for this delivery, look in the upload folder's `reports/` with the Glob tool, pattern
+   `*.md`, path that folder:
    any report already there that this run did not dispatch is an earlier run's (a cover read the
    cloud-resident entry sent for a delivery's label or date is this run's own). Then
    dispatch one earlier unit. Confirm with the user before checking the pages again where that
    look found a report, where the earlier unit found any `sheetType` or `partOfIssue` entry an
    agent wrote on this delivery, or where its read says `finished: no`: a read that did not finish
-   never stands for no earlier run.
+   never stands for no earlier run. On a chain, a report or an agent's entry that the journal shows
+   this chain dispatched, by a `dispatch:` line before it, is this run's own; anything else is
+   still asked, and is a stop.
 2. **The set unit.** First read this delivery's `issue` off `list_drawing_deliveries(projectId)`,
    the read step 1b names, now that its jobs have ended: the recognition status carries no
    `issue`, so the delivery list is where you read it. `issue` null means step 5b has not run:
@@ -560,8 +609,9 @@ run, not left for later.
    Narrate the split in estimator words: "the recognition pass sorted N of M sheets by type; I'm
    looking at the K it left."
 <!-- /user-facing -->
-3. **The pages units.** Count the pages file's lines with `awk 'END{print NR}' <pages file>`,
-   which counts a last line with no newline too. The file holds this delivery's pages to look at
+3. **The pages units.** Count the pages file's lines with
+   `sh '<plugin root>/scripts/run.sh' files.py lines '<pages file>'`, which counts a last line with
+   no line break too. The file holds this delivery's pages to look at
    and, on an addendum, the earlier deliveries' too, so compare that count with the set unit's
    `pages to look at` plus the `pages to look at` on its `earlier deliveries:` line, where that
    line carries one. Where they differ, stop the run there and name the file's count and both
@@ -690,9 +740,12 @@ disk the whole time.
    read that section differently than the last read did, and the status's `written.reread` counts
    say what you replaced, kept, and no longer found. Report those counts to the user.
 3. **Poll `extract_spec_toc_status(projectId, jobId)`** every ~3-5s under the same loop rule as
-   step 5: the only exits are `succeeded`, `failed`, or `stale`, never the clock or your own
+   step 5, with the same wait between polls on a chain: the only exits are `succeeded`, `failed`,
+   or `stale`, never the clock or your own
    judgment. On `failed`, read `error`, report it, and retry only when the error names something a
-   retry changes. On `stale`, re-call `extract_spec_toc` on that one `fileId` to restart. Any report
+   retry changes. On a chain, a read that failed is reported and goes on: append
+   `manual: read failed <file>`, and the scope run names it first in its closing message. Once
+   every read here ends, append `manual: read`, or `manual: none` where no manual came. On `stale`, re-call `extract_spec_toc` on that one `fileId` to restart. Any report
    of where the job stands quotes the last payload received and its time.
 4.
 <!-- user-facing -->
@@ -789,8 +842,9 @@ manual. Catching a set-level mismatch here keeps it from poisoning every read th
    first. Where the index lists a number with a letter (`A-501A`, `A-501B`) and two pages print
    the number less its letter (`A-501`), recording raises that one Question itself. Only while flagged pages remain can the sheet be on one of them: write those pages to a
    pages file with the reason `unnamed`, in the line shape "Who reads the pages" gives, and
-   dispatch pages units over it before you record, twelve lines to a unit as step 6 batches them. Once you have shown the report, note
-   the time with `date -u +%Y-%m-%dT%H:%M:%SZ`, which step 9b passes on as `Asked before:`. Where a
+   dispatch pages units over it before you record, twelve lines to a unit as step 6 batches them. Once you have shown the report, write
+   the time with `sh '<plugin root>/scripts/run.sh' files.py time '<upload folder>/asked-before.txt'`
+   and read it back with the Read tool; step 9b passes it on as `Asked before:`. Where a
    prior delivery existed, take the two counts step 9a reads next: the `count` of
    `search(projectId, subjectPrefix: "scopeItem:", limit: 1)`, and the `openCount` of
    `list_questions(projectId, limit: 0)`. Then call
@@ -890,7 +944,8 @@ through this skill. Points 1, 2 and 4 run only where this delivery is stated as 
    the pass he approved instead: the sheets it re-reads, or a full scope pass, then the recheck.
    Where he stopped the plan, or you could not make one, say no scope pass is planned until he
    asks for one. Say that `scope-run` starts it, and
-   where a pass is already underway, that it finishes first. For a manual on its own, say no scope
+   where a pass is already underway, that it finishes first. On a chain, say instead that project
+   setup goes on to the scope list. For a manual on its own, say no scope
    pass reads it alone, and that the package reviews of the next pass read its sections. For a
    delivery with no sheet number read, name it and say no scope pass can read it until its sheet
    numbers are read.

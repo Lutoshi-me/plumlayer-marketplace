@@ -18,8 +18,9 @@ The list unit then puts the manual's sections on `sheets.txt` beside the deliver
 Question citing only a section of the new manual is read against it, and each Question is read
 once, in the one unit its line falls in.
 
-Each re-read has a folder of its own. When step 9b starts, note the time with
-`date -u +%Y%m%dT%H%M%SZ` and make `<upload folder>/reread-<that time>/reports/` with
+Each re-read has a folder of its own. When step 9b starts, take the time with
+`sh '<plugin root>/scripts/run.sh' files.py now` and make
+`<upload folder>/reread-<the stamp it prints last>/reports/` with
 `sh '<plugin root>/scripts/run.sh' files.py folder '<that folder>'`. That re-read folder holds this re-read's `sheets.txt`, `questions.txt` and reports, and
 every command below reads it and nothing else, so a re-read of the same delivery run earlier never
 adds to these counts. The sheet checker's files stay where "Who reads the pages" puts them.
@@ -35,35 +36,37 @@ adds to these counts. The sheet checker's files stay where "Who reads the pages"
    its report says it wrote 0 lines, no open Question can be in scope: say so in the closing
    report, with its `no sheet number:` line where that reads yes, and go to step 10.
 4. **The questions units.** Count the lines with
-   `awk 'END{print NR}' <re-read folder>/questions.txt`, which counts a last line with no newline
-   too. Where that count is not the list report's `lines written`, stop the re-read there and name
+   `sh '<plugin root>/scripts/run.sh' files.py lines '<re-read folder>/questions.txt'`, which counts
+   a last line with no line break too. Where that count is not the list report's `lines written`, stop the re-read there and name
    both counts in the closing report. Otherwise dispatch one unit with `Mode: questions` per six
    lines: lines 1-6, then 7-12, and so on, the last unit taking what is left.
 5. **The count after.** Once every questions unit has reported, call `list_questions(projectId,
    limit: 0)` again. Its `closedCount` is the count before plus the `closed` figures the questions
    units reported. Where they differ, name both counts in the closing report.
-6. **The closing report.** Once every questions unit has reported, read it off the reports with a
-   local command, never from memory:
-   `grep -h '^closed |' <re-read folder>/reports/questions-*.md` for every close, with its title or
-   RFI number and its note; `grep -h '^rewritten |' <re-read folder>/reports/questions-*.md` for
-   every rewrite, by its new title; the counts with
-   `awk '/^closed [0-9]/ {c+=$2; w+=$4; r+=$6; u+=$8; p+=$11; t+=$14} /^read [0-9]/ {s+=$5} END {print "in scope", s, "closed", c, "rewritten", w, "replied", r, "unchanged", u, "places added", p, "taken off", t}' <re-read folder>/reports/questions-*.md`;
-   and `grep -hE '^(taken off|no room|no box|not found|pages not read|new disagreement|not returned) \|' <re-read folder>/reports/questions-*.md`
-   for the rest.
+6. **The closing report.** Once every questions unit has reported, read it off the reports with
+   the Grep tool, never from memory: path the re-read folder's `reports/`, glob `questions-*.md`,
+   its output as content. Take the lines that start `closed |` for every close, with its title or
+   RFI number and its note, and the lines that start `rewritten |` for every rewrite, by its new
+   title. Take each unit's `read <n>` and `closed <n>` count lines and add each figure up across the
+   units: in scope off the `read` lines, and closed, rewritten, replied, unchanged, places added and
+   taken off off the `closed` lines. Then take the lines that start `taken off |`, `no room |`,
+   `no box |`, `not found |`, `pages not read |`, `new disagreement |` or `not returned |` for the
+   rest.
 
 A dispatch carries pointers and nothing else. Dispatch the list unit alone and take its report
 before any other. Page units go one at a time, and questions units up to four at once: send up to
 four Agent calls in one message, in line order, and when they have all reported send the next four.
 Two questions units never write on one Question, since the list unit puts each Question on one line
-of the file, and they only read the pages. Before each message that dispatches, note the time with
-`date -u +%Y-%m-%dT%H:%M:%SZ`. `Asked before:` is the time you noted before step 9's
+of the file, and they only read the pages. Before each unit's first dispatch, write the time to
+`<report path>.dispatched` with `sh '<plugin root>/scripts/run.sh' files.py time '<that file>'`. `Asked before:` is the time you noted before step 9's
 `reconcile_set(projectId, record: true)`. Where the Agent tool takes `run_in_background`, send it
 `false`, as the template does. Where the call comes back with an agent id instead, the agent's
 report arrives later as its own message: end the turn with one line naming what is running, and
 take the report when it arrives. There, the line names every unit running, and as each report
 arrives you dispatch the next unit, keeping up to four running. Where a unit's report did not
 arrive, its report file in the re-read folder is the report; where the file is absent too, send
-that unit once more with `Since:` set to the time you noted before its first dispatch. A second
+that unit once more with `Since:` set to the time its `.dispatched` file holds, read with the
+Read tool. A second
 miss of any unit stops the re-read there: dispatch no new unit, let the units still running finish
 and take their reports, and name in the closing report each unit's lines and which of them missed
 twice.

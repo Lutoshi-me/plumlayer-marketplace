@@ -45,7 +45,7 @@ lead's record script can show the summary was summed off this ledger and not off
 Usage:
 
     sh run.sh pass_summary.py <run folder>/ledger.md <window> <pass id> --plan <run folder>/<plan file>
-        --out <run folder>/reports/<pass id>.md [--trades <path>]
+        --out <run folder>/reports/<pass id>.md [--trades <path>] [--stamp <stamp>]
 
 The full summary goes to the `--out` file, where the lead's record script and the plan script read
 it. Stdout carries the hand-back and nothing else, the few lines the runner returns to the lead
@@ -54,7 +54,7 @@ notes the pass carries. The bounds line saying what was read goes to stderr besi
 
 The hand-back, in this order:
 
-    window: <n>   pass: <pass id>
+    window: <n>   pass: <pass id>   stamp: <the --stamp given>        (the stamp only with --stamp)
     units: <units the plan block carries>, verified <those whose latest verified line reads result ok>
     unverified: <unit id> mismatch | <unit id> read <k> no verified line, one line each, or "none"
     skipped: <unit id> <sheet> read <k> times, not read again, one line each, or "none"
@@ -1096,6 +1096,7 @@ def report_of_read(folder: Path, unit: str, read: int, dispatched: int, kind: st
 
 def hand_back_lines(
     pass_data: dict, plan: dict, window: int, pass_id: str, out: Path, review: str | None,
+    stamp: str | None = None,
 ) -> list[str]:
     """The few lines the runner returns to the lead; the summary file carries the rest."""
     result_of = {entry["unit"]: entry["result"] for entry in pass_data["verified"]}
@@ -1111,7 +1112,8 @@ def hand_back_lines(
         elif result_of[unit] != "ok":
             unverified.append(f"{unit} mismatch")
 
-    lines = [f"window: {window}   pass: {pass_id}"]
+    # The stamp names the dispatch this hand-back answers, so the lead takes it from that dispatch alone.
+    lines = [f"window: {window}   pass: {pass_id}" + (f"   stamp: {stamp}" if stamp else "")]
     lines.append(f"units: {len(plan['units'])}, verified {len(plan['units']) - len(unverified) - len(skipped)}")
     lines.extend(f"unverified: {entry}" for entry in unverified or ["none"])
     lines.extend(
@@ -1218,6 +1220,11 @@ def main(argv: list[str] | None = None) -> int:
         help="the summary file, <run folder>/reports/<pass id>.md",
     )
     parser.add_argument(
+        "--stamp",
+        help="the stamp of the dispatch this pass runs under, off its runner file's name, printed on the "
+             "hand-back's first line",
+    )
+    parser.add_argument(
         "--trades", type=Path,
         help="the pass's trades file, one line per trade per unit and one per trade a unit touched",
     )
@@ -1266,7 +1273,7 @@ def main(argv: list[str] | None = None) -> int:
             ledger_script.publish(args.out, "".join(f"{line}\n" for line in summary).encode("utf-8"))
         except (OSError, ledger_script.LedgerError) as e:
             raise SummaryError(f"cannot write the summary to {args.out}: {e}") from e
-        for line in hand_back_lines(pass_data, plan, args.window, args.pass_id, args.out, review):
+        for line in hand_back_lines(pass_data, plan, args.window, args.pass_id, args.out, review, args.stamp):
             print(line)
         bounds = bounds_line(
             pass_data, plan, args.window, args.pass_id, args.ledger, args.trades, trades_read,

@@ -537,8 +537,8 @@ default carries means that file's step 8. You run none of the sub-steps yourself
 that file, outside the last case below.
 
 Once step 7 is done, since the split reads the facts step 6 recorded, make its split folder,
-`<project folder>/split/<stamp>/`, `<stamp>` the time you make it, `YYYYMMDD-HHMMSS` as
-`date +%Y%m%d-%H%M%S` prints it, with `sh '<plugin root>/scripts/run.sh' files.py folder '<split folder>'`, so
+`<project folder>/split/<stamp>/`, `<stamp>` the time you make it, `YYYYMMDD-HHMMSS` as the
+last word `sh '<plugin root>/scripts/run.sh' files.py now` prints, with `sh '<plugin root>/scripts/run.sh' files.py folder '<split folder>'`, so
 no file an earlier run left is read as this run's. Then
 dispatch the package split twice, each a fresh agent, one after the other: first with
 `Steps: draft.`, which reads the manual's sections through its manual readers and writes the
