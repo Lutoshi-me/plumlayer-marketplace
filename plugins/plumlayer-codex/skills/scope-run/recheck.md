@@ -38,8 +38,7 @@ in one sentence that the comparison could not be finished and why.
 
 Send one fresh agent, whose whole job is this and which then ends, with the copy below, `Rows to:
 rows-before`. Read its one line and nothing else. Start it as the template's first
-line says, its other lines its message. Wait for the helper's final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each
-time it returns before that answer has arrived.
+line says, its other lines its message. Wait for the helper's final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived.
 
 ```text
 spawn_agent: a fresh general helper, fork_turns none, task_name <a new name of lowercase letters,
@@ -58,7 +57,7 @@ Rows to: <rows-before or rows-after>.
 3. Where a call's result came back as a path to a file on disk, copy that file into place with
    `sh '<plugin root>/scripts/run.sh' files.py copy '<that file>' '<its place>'`, the plugin root written out. Copy it. Never retype it: a model retyping a grounded read is an unrecorded rewrite
    of it. Where a call's result came back inline instead, write the whole response object to the
-   same place yourself with apply_patch, as JSON, and say so in your returned line.
+   same place yourself with your app's tool for writing files, as JSON, and say so in your returned line.
 4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for each
    file. No account of what the rows are, no subjects, no sheet numbers.
 5. Where a call cannot be made, because Codex refused it, your sign-in failed, or Plumlayer

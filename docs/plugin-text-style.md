@@ -959,7 +959,9 @@ invisible.
     whether a running unit finds the rows a note governs; that is the measured run's.
 56. One source, one package per app. Every skill, agent rule and helper program is written once
     under `src/`, and `build.py` writes Claude Code's package and Codex's from it, the two differing
-    only in their configuration and the fill-ins each app's folder under `apps/` gives. A rule
+    only in their configuration and the fill-ins each app's folder under `apps/` gives in place of
+    the defaults under `fills/`, which name no app and no app's own tool (`default-fills` holds
+    that, and that no app repeats a default or keeps a fill-in nothing uses). A rule
     says how to start a helper, wait for its report and call a Plumlayer tool in words any agent
     app can follow; where it has to name an app's own tool, parameter or behaviour, it names a
     fill-in, and the app's words reach that app's package alone. Four checks hold it:

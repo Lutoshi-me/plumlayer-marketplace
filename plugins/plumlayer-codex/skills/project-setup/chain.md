@@ -14,12 +14,12 @@ being `~/.plumlayer/runs` with the home directory written out (Audience: agent).
 and never rewritten: every line goes on with
 `sh '<plugin root>/scripts/run.sh' files.py append '<journal>'`, run with your shell tool, single
 quoted, the plugin root written out and the line in a quoted heredoc (`<<'EOF'`). It is read with
-`rg` or one shell command that prints it, never whole where a few lines answer. Nothing else goes in the
+a text search or your app's tool for reading files, never whole where a few lines answer. Nothing else goes in the
 journal. The journal is not the scope run's ledger. Nothing else goes in the ledger than what
 scope-run's own steps write there; nothing here writes on it.
 
 The pointer is `<runs root>/setup/session-<session id>.txt`, one line, the journal's path, written
-with apply_patch before the first skill started of the chain. The session id is the one the top
+with your app's tool for writing files before the first skill start of the chain. The session id is the one the top
 section's pointer path names. The pointer is how every skill of the chain finds the journal again
 after a compaction, whether or not a skill started from another skill was handed its arguments.
 
@@ -77,11 +77,11 @@ that row. Never repeat a call before the row's check.
 | no `project:` | `list_projects`: a project with the `asked:` name created after the first `session:` time | Found: journal it and go to project-setup step 4. Not found: project-setup step 3 |
 | `project:`, no `seeded:` | `search(projectId, subject: "project", limit: 1)` and `search(projectId, subjectPrefix: "set:", limit: 1)`, each `count`: nothing but step 4 writes there before `seeded:` | Step 4 again, leaving out the `record_batch` where either count is above 0. The Overview and contact verbs find before they add. `left off:` lines already there are kept, never written twice |
 | `seeded:`, no `upload done:` | the upload's checks below, in order | The first check below that is not done, then drawing-upload on from there |
-| `upload done:`, no `orient dispatch:` | none | project-setup step 6: start `learn-project` with its SKILL.md under `<plugin root>/skills/`, opened and followed, |
-| `orient dispatch:`, no `oriented:` and no `refused:` after it, the summary file there | `rg --files` for the summary | Read the summary and journal it as learn-project's point 5 says, then project-setup step 6 decides how the chain goes on |
-| `orient dispatch:`, no `oriented:` and no `refused:` after it, no summary file | `rg --files` for the summary | Live: wait as below and look again, up to 3 hours, and take the summary once it is there. Taken over, or past 3 hours: dispatch again. A second run fills only empty fields and adds only missing packages. A call on a `refused:` line is never sent again |
+| `upload done:`, no `orient dispatch:` | none | project-setup step 6: start `learn-project` with Codex's way of starting a skill (or its SKILL.md under `<plugin root>/skills/`, opened and followed) |
+| `orient dispatch:`, no `oriented:` and no `refused:` after it, the summary file there | a file search for the summary | Read the summary and journal it as learn-project's point 5 says, then project-setup step 6 decides how the chain goes on |
+| `orient dispatch:`, no `oriented:` and no `refused:` after it, no summary file | a file search for the summary | Live: wait as below and look again, up to 3 hours, and take the summary once it is there. Taken over, or past 3 hours: dispatch again. A second run fills only empty fields and adds only missing packages. A call on a `refused:` line is never sent again |
 | `oriented:` or `refused:`, no `report given:` | none | project-setup step 7. Its counts come from the record; the facts left off come from the `left off:` lines |
-| `report given:`, no `scope run:` | none | Start `scope-run` with its SKILL.md under `<plugin root>/skills/`, opened and followed,. Its preconditions and stage 2 read or run only what is not yet done |
+| `report given:`, no `scope run:` | none | Start `scope-run` with Codex's way of starting a skill (or its SKILL.md under `<plugin root>/skills/`, opened and followed). Its preconditions and stage 2 read or run only what is not yet done |
 | `scope run:`, its ledger without `phase: closed out` | none | scope-run's own table in its windows section, unchanged |
 | `scope run:`, its ledger with `phase: closed out`, no `ended:` | none | Append `ended:` and say nothing more |
 | `stopped:` last | none | When the estimator says go on, the operation it names |
@@ -100,7 +100,7 @@ The upload's checks, for the row `seeded:`, no `upload done:`, in this order:
    `recognize_sheets` and `extract_spec_toc` answer `alreadyActive` with the same job.
 5. The jobs ended and no `issue:` line: `list_drawing_deliveries(projectId)`, and step 5b where its
    `issue` is still null.
-6. A `dispatch:` line with no report file: `rg --files` for the report. Report there: take it.
+6. A `dispatch:` line with no report file: a file search for the report. Report there: take it.
    Live: run the wait below and look again, up to 30 minutes, then dispatch once more with `Since:`
    set to the time its `.dispatched` file holds. Taken over: dispatch once more with that `Since:`
    at once. The second miss stops as drawing-upload says.

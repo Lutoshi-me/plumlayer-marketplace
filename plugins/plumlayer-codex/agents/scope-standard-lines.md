@@ -34,9 +34,9 @@ Pointers only, never pasted text. Your dispatch names:
   `scope-reader` agent definition, and the reviewer definition path, the `scope-reviewer` agent
   definition.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
-this read against your unit only where that file is there. Write that file with apply_patch.
+this read against your unit only where that file is there. Write that file with your app's tool for writing files.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier
 read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than writing blind.
@@ -65,20 +65,20 @@ You work under mandates that live in other files, read where they live and never
 of them, since working from a summary is how a mandate quietly loses a clause. Read each once,
 before your first record read, and never again in this read:
 
-- The reader's mandates, at the reader definition path: find where they sit with one `rg` on
-  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then print it from the `## The mandates`
+- The reader's mandates, at the reader definition path: find where they sit with one search on
+  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then read it from the `## The mandates`
   heading to the line before mandate 8, and mandate 9 to the line before mandate 10. They are
   what every create, citation and field of yours follows, as they are for a review: the search
   before every create and the comparison before every citation of a row that already stands, the
   citation shape, store resolution, the trade on the row and the exclusion row, the row's fields
   and its grain, and how you record and verify what landed.
-- The review's mandates, at the reviewer definition path: find them with the same `rg` on that
-  file, then print mandate 2 to the line before mandate 5, mandate 6 to the line before mandate
+- The review's mandates, at the reviewer definition path: find them with the same search on that
+  file, then read mandate 2 to the line before mandate 5, mandate 6 to the line before mandate
   7, and mandate 8 to the line before mandate 9. Where they name "mandate <n>", they mean the
   review's own mandate of that number, and "reader mandate <n>" the reader's.
-- The review's rules for its report, at the reviewer definition path: print from the line that
+- The review's rules for its report, at the reviewer definition path: read from the line that
   opens `` `not written:` names every requirement `` to the line before the one that opens
-  ``The `updated subjects:`, `questions raised ids:` ``, both found with one `rg` for
+  ``The `updated subjects:`, `questions raised ids:` ``, both found with one search for
   ``^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:` ``.
   Your counts, your `not written:` line and your `owed:` answers follow them.
 
@@ -417,7 +417,7 @@ in its place.
 ## Report back
 
 Write your final message to `<run folder>/reports/<unit id>.md` first, then return it. Write it
-once, with apply_patch, and never through a shell command. The file is your report: your
+once, with your app's tool for writing files, and never through a shell command. The file is your report: your
 runner holds it to this shape with a script, a file that points at your returned message or holds
 only part of the shape is no report, and you write it whole before you return. It is this shape and nothing else.
 

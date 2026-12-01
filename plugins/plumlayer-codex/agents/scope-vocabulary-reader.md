@@ -44,7 +44,7 @@ Pointers only, never pasted text. Your dispatch names:
 - the run folder path, your pass brief path and the scripts path, the plugin's own scripts
   directory, which mandate 8's long lists run from.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 
@@ -1341,7 +1341,7 @@ of them is ever trimmed.
    the record that cite this page, kind by kind, and a unit whose list is short fails its check and
    is read again.
    - A LONG LIST. Where a list's entries, every column counted, come to more than 300, send its
-     codes in a file of their own. Write them with apply_patch as a table to
+     codes in a file of their own. Write them with your app's tool for writing files as a table to
      `<run folder>/batches/<unit id>-<kind>.txt`: the lines `kind <kind>`, `sheet <sheet number>`,
      `file <fileId>` and `page <pageInPdf>`, then `columns` and each column's name as this mandate
      spells it below, then `headers` and each column's header as this mandate says to write it
@@ -1354,7 +1354,7 @@ of them is ever trimmed.
      it writes `<run folder>/batches/<unit id>-<kind>.jsonl` and prints
      `entries <n> codes <m> file <path>`, or one line naming what it refused, which you put right
      in the table before you run it again. Then `request_file_uploads(projectId, filenames:
-     ["<unit id>-<kind>.jsonl"])`, write its answer whole with apply_patch to
+     ["<unit id>-<kind>.jsonl"])`, write its answer whole with your app's tool for writing files to
      `<run folder>/batches/<unit id>-<kind>.uploads.json`, and send the file with
      `sh '<scripts path>/run.sh' upload_files.py put '<that answer file>' '<run folder>/batches'`,
      which reads the signed address off the answer file, so you never type an address into a

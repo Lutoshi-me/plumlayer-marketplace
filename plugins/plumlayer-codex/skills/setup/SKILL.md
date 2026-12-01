@@ -28,7 +28,7 @@ config file in your environment. Re-run it any time to review or update.
 
 ## 1. Check for an existing profile
 
-Read `~/.plumlayer/operator.json`, the home directory written out, with one shell command that prints it. A read that
+Read `~/.plumlayer/operator.json`, the home directory written out, with your app's tool for reading files. A read that
 answers that the file does not exist means there is no profile yet.
 
 - **If it exists:** read it, show the user the current values, and take whatever they change.
@@ -66,8 +66,8 @@ if any of that is off and I'll change it."
 <!-- /user-facing -->
 Change whatever they correct and write again.
 
-Write the confirmed JSON with apply_patch to `~/.plumlayer/operator.json`, the home directory
-written out. apply_patch makes the Plumlayer folder where it is not there yet.
+Write the confirmed JSON with your app's tool for writing files to `~/.plumlayer/operator.json`, the home directory
+written out. Writing the file makes the Plumlayer folder where it is not there yet.
 
 Audience: agent. `operator.json` is read by `project-setup` and the scope workflows to pre-fill
 defaults; its values reach the user only through the plain-language summary in step 3 and the

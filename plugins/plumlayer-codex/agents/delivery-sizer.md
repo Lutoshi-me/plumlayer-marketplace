@@ -120,7 +120,7 @@ If the upload folder in your dispatch does not exist, say so on your `stopped:` 
      list, the session reads him the `package |` lines in plain words.
 7. The changes. A plan file already at the path your dispatch names, whose `plan:` line names this
    delivery, holds on its `changes:` line every change the estimator asked for before, applied or
-   not applied; read that line with one shell command that prints it before you write anything, and carry each of
+   not applied; read that line with your app's tool for reading files before you write anything, and carry each of
    those changes forward.
    Where `Change:` is not `none`, it is his newest change: where his new words reverse an earlier
    one ("re-read A-001 after all" after "leave A-001 out", "keep the carry" after "leave the carry
@@ -136,11 +136,11 @@ If the upload folder in your dispatch does not exist, say so on your `stopped:` 
 Every line you add to the plan file goes on with
 `sh '<plugin root>/scripts/run.sh' files.py append '<plan file>'`, run with your shell tool, single quoted,
 the plugin root written out, and the line in a quoted heredoc (`<<'EOF'`). Write the whole plan
-file with apply_patch.
+file with your app's tool for writing files.
 
 ## Carry mode
 
-1. Read the plan file's lines with one shell command that prints it. Where its last `status:` line is not a
+1. Read the plan file's lines with your app's tool for reading files. Where its last `status:` line is not a
    `status: approved` line, carry nothing: append `stopped: the plan file holds no approval` to it,
    return that line, and end. Where its `carry:` line reads `left out`, carry nothing: append
    `carried: none, the estimator left the carry out of the plan`, return that line, and end.

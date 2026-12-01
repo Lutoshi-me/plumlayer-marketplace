@@ -36,7 +36,7 @@ Arguments: the words this skill was started with, if any.
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-none.txt`, the home directory written out, is
-there: read it with one shell command that prints it before your first step. Its one line is the journal's path. A
+there: read it with your app's tool for reading files before your first step. Its one line is the journal's path. A
 journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
 chain, read `<plugin root>/skills/project-setup/chain.md` before your next step, append
 the journal lines it names for this skill as you go, and after a compaction pick up as its table
@@ -101,7 +101,7 @@ chain the rule runs on through the scope run: no turn ends with nothing running,
    this file names a session id, which the app fills in; where it names `none`, skip this item
    and take no journal over. Where that section finds this session on no chain, look
    for a chain an earlier session stopped, before anything else:
-   `rg`, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
+   a text search, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
    `^(folder|ended): `, `<runs root>` being `~/.plumlayer/runs` with the home directory written
    out. A journal whose `folder:` line names the folder this session started in, with no `ended:`
    line, is one an earlier session stopped; where several are, take the newest folder. Then say so
@@ -274,7 +274,7 @@ the group, once the drawings and the manual are found:
    It prints one line per file, with its page count and how Plumlayer sorts it once uploaded, and a
    total line. Read those lines and nothing else.
 3. Send one sheet checker over the drawings' cover and index, so no page lands in this
-   conversation. Write `<setup folder>/cover-pages.txt` with apply_patch, two lines in the line
+   conversation. Write `<setup folder>/cover-pages.txt` with your app's tool for writing files, two lines in the line
    shape `drawing-upload` gives a local PDF, the file being the drawing file whose name says cover,
    general or index, or else the first drawing file in name order:
 
@@ -303,8 +303,7 @@ the group, once the drawings and the manual are found:
    ```
 
    Start it as the template's first line says, its other lines its message, and say "Looking over
-   the set." Then wait for its final answer with `wait_agent`, `timeout_ms` 3600000, calling it
-   again each time it returns before that answer has arrived. Its final answer is the report. Read only the report's `files:` line, and
+   the set." Then wait for its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived. Its final answer is the report. Read only the report's `files:` line, and
    put the group to the user once it is in.
 
 <!-- user-facing -->
@@ -342,8 +341,8 @@ folder you were handed, into siblings, or into a folder you merely happen to be 
 user named a different one.
 
 **If they accept the starter file,** write the scaffold below, verbatim, to whichever file the
-client actually running this session reads: `AGENTS.md`, the file Codex reads. Never write
-`CLAUDE.md`.
+client actually running this session reads: `AGENTS.md`, unless Codex reads another file in its place. Write exactly one
+file, never two.
 <!-- user-facing -->
 Say in one line what was written and where, and that it is theirs to edit.
 <!-- /user-facing -->
@@ -379,7 +378,7 @@ explicitly requests it.
 ```
 
 **If they decline,** merge `{"instructions": {"scaffold": "declined"}}` into
-`~/.plumlayer/operator.json` with apply_patch, the home directory written out, preserving
+`~/.plumlayer/operator.json` with your app's tool for writing files, the home directory written out, preserving
 every other field already there. If the file doesn't exist
 yet, write it fresh, carrying only `instructions.scaffold` and `_meta` (version 2), so the next
 setup does not offer it again either.
@@ -593,7 +592,7 @@ manual's table of contents, and the reconciliation gate. Every gate in it applie
   projects, and that this is the project's first delivery. What follows from that is stated once,
   in `drawing-upload` step 1b, the file that owns the rule.
 - **Come back here** once it has emitted its closing report, and carry on at step 6.
-- **On a chain**, start it with its SKILL.md under `<plugin root>/skills/`, opened and followed, and the arguments `chain <journal path>; project
+- **On a chain**, start it with Codex's way of starting a skill (or its SKILL.md under `<plugin root>/skills/`, opened and followed) and the arguments `chain <journal path>; project
   <projectId>`. Its questions to the user are then only its stops; everything else it would ask
   it settles as its own "On a chain" sentences say and names in its closing report.
 
@@ -614,7 +613,7 @@ path: step 3 created the project and step 5 read the set in. If either check fai
 summary's `stopped:` line names it, and that is a real finding out of step 5, not a precondition
 to wave through.
 
-On a chain, start it with its SKILL.md under `<plugin root>/skills/`, opened and followed, and the same arguments as step 5. Its summary decides how
+On a chain, start it with Codex's way of starting a skill (or its SKILL.md under `<plugin root>/skills/`, opened and followed) and the same arguments as step 5. Its summary decides how
 the chain goes on: a `stopped:` line, or a step not tried because a write's count did not match, is
 a stop as `chain.md` says, with no `oriented:` line; a step refused goes on, one `refused:` line
 for each refused call, and the closing report names each; otherwise `oriented:` goes on and so does
@@ -694,7 +693,7 @@ rather than restating it from what an earlier step said:
 <!-- /user-facing -->
 
 On a chain, append `bid: <yes and the reason above, or no>` and `report given: <time>` to the
-journal, then start `scope-run` with its SKILL.md under `<plugin root>/skills/`, opened and followed, and the arguments `chain <journal path>;
+journal, then start `scope-run` with Codex's way of starting a skill (or its SKILL.md under `<plugin root>/skills/`, opened and followed) and the arguments `chain <journal path>;
 project <projectId>`, in the same response as the report: the report is never the last thing
 said in a turn on a chain.
 

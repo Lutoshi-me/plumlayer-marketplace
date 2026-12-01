@@ -72,7 +72,7 @@ Arguments: the words this skill was started with, if any.
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-none.txt`, the home directory written out, is
-there: read it with one shell command that prints it before your first step. Its one line is the journal's path. A
+there: read it with your app's tool for reading files before your first step. Its one line is the journal's path. A
 journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
 chain, read `<plugin root>/skills/project-setup/chain.md` before your next step, append
 the journal lines it names for this skill as you go, and after a compaction pick up as its table
@@ -167,8 +167,7 @@ before it returns (Audience: agent). It is never committed to any repo, never up
 recorded as project entries.
 
 A dispatch starts one helper: the template's first line says how, and its other lines are the
-helper's message. Wait for the helper's final answer with `wait_agent`, `timeout_ms` 3600000,
-calling it again each time it returns before that answer has arrived; the final answer is the
+helper's message. Wait for the helper's final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived; the final answer is the
 unit's report. Page units go one at a time: dispatch a unit, wait for its report, read it and
 dispatch the next. Where you tell the user where one of this skill's jobs stands while a unit
 runs, such as a manual's contents read that filing started while the drawings were recognized,
@@ -201,7 +200,7 @@ with `sh '<plugin root>/scripts/run.sh' files.py time '<report path>.dispatched'
 your shell tool, single quoted. Where a unit's report did not arrive in the message, its report file is the
 report: open that file rather than dispatching the unit again. Where the file is absent too,
 dispatch that unit once more, against the live record, with `Since:` set to the time its
-`.dispatched` file holds, read with one shell command that prints it: the first copy's
+`.dispatched` file holds, read with your app's tool for reading files: the first copy's
 writes may already have landed, and the second copy counts them off the record as its own, so its
 report carries the whole unit. A second miss stops the run here, reported with the pages it covered.
 
@@ -376,7 +375,7 @@ calls of at most 250:
    bucket, token, signedUrl}` per file, in the order you sent the filenames. All or nothing: a
    failed call returns nothing and nothing was uploaded, so send it again. The server creates every
    `fileId` and storage path; you never supply either.
-2. Write the returned answer whole with apply_patch to the upload folder once, `uploads-1.json`
+2. Write the returned answer whole with your app's tool for writing files to the upload folder once, `uploads-1.json`
    for the first call and `uploads-2.json` for the next, then PUT every file's bytes with one run
    of the plugin's upload script, which reads each `filename` and `signedUrl` back out of that
    file, so no signed URL is ever retyped by hand per file. Run it with your shell tool, single
@@ -584,7 +583,7 @@ run, not left for later.
 1. **Check for an earlier run's entries first.** The server's idempotency covers the entries the
    recognition pass recorded, not the ones an agent authored, and an earlier run may have been on
    another machine, so the upload folder alone never answers it. Before this run dispatches any
-   unit for this delivery, look in the upload folder's `reports/` with `rg --files`, pattern
+   unit for this delivery, look in the upload folder's `reports/` with a file search, pattern
    `*.md`, path that folder:
    any report already there that this run did not dispatch is an earlier run's (a cover read the
    cloud-resident entry sent for a delivery's label or date is this run's own). Then
@@ -844,7 +843,7 @@ manual. Catching a set-level mismatch here keeps it from poisoning every read th
    pages file with the reason `unnamed`, in the line shape "Who reads the pages" gives, and
    dispatch pages units over it before you record, twelve lines to a unit as step 6 batches them. Once you have shown the report, write
    the time with `sh '<plugin root>/scripts/run.sh' files.py time '<upload folder>/asked-before.txt'`
-   and read it back with one shell command that prints it; step 9b passes it on as `Asked before:`. Where a
+   and read it back with your app's tool for reading files; step 9b passes it on as `Asked before:`. Where a
    prior delivery existed, take the two counts step 9a reads next: the `count` of
    `search(projectId, subjectPrefix: "scopeItem:", limit: 1)`, and the `openCount` of
    `list_questions(projectId, limit: 0)`. Then call

@@ -16,6 +16,11 @@ gives. These checks hold that:
                       carries a `Rules:` line naming that agent's file and that line, so an app that
                       does not load the plugin's agent files still hands each helper its rules;
                       a block with a `Project:` line is a dispatch and must open with a start fill-in
+  default-fills       every fill-in the source uses has a default under `fills/` in plain words any
+                      app can follow, naming no app and no app's own tool, except the three every
+                      app gives (its name, its version command, its oldest version); every fill
+                      file is used; no app repeats a default word for word, so an app's folder
+                      holds only what that app does differently
 
 Bound: text only. These prove what the shipped text says, not what a running app does with it.
 """
@@ -35,6 +40,12 @@ CLAUDE_ONLY_RE = re.compile(
     r"\bAgent call|\$ARGUMENTS|`plumlayer:[a-z]|/mcp\b|mcp__plugin|\bBash\b|\bclaude\s+--|"
     r"`offset` set to|`pages`\s+parameter"
 )
+# Words only one app's own tools carry, beyond Claude Code's: a default naming one is no default.
+APP_TOOL_RE = re.compile(
+    r"spawn_agent|wait_agent|fork_turns|apply_patch|request_user_input|exec_command|`rg\b|\bcodex\b|\bclaude\b",
+    re.IGNORECASE)
+# A fill-in's name, whatever its value holds, a `{value}` passed on included.
+TOKEN_NAME_RE = re.compile(r"\{\{([a-z][a-z0-9-]*)")
 START_RE = re.compile(r"\{\{start(?::([a-z-]+)|-window-reader|-general)\}\}")
 RULES_LINE = "Plumlayer helper rules: {name}."
 CODEX_PACKAGE = ("plugins", "plumlayer-codex")
@@ -80,6 +91,74 @@ def build_errors(root: Path) -> list[str]:
         return errors
     except build.BuildError as e:
         return [f"build stopped: {e}"]
+
+
+def default_fill_errors(root: Path) -> tuple[list[str], int, dict[str, int]]:
+    """What breaks the defaults' rules, the count of defaults, and how many fill files each app keeps."""
+    build = _build(root)
+    errors = []
+    shared = build.defaults()
+    apps = {app: build.own_fills(app) for app, _config in build._apps()}
+    # Used means reached from the rules: a fill-in the source names, then each one a reached fill's
+    # text names, in the defaults or any app's own words. Two fills naming only each other are not.
+    in_rows = set()
+    frontier = set()
+    for path in _md(root / "src"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            names = set(TOKEN_NAME_RE.findall(line))
+            frontier |= names
+            if line.lstrip().startswith("|"):
+                in_rows |= names
+    used = set()
+    while frontier:
+        name = frontier.pop()
+        if name in used:
+            continue
+        used.add(name)
+        for fills in (shared, *apps.values()):
+            frontier |= set(TOKEN_NAME_RE.findall(fills.get(name, ""))) - used
+    for name in sorted(used - set(shared) - set(build.REQUIRED_FILLS)):
+        errors.append(f"{{{{{name}}}}} has no default under fills/")
+    for name in build.REQUIRED_FILLS:
+        if name in shared:
+            errors.append(f"fills/{name}.md: every app gives its own {name}, so it has no default")
+    app_names = {fills.get("app", "").strip().lower() for fills in apps.values()} - {""}
+    for name, text in sorted(shared.items()):
+        hits = [m.group(0) for m in CLAUDE_ONLY_RE.finditer(text)] + [m.group(0) for m in APP_TOOL_RE.finditer(text)]
+        hits += [n for n in app_names if n in text.lower()]
+        if hits:
+            errors.append(f"fills/{name}.md names {sorted(set(hits))}, which only one app carries")
+    # A fill-in inside a table row has to stay on that row once every fill-in inside it is filled in,
+    # for each app and for an app that gives only the three required fill-ins.
+    bare = {**shared, **{name: name for name in build.REQUIRED_FILLS}}
+    sets = [("the defaults", bare)]
+    for app in sorted(apps):
+        try:
+            sets.append((app, build._fills(app)))
+        except build.BuildError as e:
+            errors.append(str(e))
+    for label, fills in sets:
+        for name in sorted(in_rows & set(fills)):
+            value = "x" if "{value}" in fills[name] else None
+            try:
+                text = build._fill_text(name, value, fills, label, "table row")
+            except build.BuildError as e:
+                errors.append(str(e))
+                continue
+            if "\n" in text:
+                errors.append(f"{{{{{name}}}}} runs over more than one line for {label}, and a table row uses it")
+    for app, fills in sorted(apps.items()):
+        for name in build.REQUIRED_FILLS:
+            if name not in fills:
+                errors.append(f"apps/{app}/fills/ gives no {name}")
+        for name, text in sorted(fills.items()):
+            if name not in used:
+                errors.append(f"apps/{app}/fills/{name}.md is used nowhere")
+            elif shared.get(name) == text:
+                errors.append(f"apps/{app}/fills/{name}.md repeats the default word for word")
+    for name in sorted(set(shared) - used):
+        errors.append(f"fills/{name}.md is used nowhere")
+    return errors, len(shared), {app: len(fills) for app, fills in apps.items()}
 
 
 def rules_line_errors(texts: dict[str, str], agents: dict[str, str]) -> list[str]:
@@ -131,11 +210,21 @@ def check_apps(plugin_path: Path, root: Path, result_cls) -> list:
     ))
 
     src = root / "src"
-    hits = _hits(_md(src), root) + _hits(_md(root / "apps" / "codex" / "fills"), root)
+    hits = (_hits(_md(src), root) + _hits(_md(root / "fills"), root)
+            + _hits(_md(root / "apps" / "codex" / "fills"), root))
     results.append(result_cls(
         "app-neutral-source", not hits,
         "; ".join(hits[:12]) if hits else
-        f"{len(_md(src))} source rule files and Codex's fills name no step only Claude Code can take",
+        f"{len(_md(src))} source rule files, the default fills and Codex's fills name no step only Claude Code "
+        f"can take",
+    ))
+
+    errors, count, kept = default_fill_errors(root)
+    results.append(result_cls(
+        "default-fills", not errors,
+        "; ".join(errors[:12]) if errors else
+        f"{count} default fills in plain words naming no app or app tool, every fill used, none repeated; "
+        + ", ".join(f"{app} gives {n}" for app, n in sorted(kept.items())),
     ))
 
     codex = root.joinpath(*CODEX_PACKAGE)
