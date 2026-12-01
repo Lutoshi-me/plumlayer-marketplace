@@ -902,8 +902,9 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   `purpose recheck the rows on <sheet number>`:
 
   ```text
-  spawn_agent: the scope-rechecker helper, fork_turns none, task_name <a new name of lowercase letters,
-  digits and underscores>
+  spawn_agent: the scope-rechecker helper, model gpt-6.2-sol, reasoning_effort medium,
+  fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+  spawn_agent refuses that model, start it with no model)
   Rules: <scripts path>/../agents/scope-rechecker.md. Where your instructions do not already carry the line
   "Plumlayer helper rules: scope-rechecker.", read that file whole, in as many reads as it takes, and follow
   it before anything else.

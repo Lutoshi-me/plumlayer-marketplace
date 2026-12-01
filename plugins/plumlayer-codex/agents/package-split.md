@@ -196,8 +196,9 @@ beside it.
      a result file while its reader runs.
 
      ```text
-     spawn_agent: the manual-reader helper, fork_turns none, task_name <a new name of lowercase letters,
-     digits and underscores>
+     spawn_agent: the manual-reader helper, model gpt-6.2-sol, reasoning_effort medium,
+     fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+     spawn_agent refuses that model, start it with no model)
      Rules: <plugin root>/agents/manual-reader.md. Where your instructions do not already carry the line
      "Plumlayer helper rules: manual-reader.", read that file whole, in as many reads as it takes, and follow
      it before anything else.

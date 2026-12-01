@@ -59,8 +59,9 @@ recorded: the scope pass that follows reads it, and you only append to it. Note 
 `sh '<plugin root>/scripts/run.sh' files.py now`, then dispatch the sizer in plan mode:
 
 ```text
-spawn_agent: the delivery-sizer helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the delivery-sizer helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/delivery-sizer.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: delivery-sizer.", read that file whole, in as many reads as it takes, and follow
 it before anything else.

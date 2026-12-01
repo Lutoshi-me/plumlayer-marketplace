@@ -73,8 +73,9 @@ the home directory written out: the folder `scope-run` uses, named for the proje
 the project's name, so two projects of one name never write over each other's packet or summary.
 
 ```text
-spawn_agent: the orientation helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the orientation helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/orientation.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: orientation.", read that file whole, in as many reads as it takes, and follow
 it before anything else.

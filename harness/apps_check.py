@@ -11,6 +11,8 @@ gives. These checks hold that:
   app-neutral-source  no rule under `src/` names a step only Claude Code can take; those words
                       live in `apps/claude-code/fills/` and reach Claude Code's package alone
   codex-package       the same scan over Codex's built package and its fill files
+  codex-helper-models every start of a helper in Codex's package names the model `helper models`
+                      in `apps/codex/app.json` gives that helper
   helper-rules-line   every agent file opens its body with `Plumlayer helper rules: <name>.`, and
                       every dispatch template in the source starts its helper through a fill-in and
                       carries a `Rules:` line naming that agent's file and that line, so an app that
@@ -199,6 +201,30 @@ def rules_line_errors(texts: dict[str, str], agents: dict[str, str]) -> list[str
     return errors
 
 
+def helper_model_errors(texts: dict[str, str], models: dict[str, str]) -> list[str]:
+    """Each start of a helper in Codex's package that names no model, or another helper's, and a
+    count of starts too low to be the whole package."""
+    errors = []
+    starts = 0
+    for label, text in texts.items():
+        for m in re.finditer(r"spawn_agent: (?:the (\S+|<[^>]*>) helper|a fresh general helper),\s*(.*?),\s*fork_turns",
+                             text, flags=re.S):
+            starts += 1
+            helper = m.group(1) or "general"
+            if helper.startswith("<"):
+                # The window reader is a vocabulary reader or a sheet reader, and both run on one model.
+                helper = "scope-reader"
+            words = " ".join(m.group(2).split())
+            if models.get(helper) != words:
+                errors.append(f"{label}: the {helper} helper starts on {words!r}, not its own {models.get(helper)!r}")
+    spawns = sum(text.count("spawn_agent: ") for text in texts.values())
+    if starts != spawns:
+        errors.append(f"{spawns - starts} of {spawns} helper starts in Codex's package name no model")
+    if starts < 15:
+        errors.append(f"only {starts} helper starts in Codex's package name a model, where 15 or more do")
+    return errors
+
+
 def check_apps(plugin_path: Path, root: Path, result_cls) -> list:
     results = []
 
@@ -233,6 +259,31 @@ def check_apps(plugin_path: Path, root: Path, result_cls) -> list:
         "codex-package", not codex_hits,
         "; ".join(codex_hits[:12]) if codex_hits else
         f"{len(_md(codex))} rule files in Codex's package name no step only Claude Code can take",
+    ))
+
+    # Every helper Codex starts runs on the model app.json gives it. The build refuses a helper
+    # with none; this reads each start's words in the built package.
+    models = _build(root).helper_models("codex") or {}
+    codex_texts = ({p.relative_to(codex).as_posix(): p.read_text(encoding="utf-8").replace("\r\n", "\n")
+                    for p in _md(codex)} if codex.is_dir() else {})
+    errors = helper_model_errors(codex_texts, models) if codex_texts else ["plugins/plumlayer-codex is not built"]
+    # The check must refuse a start with its model taken out and one on another helper's model.
+    strong = "the question-checker helper, " + models.get("question-checker", "") + ","
+    key = next((k for k, v in codex_texts.items() if strong in v), None)
+    if key is None:
+        errors.append("no start of the question-checker helper names its model, so the breaks did not apply")
+    else:
+        bare = {**codex_texts, key: codex_texts[key].replace(strong, "the question-checker helper,", 1)}
+        swapped = {**codex_texts, key: codex_texts[key].replace(
+            strong, "the question-checker helper, " + models["scope-reader"] + ",", 1)}
+        refused = sum(bool(helper_model_errors(t, models)) for t in (bare, swapped))
+        if refused != 2:
+            errors.append(f"only {refused} of 2 breaks refused")
+    results.append(result_cls(
+        "codex-helper-models", not errors,
+        "; ".join(errors[:12]) if errors else
+        f"every helper start in Codex's package names the model apps/codex/app.json gives that helper "
+        f"({len(models)} helpers), 2 of 2 breaks refused; bound: text only",
     ))
 
     texts = {p.relative_to(src).as_posix(): p.read_text(encoding="utf-8").replace("\r\n", "\n") for p in _md(src)}

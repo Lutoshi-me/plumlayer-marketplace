@@ -729,8 +729,9 @@ call the draft named as refused added, so neither agent sends one of them again.
 dispatch's first line says, its other lines its message, then wait for its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived. Wait with `wait_agent` and nothing else.
 
 ```text
-spawn_agent: the package-split helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the package-split helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/package-split.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: package-split.", read that file whole, in as many reads as it takes, and follow
 it before anything else.

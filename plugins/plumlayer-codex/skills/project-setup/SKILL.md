@@ -286,8 +286,9 @@ the group, once the drawings and the manual are found:
    Then dispatch it:
 
    ```text
-   spawn_agent: the sheet-checker helper, fork_turns none, task_name <a new name of lowercase letters,
-   digits and underscores>
+   spawn_agent: the sheet-checker helper, model gpt-6.2-sol, reasoning_effort medium,
+   fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+   spawn_agent refuses that model, start it with no model)
    Rules: <plugin root>/agents/sheet-checker.md. Where your instructions do not already carry the line
    "Plumlayer helper rules: sheet-checker.", read that file whole, in as many reads as it takes, and follow
    it before anything else.

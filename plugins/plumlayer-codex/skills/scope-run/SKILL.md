@@ -1458,8 +1458,9 @@ lines.
    `<run folder>/grid/`, and returns one line. Read that line and nothing else.
 
    ```text
-   spawn_agent: a fresh general helper, fork_turns none, task_name <a new name of lowercase letters,
-   digits and underscores>
+   spawn_agent: a fresh general helper, model gpt-6.2-sol, reasoning_effort medium,
+   fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+   spawn_agent refuses that model, start it with no model)
    Fetch the sheet grid for project <projectId> to disk. This is your whole job. Do nothing else,
    and end when it is done.
 
@@ -1647,9 +1648,9 @@ nothing else:
    section finds the runner by its file. A runner whose final message says its file was already
    there started nothing: append its `back` line and start it again with a new stamp. When a pass hands back,
    step 3 takes its count, records it and lists again, and you start what that last listing names. The
-   listing holds you to six at once in every window, and in Codex to at most half as many as its `agents.max_threads` setting allows
-   helpers at once (three where it is not set; start the next listed pass as each hands back),
-   since Codex counts every helper and each pass runs a runner and its reader or reviewer. It holds a discipline's
+   listing holds you to six at once in every window, and in Codex to at most half the helpers its concurrency slots leave besides you (its
+   instructions name the slots, counting you; start the next listed pass as each hands back), since
+   Codex counts every helper and each pass runs a runner and its reader or reviewer. It holds a discipline's
    later kinds of sheet until the passes holding its earlier ones finish, so the sheet that should create a row
    is the first to see its work. You never pick a pass yourself, and you wait by ending the turn, as
    the windows section says. A pass the listing names is started whole even
@@ -2130,8 +2131,9 @@ again what was skipped says in its step 2, and closes out again.
    once each, and every id it prints is a name off a copy.
 
    ```text
-   spawn_agent: a fresh general helper, fork_turns none, task_name <a new name of lowercase letters,
-   digits and underscores>
+   spawn_agent: a fresh general helper, model gpt-6.2-sol, reasoning_effort medium,
+   fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+   spawn_agent refuses that model, start it with no model)
    Copy the closing report's lookups for project <projectId> to disk. This is your whole job. Do
    nothing else, and end when it is done.
 
@@ -2284,8 +2286,9 @@ once, only when it finds orientation needs to run.
 **Runner dispatch** (the lead writes this, once per pass and once per window boundary):
 
 ```text
-spawn_agent: the scope-round-runner helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-round-runner helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/scope-round-runner.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
 it before anything else.
@@ -2310,8 +2313,9 @@ with mode `recheck` where the fold report carries a `deleted:` line, before wind
 a pass whose delivery was rechecked and at stage 8):
 
 ```text
-spawn_agent: the scope-package-folder helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-package-folder helper, model gpt-6.2-astra, reasoning_effort high,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/scope-package-folder.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-package-folder.", read that file whole, in as many reads as it takes, and follow
 it before anything else.
@@ -2339,7 +2343,8 @@ report: <run folder>/reports/fold.md
 
 ```text
 spawn_agent: the <scope-vocabulary-reader in window 1, scope-reader in window 2> helper,
-fork_turns none, task_name <a new name of lowercase letters, digits and underscores>
+model gpt-6.2-sol, reasoning_effort medium, fork_turns none, task_name <a new name of lowercase letters, digits and
+underscores> (where spawn_agent refuses that model, start it with no model)
 Rules: <scripts path>/../agents/<scope-vocabulary-reader in window 1, scope-reader in window 2>.md,
 written out in full. Where your instructions do not already carry the line "Plumlayer helper rules:
 <that same name>.", read that file whole, in as many reads as it takes, and follow it before
@@ -2364,8 +2369,9 @@ line ends with `, repeated lines read in set <version>`, and `not read` on every
 **Reviewer dispatch** (the runner writes this, once per review unit, in window 3):
 
 ```text
-spawn_agent: the scope-reviewer helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-reviewer helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <scripts path>/../agents/scope-reviewer.md, written out in full.
 Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-reviewer.", read that file whole, in as many reads as it takes, and follow
@@ -2389,8 +2395,9 @@ runs.
 `Reads:` lines copied off the unit line, `After: none` for a package's first part):
 
 ```text
-spawn_agent: the scope-manual-reader helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-manual-reader helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <scripts path>/../agents/scope-manual-reader.md, written out in full.
 Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-manual-reader.", read that file whole, in as many reads as it takes, and follow
@@ -2416,8 +2423,9 @@ carried over in `<run folder>/carry/<the unit after After>.md`.
 carries `, standard lines after `):
 
 ```text
-spawn_agent: the scope-standard-lines helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-standard-lines helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <scripts path>/../agents/scope-standard-lines.md, written out in full.
 Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-standard-lines.", read that file whole, in as many reads as it takes, and follow

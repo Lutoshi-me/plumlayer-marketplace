@@ -16,5 +16,22 @@
     "scope-standard-lines": "",
     "scope-vocabulary-reader": "",
     "sheet-checker": ""
+  },
+  "helper models": {
+    "delivery-sizer": "model gpt-6.2-sol, reasoning_effort medium",
+    "manual-reader": "model gpt-6.2-sol, reasoning_effort medium",
+    "orientation": "model gpt-6.2-sol, reasoning_effort medium",
+    "package-split": "model gpt-6.2-sol, reasoning_effort medium",
+    "question-checker": "model gpt-6.2-astra, reasoning_effort high",
+    "scope-manual-reader": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-package-folder": "model gpt-6.2-astra, reasoning_effort high",
+    "scope-reader": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-rechecker": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-reviewer": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-round-runner": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-standard-lines": "model gpt-6.2-sol, reasoning_effort medium",
+    "scope-vocabulary-reader": "model gpt-6.2-sol, reasoning_effort medium",
+    "sheet-checker": "model gpt-6.2-sol, reasoning_effort medium",
+    "general": "model gpt-6.2-sol, reasoning_effort medium"
   }
 }

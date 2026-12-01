@@ -71,8 +71,9 @@ and take their reports, and name in the closing report each unit's lines and whi
 twice.
 
 ```text
-spawn_agent: the question-checker helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the question-checker helper, model gpt-6.2-astra, reasoning_effort high,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/question-checker.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: question-checker.", read that file whole, in as many reads as it takes, and follow
 it before anything else.

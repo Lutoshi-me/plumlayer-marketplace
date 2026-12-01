@@ -26,6 +26,12 @@ you installed Plumlayer.
 
 ## Setup: Codex
 
+To run Plumlayer from Codex on your own ChatGPT plan, follow [Set up Plumlayer in Codex](SETUP-CODEX.md).
+It covers installing Codex, turning off model training, Git on Windows, adding the plugin, signing in
+to Plumlayer, the two Codex settings a scope list run needs, and which model each helper runs on.
+
+The rest of this section is for working on the plugin from a local checkout.
+
 Codex uses the repo-local marketplace file at `.agents/plugins/marketplace.json` and the
 Codex plugin manifest at `plugins/plumlayer-codex/.codex-plugin/plugin.json`. Codex installs its
 own package, `plugins/plumlayer-codex`, built from the same source as Claude Code's (see
@@ -177,7 +183,10 @@ fails on any file a package holds that the source does not build.
 Each app's folder under `apps/` holds what differs between apps, and nothing else:
 
 - `apps/<app>/app.json`: where the app's package goes, and each agent's settings lines for that app
-  (its model and tool list), which the build adds to the agent's frontmatter.
+  (its model and tool list), which the build adds to the agent's frontmatter. An app that names a
+  helper's model where the lead starts it, as Codex does, gives `helper models` instead: the words
+  for each helper's model and reasoning effort, one for every agent and one for `general`, which its
+  start fill-ins carry as `{model}` or `{model:<helper>}`.
 - `apps/<app>/files/`: the app's configuration, copied into its package as it is: its manifest, its
   server connection, and for Claude Code its hooks.
 - `apps/<app>/fills/`: the app's own words for a fill-in, only where the app works differently.
@@ -213,6 +222,7 @@ the line a helper that already holds its rules finds, so it does not read them t
 ```
 .claude-plugin/marketplace.json     # Claude marketplace manifest (lists the plugin)
 .agents/plugins/marketplace.json    # Codex marketplace manifest (lists Codex's package)
+SETUP-CODEX.md                      # the setup page for running Plumlayer from Codex
 VERSION                             # the plugin's version, written into every manifest by the build
 build.py                            # writes each app's package from src/ and apps/
 docs/                               # authoring contracts for this repo's shipped text

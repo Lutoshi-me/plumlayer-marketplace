@@ -41,8 +41,9 @@ rows-before`. Read its one line and nothing else. Start it as the template's fir
 line says, its other lines its message. Wait for the helper's final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived.
 
 ```text
-spawn_agent: a fresh general helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: a fresh general helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Copy the recheck's rows for project <projectId> to disk. This is your whole job. Do nothing else,
 and end when it is done.
 Rows to: <rows-before or rows-after>.
@@ -88,8 +89,9 @@ back, which reads 0 under each since the recheck creates nothing, and `lead_pass
 folder>/ledger.md' r <pass id>`. The runner dispatch:
 
 ```text
-spawn_agent: the scope-round-runner helper, fork_turns none, task_name <a new name of lowercase letters,
-digits and underscores>
+spawn_agent: the scope-round-runner helper, model gpt-6.2-sol, reasoning_effort medium,
+fork_turns none, task_name <a new name of lowercase letters, digits and underscores> (where
+spawn_agent refuses that model, start it with no model)
 Rules: <plugin root>/agents/scope-round-runner.md. Where your instructions do not already carry the line
 "Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
 it before anything else.

@@ -26,6 +26,11 @@ line after it; one alone on an indented line indents each of its own lines the s
 take the line ending of the file they go into. A fill-in the app has no file for stops the build,
 and so does a `{{` left in any package.
 
+Where an app's start of a helper names the model that helper runs on, its fill's text carries
+`{model}` (the helper its value names) or `{model:<helper>}`, and `app.json` gives the words for each
+under `helper models`, one for every agent and one for `general`, the helper started with no rules
+file of its own. An app whose helpers start on models its agent files name gives no `helper models`.
+
 An agent file under `src/agents/` carries `name` and `description` in its frontmatter, the
 same for every app. The build adds the lines `app.json` gives that agent under `agent settings`
 (its model and tool list) at the end of the frontmatter, so a package differs from another only in
@@ -65,6 +70,11 @@ SKIPPED_PARTS = {"__pycache__"}
 SKIPPED_SUFFIXES = {".pyc"}
 
 TOKEN_RE = re.compile(r"\{\{([a-z][a-z0-9-]*)(?::([^{}\n]+?))?\}\}")
+# A helper's model in a fill's text: `{model}` for the helper the fill-in's value names, or
+# `{model:<helper>}` for a named one, filled from the app's `helper models` in its `app.json`.
+MODEL_RE = re.compile(r"\{model(?::([a-z][a-z0-9-]*))?\}")
+# The helper models key for a helper started with no rules file of its own.
+GENERAL_HELPER = "general"
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 
@@ -90,6 +100,15 @@ def _apps() -> list[tuple[str, dict]]:
     if not found:
         raise BuildError("apps/ holds no app")
     return found
+
+
+def helper_models(app: str) -> dict[str, str] | None:
+    """The app's words naming each helper's model, by helper, or None where it gives no
+    `helper models` at all."""
+    path = APPS / app / "app.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8")).get("helper models")
 
 
 def _read_fills(folder: Path) -> dict[str, str]:
@@ -132,6 +151,18 @@ def _fill_text(name: str, value: str | None, fills: dict[str, str], app: str, wh
         fill = fill.replace("{value}", value)
     elif "{value}" in fill:
         raise BuildError(f"{where}: fill-in {name} needs a value, as {{{{{name}:<value>}}}}")
+    if MODEL_RE.search(fill):
+        models = helper_models(app) or {}
+
+        def model(match: re.Match) -> str:
+            helper = match.group(1) or value
+            if helper is None:
+                raise BuildError(f"{where}: fill-in {name} names {{model}} and is given no helper")
+            if helper not in models:
+                raise BuildError(f"{where}: apps/{app}/app.json gives no helper model for {helper}")
+            return models[helper]
+
+        fill = MODEL_RE.sub(model, fill)
     if TOKEN_RE.search(fill):
         if depth >= FILL_DEPTH:
             raise BuildError(f"{where}: fill-in {name} sits more than {FILL_DEPTH} deep in other fill-ins")
@@ -229,6 +260,18 @@ def package(app: str, config: dict, version: str) -> dict[str, bytes]:
     extra = set(settings) - agents_seen
     if extra:
         raise BuildError(f"apps/{app}/app.json gives settings for agents the source has not: {sorted(extra)}")
+    models = helper_models(app)
+    if models is not None:
+        # An app that names helpers' models names one for every helper, and only for helpers.
+        empty = sorted(helper for helper, words in models.items() if not str(words).strip())
+        if empty:
+            raise BuildError(f"apps/{app}/app.json gives an empty helper model for {empty}")
+        unknown = set(models) - agents_seen - {GENERAL_HELPER}
+        if unknown:
+            raise BuildError(f"apps/{app}/app.json gives helper models for helpers the source has not: {sorted(unknown)}")
+        missing = (agents_seen | {GENERAL_HELPER}) - set(models)
+        if missing:
+            raise BuildError(f"apps/{app}/app.json gives no helper model for {sorted(missing)}")
     files = APPS / app / "files"
     for path in _files(files):
         rel = path.relative_to(files).as_posix()
