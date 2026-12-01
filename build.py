@@ -1,0 +1,263 @@
+"""
+build.py: write one plugin package per app from the one source.
+
+    python build.py            write every app's package
+    python build.py --check    write nothing; exit 1 naming each file a package lacks, carries
+                               extra, or holds differently from what the source builds
+
+Every skill, agent rule and helper program is written once, under `src/`, the same for every
+app. Each app is one folder under `apps/`:
+
+    apps/<app>/app.json   where its package goes, and each agent's settings lines for that app
+    apps/<app>/files/     its configuration, copied into the package as it is (its manifest, its
+                          server connection, and for Claude Code its hooks)
+    apps/<app>/fills/     one file per fill-in: the words a rule needs that differ between apps,
+                          such as the app's name or how it starts a helper
+
+A fill-in is written in the source as `{{name}}`, or `{{name:value}}` where the fill's text
+carries `{value}`. The build puts that app's `fills/<name>.md` in its place, less the file's last
+newline. A fill-in alone on its line whose text is empty takes the line with it. A fill-in the app
+has no file for stops the build, and so does a `{{` left in any package.
+
+An agent file under `src/agents/` carries `name` and `description` in its frontmatter, the
+same for every app. The build adds the lines `app.json` gives that agent under `agent settings`
+(its model and tool list) at the end of the frontmatter, so a package differs from another only in
+its configuration and its fill-ins.
+
+`VERSION` holds the plugin's version. The build writes it into every manifest it copies that
+carries a `version` field, and into both version fields of `.claude-plugin/marketplace.json`.
+
+Standard library only. The build runs on the computer that releases the plugin, never on an
+estimator's.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SOURCE = ROOT / "src"
+APPS = ROOT / "apps"
+VERSION_FILE = ROOT / "VERSION"
+MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
+
+# Files a fill-in is expanded in: the skills and agent rules. A helper program is copied byte for
+# byte, since its own braces are code; it reads which app it runs in off the package manifest.
+TEXT_SUFFIXES = {".md"}
+# Never copied into a package.
+SKIPPED_PARTS = {"__pycache__"}
+SKIPPED_SUFFIXES = {".pyc"}
+
+TOKEN_RE = re.compile(r"\{\{([a-z][a-z0-9-]*)(?::([^{}\n]+?))?\}\}")
+VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+
+
+class BuildError(Exception):
+    pass
+
+
+def _version() -> str:
+    version = VERSION_FILE.read_bytes().decode("utf-8").strip()
+    if not VERSION_RE.match(version):
+        raise BuildError(f"VERSION reads {version!r}, which is no X.Y.Z version")
+    return version
+
+
+def _apps() -> list[tuple[str, dict]]:
+    found = []
+    for folder in sorted(p for p in APPS.iterdir() if p.is_dir()):
+        config = json.loads((folder / "app.json").read_text(encoding="utf-8"))
+        for key in ("package", "agent settings"):
+            if key not in config:
+                raise BuildError(f"apps/{folder.name}/app.json has no {key!r}")
+        found.append((folder.name, config))
+    if not found:
+        raise BuildError("apps/ holds no app")
+    return found
+
+
+def _fills(app: str) -> dict[str, str]:
+    fills = {}
+    for path in sorted((APPS / app / "fills").glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        fills[path.stem] = text[:-1] if text.endswith("\n") else text
+    return fills
+
+
+def expand(text: str, fills: dict[str, str], app: str, where: str) -> str:
+    """The text with each fill-in replaced by the app's words for it."""
+
+    def one(match: re.Match) -> str:
+        name, value = match.group(1), match.group(2)
+        if name not in fills:
+            raise BuildError(f"{where}: fill-in {{{{{name}}}}} has no apps/{app}/fills/{name}.md")
+        fill = fills[name]
+        if value is not None:
+            if "{value}" not in fill:
+                raise BuildError(f"{where}: fill-in {name} takes no value, and is given {value!r}")
+            fill = fill.replace("{value}", value)
+        elif "{value}" in fill:
+            raise BuildError(f"{where}: fill-in {name} needs a value, as {{{{{name}:<value>}}}}")
+        return fill.replace("\n", newline)
+
+    # A fill's own lines take the line ending of the file they go into.
+    newline = "\r\n" if "\r\n" in text else "\n"
+    out = []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        if TOKEN_RE.fullmatch(body.strip()) and one(TOKEN_RE.fullmatch(body.strip())) == "":
+            continue
+        out.append(TOKEN_RE.sub(one, line))
+    result = "".join(out)
+    if "{{" in result:
+        at = result.index("{{")
+        line = result.count("\n", 0, at) + 1
+        raise BuildError(f"{where}:{line}: a `{{{{` is left after the fill-ins: {result[at:at + 60]!r}")
+    return result
+
+
+def _agent(text: str, settings: str, where: str) -> str:
+    """An agent file with the app's settings lines added at the end of its frontmatter."""
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n") != "---":
+        raise BuildError(f"{where}: an agent file opens with its frontmatter")
+    end = next((i for i in range(1, len(lines)) if lines[i].rstrip("\r\n") == "---"), None)
+    if end is None:
+        raise BuildError(f"{where}: its frontmatter is never closed")
+    newline = "\r\n" if lines[0].endswith("\r\n") else "\n"
+    added = "".join(line + newline for line in settings.splitlines()) if settings else ""
+    return "".join(lines[:end]) + added + "".join(lines[end:])
+
+
+def _stamp(data: bytes, version: str, where: str) -> bytes:
+    """A manifest with its `version` field set to the plugin's version, its layout kept."""
+    text = data.decode("utf-8")
+    stamped, count = re.subn(r'("version"\s*:\s*)"[^"]*"', rf'\g<1>"{version}"', text)
+    if count > 1:
+        raise BuildError(f"{where}: more than one version field")
+    return stamped.encode("utf-8")
+
+
+def _files(base: Path) -> list[Path]:
+    return sorted(
+        p for p in base.rglob("*")
+        if p.is_file() and not SKIPPED_PARTS.intersection(p.parts) and p.suffix not in SKIPPED_SUFFIXES
+    )
+
+
+def package(app: str, config: dict, version: str) -> dict[str, bytes]:
+    """Every file of one app's package, by its path inside the package."""
+    fills = _fills(app)
+    out: dict[str, bytes] = {}
+    settings = config["agent settings"]
+    agents_seen = set()
+    for path in _files(SOURCE):
+        rel = path.relative_to(SOURCE).as_posix()
+        data = path.read_bytes()
+        if path.suffix in TEXT_SUFFIXES:
+            text = expand(data.decode("utf-8"), fills, app, f"src/{rel}")
+            if rel.startswith("agents/") and rel.endswith(".md"):
+                name = path.stem
+                if name not in settings:
+                    raise BuildError(f"apps/{app}/app.json gives no agent settings for {name}")
+                agents_seen.add(name)
+                text = _agent(text, settings[name], f"src/{rel}")
+            data = text.encode("utf-8")
+        out[rel] = data
+    extra = set(settings) - agents_seen
+    if extra:
+        raise BuildError(f"apps/{app}/app.json gives settings for agents the source has not: {sorted(extra)}")
+    files = APPS / app / "files"
+    for path in _files(files):
+        rel = path.relative_to(files).as_posix()
+        if rel in out:
+            raise BuildError(f"apps/{app}/files/{rel} would replace a file of the source")
+        data = path.read_bytes()
+        if path.suffix == ".json" and b'"version"' in data:
+            data = _stamp(data, version, f"apps/{app}/files/{rel}")
+        out[rel] = data
+    return out
+
+
+def marketplace(version: str) -> bytes:
+    text = MARKETPLACE.read_bytes().decode("utf-8")
+    stamped, count = re.subn(r'("version"\s*:\s*)"[^"]*"', rf'\g<1>"{version}"', text)
+    if count != 2:
+        raise BuildError(".claude-plugin/marketplace.json carries other than two version fields")
+    return stamped.encode("utf-8")
+
+
+def _on_disk(folder: Path) -> dict[str, bytes]:
+    if not folder.is_dir():
+        return {}
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in _files(folder)}
+
+
+def differences(app: str, config: dict, version: str) -> list[str]:
+    target = ROOT / config["package"]
+    built = package(app, config, version)
+    have = _on_disk(target)
+    found = []
+    for rel in sorted(set(built) | set(have)):
+        if rel not in have:
+            found.append(f"{config['package']}/{rel}: missing")
+        elif rel not in built:
+            found.append(f"{config['package']}/{rel}: not built from the source")
+        elif have[rel] != built[rel]:
+            found.append(f"{config['package']}/{rel}: differs from what the source builds")
+    return found
+
+
+def write(app: str, config: dict, version: str) -> int:
+    target = ROOT / config["package"]
+    built = package(app, config, version)
+    have = _on_disk(target)
+    for rel in set(have) - set(built):
+        (target / rel).unlink()
+    for rel, data in built.items():
+        path = target / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if have.get(rel) != data:
+            path.write_bytes(data)
+    for folder in sorted((p for p in target.rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)):
+        if not any(folder.iterdir()):
+            folder.rmdir()
+    return len(built)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Write one plugin package per app from source/.")
+    parser.add_argument("--check", action="store_true", help="write nothing; name each difference")
+    args = parser.parse_args(argv)
+    try:
+        version = _version()
+        apps = _apps()
+        if args.check:
+            found = []
+            for app, config in apps:
+                found += differences(app, config, version)
+            if MARKETPLACE.read_bytes() != marketplace(version):
+                found.append(".claude-plugin/marketplace.json: its versions are not VERSION")
+            for line in found:
+                print(line)
+            if found:
+                print(f"{len(found)} files differ from the source; run `python build.py`.")
+                return 1
+            print(f"every package matches the source at {version}")
+            return 0
+        for app, config in apps:
+            count = write(app, config, version)
+            print(f"{config['package']}: {count} files for {app}")
+        MARKETPLACE.write_bytes(marketplace(version))
+        return 0
+    except BuildError as e:
+        print(f"build stopped: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

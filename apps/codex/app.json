@@ -1,0 +1,20 @@
+{
+  "app": "Codex",
+  "package": "plugins/plumlayer-codex",
+  "agent settings": {
+    "delivery-sizer": "",
+    "manual-reader": "",
+    "orientation": "",
+    "package-split": "",
+    "question-checker": "",
+    "scope-manual-reader": "",
+    "scope-package-folder": "",
+    "scope-reader": "",
+    "scope-rechecker": "",
+    "scope-reviewer": "",
+    "scope-round-runner": "",
+    "scope-standard-lines": "",
+    "scope-vocabulary-reader": "",
+    "sheet-checker": ""
+  }
+}

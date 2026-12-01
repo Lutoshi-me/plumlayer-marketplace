@@ -1,0 +1,6 @@
+{
+  "plumlayer": {
+    "type": "http",
+    "url": "https://api.plumlayer.com/mcp"
+  }
+}
