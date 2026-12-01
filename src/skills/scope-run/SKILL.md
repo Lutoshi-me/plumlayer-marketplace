@@ -1038,7 +1038,7 @@ stops, and nothing else waits on him:
 1. **A call that could not be made.** A runner's hand-back names it on `stopped:`, a boundary
    runner, the package folder or a copy agent returns a `blocked:` line, or a call of your own
    errors. Try the same operation again yourself, up to three times over about fifteen minutes,
-   before each try running the wait mode as a foreground Bash command with a timeout of 300000
+   before each try running the wait mode {{foreground-command}} with a timeout of 300000
    milliseconds, single quoted; it returns by itself, and nothing else wakes you:
 
    ```sh
@@ -1865,7 +1865,7 @@ that was skipped has none, and a window 3 that planned no review has none:
    ```
 
    It prints every line of `reports/fold.md`, one act each under its label, and stops before
-   Bash's output limit; where its last line names what it did not print, run the command that
+   {{output-limit}}; where its last line names what it did not print, run the command that
    line gives for the rest. A run whose fold ran before the folder kept a report prints one line
    saying so, and that line is no `deleted:` line. A later write can make a package for the
    owner's own work again, so where the report carries a `deleted:` line, dispatch the folder

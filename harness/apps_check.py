@@ -14,7 +14,8 @@ gives. These checks hold that:
   helper-rules-line   every agent file opens its body with `Plumlayer helper rules: <name>.`, and
                       every dispatch template in the source starts its helper through a fill-in and
                       carries a `Rules:` line naming that agent's file and that line, so an app that
-                      does not load the plugin's agent files still hands each helper its rules
+                      does not load the plugin's agent files still hands each helper its rules;
+                      a block with a `Project:` line is a dispatch and must open with a start fill-in
 
 Bound: text only. These prove what the shipped text says, not what a running app does with it.
 """
@@ -31,7 +32,8 @@ CLAUDE_ONLY_RE = re.compile(
     r"Claude|CLAUDE_|run_in_background|subagent_type|Request interrupted|\bMonitor\b|AskUserQuestion|"
     r"\bheadless\b|tool-results|desktop app|agent id\b|idle minutes|"
     r"\b(?:Bash|Read|Write|Grep|Glob|Edit|Skill|Agent) tool\b|`(?:Read|Write|Bash|Grep|Glob|Edit)`|"
-    r"\bAgent call|\$ARGUMENTS|`plumlayer:[a-z]|/mcp\b|mcp__plugin"
+    r"\bAgent call|\$ARGUMENTS|`plumlayer:[a-z]|/mcp\b|mcp__plugin|\bBash\b|\bclaude\s+--|"
+    r"`offset` set to|`pages`\s+parameter"
 )
 START_RE = re.compile(r"\{\{start(?::([a-z-]+)|-window-reader|-general)\}\}")
 RULES_LINE = "Plumlayer helper rules: {name}."
@@ -92,7 +94,13 @@ def rules_line_errors(texts: dict[str, str], agents: dict[str, str]) -> list[str
     for label, text in texts.items():
         for block in re.findall(r"```text\n(.*?)```", text, flags=re.S):
             lines = [line.strip() for line in block.splitlines()]
-            if not lines or not START_RE.fullmatch(lines[0]):
+            if not lines:
+                continue
+            if not START_RE.fullmatch(lines[0]):
+                # Every dispatch hands its helper the project on a `Project:` line, and no other
+                # block does: a block that does is a dispatch, whatever its first line says.
+                if any(line.startswith("Project:") for line in lines):
+                    errors.append(f"{label}: a dispatch opens with {lines[0]!r}, not a start fill-in")
                 continue
             templates += 1
             m = START_RE.fullmatch(lines[0])
@@ -144,14 +152,24 @@ def check_apps(plugin_path: Path, root: Path, result_cls) -> list:
     # The check must refuse a template with its Rules line taken out and an agent with its line moved.
     key = "skills/learn-project/SKILL.md"
     broken = {**texts, key: re.sub(r"\nRules: [^\n]*orientation\.md[^`]*?(?=\nProject:)", "", texts[key], count=1)}
+    plain = {**texts, key: re.sub(r"\{\{start:orientation\}\}\nRules: [^`]*?(?=\nProject:)",
+                                  "Start the orientation helper.", texts[key], count=1)}
     moved = {**agents, "orientation": agents["orientation"].replace("Plumlayer helper rules: orientation.\n", "", 1)}
-    refused = sum(bool(rules_line_errors(t, a)) for t, a in ((broken, agents), (texts, moved)))
-    if refused != 2:
-        errors.append(f"only {refused} of 2 breaks refused")
+    refused = sum(bool(rules_line_errors(t, a)) for t, a in ((broken, agents), (texts, moved), (plain, agents)))
+    if plain[key] == texts[key]:
+        errors.append("the plain-dispatch break did not apply")
+    if refused != 3:
+        errors.append(f"only {refused} of 3 breaks refused")
+    # In Claude Code's package, every block that names a subagent type carries its Rules line.
+    for path in _md(root / "plugins" / "plumlayer"):
+        for block in re.findall(r"```text\r?\n(.*?)```", path.read_text(encoding="utf-8"), flags=re.S):
+            if re.search(r"^\s*subagent_type:", block, re.M) and not re.search(r"^\s*Rules: ", block, re.M):
+                errors.append(f"{path.relative_to(root).as_posix()}: a dispatch names a subagent type and no Rules line")
     results.append(result_cls(
         "helper-rules-line", not errors,
         "; ".join(errors[:12]) if errors else
         f"{len(agents)} agent files open with their rules line, every dispatch template in src/ starts its "
-        f"helper through a fill-in with a Rules line naming its file, 2 of 2 breaks refused; bound: text only",
+        f"helper through a fill-in with a Rules line naming its file, and so does every Claude Code dispatch, "
+        f"3 of 3 breaks refused; bound: text only",
     ))
     return results

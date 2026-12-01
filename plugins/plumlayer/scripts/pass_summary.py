@@ -972,10 +972,8 @@ def read_review(path: Path) -> dict:
         raise SummaryError(f"cannot read the review report at {path}: {e}") from e
     if text is None:
         raise SummaryError(f"the review report at {path} is not UTF-8 text")
-    # A report the check took off its loose reading is counted off the same reading.
-    labels = unit_report_script.REVIEW_LABELS
-    if len(unit_report_script.sections(text, labels)) > len(unit_report_script._sections(text, labels)):
-        text = unit_report_script.loose_text(text, labels)
+    # Counted off the same text the report check held it to.
+    text = unit_report_script.chosen_text(text, unit_report_script.WINDOW_3_KINDS)
 
     searches: int | None = None
     searches_seen = False

@@ -16386,7 +16386,9 @@ def _recheck_text_errors(texts: dict[str, str]) -> list[str]:
         lines = [l.strip() for l in dispatch if l.strip()]
         if lines[:len(_RECHECK_DISPATCH_LINES)] != list(_RECHECK_DISPATCH_LINES):
             errors.append(f"the runner's rechecker dispatch reads {lines}, not the pinned shape")
-    for line in _RECHECK_DISPATCH_LINES[2:]:
+    # The first five lines start the helper and point it at its rules file; the rest are the
+    # fields of its unit, each of which its definition names.
+    for line in _RECHECK_DISPATCH_LINES[5:]:
         field = line.split(":", 1)[0] + ":"
         if f"`{field}`" not in rechecker and field not in rechecker:
             errors.append(f"{RECHECKER} names no `{field}` its dispatch carries")

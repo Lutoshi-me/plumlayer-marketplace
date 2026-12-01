@@ -29,7 +29,7 @@ The lines, each written by the skill named, at the moment named:
 folder: <the folder setup was handed>                         project-setup, first
 session: <session id> <time>                                  project-setup, one per session that takes the chain
 asked: name "<name>" | drawings <paths> | manual <paths or none> | other files <paths used, or left> | starter file <written <path>, declined, or not offered> | scope list yes   project-setup
-client: <the line claude --version printed, or not found>     project-setup
+client: <the line codex --version printed, or not found>     project-setup
 look: <look.txt path>   cover: <cover report path, or not read> project-setup
 project: <projectId> <time>                                   project-setup, once create_project returns
 left off: <fact> | <what was given> | <why>                   project-setup step 4, one per fact

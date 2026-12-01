@@ -1,0 +1,1 @@
+Bash's output limit

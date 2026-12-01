@@ -1049,7 +1049,7 @@ stops, and nothing else waits on him:
 1. **A call that could not be made.** A runner's hand-back names it on `stopped:`, a boundary
    runner, the package folder or a copy agent returns a `blocked:` line, or a call of your own
    errors. Try the same operation again yourself, up to three times over about fifteen minutes,
-   before each try running the wait mode as a foreground Bash command with a timeout of 300000
+   before each try running the wait mode as a foreground command in your shell tool with a timeout of 300000
    milliseconds, single quoted; it returns by itself, and nothing else wakes you:
 
    ```sh
@@ -1648,8 +1648,9 @@ nothing else:
    section finds the runner by its file. A runner whose final message says its file was already
    there started nothing: append its `back` line and start it again with a new stamp. When a pass hands back,
    step 3 takes its count, records it and lists again, and you start what that last listing names. The
-   listing holds you to six at once in every window, because Codex holds how many helpers run
-   at once and each pass runs a runner and its reader or reviewer. It holds a discipline's
+   listing holds you to six at once in every window, and in Codex to at most half as many as its `agents.max_threads` setting allows
+   helpers at once (three where it is not set; start the next listed pass as each hands back),
+   since Codex counts every helper and each pass runs a runner and its reader or reviewer. It holds a discipline's
    later kinds of sheet until the passes holding its earlier ones finish, so the sheet that should create a row
    is the first to see its work. You never pick a pass yourself, and you wait by ending the turn, as
    the windows section says. A pass the listing names is started whole even
@@ -1884,7 +1885,7 @@ that was skipped has none, and a window 3 that planned no review has none:
    ```
 
    It prints every line of `reports/fold.md`, one act each under its label, and stops before
-   Bash's output limit; where its last line names what it did not print, run the command that
+   your shell tool's output limit; where its last line names what it did not print, run the command that
    line gives for the rest. A run whose fold ran before the folder kept a report prints one line
    saying so, and that line is no `deleted:` line. A later write can make a package for the
    owner's own work again, so where the report carries a `deleted:` line, dispatch the folder

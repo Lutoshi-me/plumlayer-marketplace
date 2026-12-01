@@ -126,8 +126,7 @@ blind.
 
 ## Questions mode
 
-1. Read your lines of `questions.txt` with {{read-tool}}, `offset` set to `<a>` and `limit` to
-   `<b>` less `<a>` plus 1, then one
+1. Read your lines of `questions.txt` {{read-lines-indented}}, then one
    `list_questions(projectId, questionIds: [<each questionId on your lines>], full: true)`. An id
    the answer does not carry goes on your report's `not returned` line. Where a Question's
    `listsCut` is true, check the four lists `read_question_list` reads: `replies` against

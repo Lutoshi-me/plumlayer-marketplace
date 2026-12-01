@@ -415,16 +415,41 @@ def sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
     Each label's text: what follows the label on its line, then each line under it up to the next
     label, blank lines dropped. A label written twice keeps its first.
 
-    A report read this way short of a label is read once more as `loose_text` gives it, and that
-    reading is taken where it finds more labels, so a report another model wrote in markdown is read
-    as the same report, and a report whole as written is read exactly as before.
+    A reader's report is read off the text `chosen_text` takes, the same reading the check held it
+    to, so a report another model wrote in markdown is read as the same report and a report whole as
+    written is read exactly as before. Any other set of labels, short of a label as written, is read
+    once more as `loose_text` gives it where that finds more labels.
     """
+    kind = next((k for k, v in LABELS.items() if v == labels), None)
+    if kind is not None:
+        return _sections(chosen_text(text, (kind,)), labels)
     found = _sections(text, labels)
     if len(found) < len(labels):
         loose = _sections(loose_text(text, labels), labels)
         if len(loose) > len(found):
             return loose
     return found
+
+
+def _whole(text: str, kind: str) -> bool:
+    """Whether a report reads whole as one of `kind`'s shape: every label, and its count lines."""
+    broken, _mismatches = _problems(text, kind, None, False, None, None, None)
+    return not broken
+
+
+def chosen_text(text: str, kinds: tuple[str, ...]) -> str:
+    """
+    The text a report is held to and read off: as written where it is whole as written for one of
+    `kinds`, otherwise as `loose_text` gives it where that is whole for one of them, otherwise as
+    written. `problems` holds a report to this text, and every reading of the report takes it.
+    """
+    if any(_whole(text, kind) for kind in kinds):
+        return text
+    for kind in kinds:
+        loose = loose_text(text, LABELS[kind])
+        if _whole(loose, kind):
+            return loose
+    return text
 
 
 # What `loose_text` reads past: a code fence line, a markdown heading line, a list marker or a
@@ -855,17 +880,11 @@ def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = 
     general notes the notes script prints for a standard lines unit or a manual part, each of which
     its report names once; None where no run folder was given or it cannot tell.
 
-    A report that is not whole as written is held once more as `loose_text` gives it, and that
-    holding is taken where it finds the report whole: a report whole as written is held exactly
-    as before.
+    A report that is not whole as written is held as `loose_text` gives it where that reads whole,
+    as `chosen_text` says, and every other reading of the report takes the same text: a report
+    whole as written is held exactly as before.
     """
-    args = (kind, owed, owed_given, spans, sheet_type, notes)
-    broken, mismatches = _problems(text, *args)
-    if broken:
-        loose_broken, loose_mismatches = _problems(loose_text(text, LABELS[kind]), *args)
-        if not loose_broken:
-            return loose_broken, loose_mismatches
-    return broken, mismatches
+    return _problems(chosen_text(text, (kind,)), kind, owed, owed_given, spans, sheet_type, notes)
 
 
 def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,

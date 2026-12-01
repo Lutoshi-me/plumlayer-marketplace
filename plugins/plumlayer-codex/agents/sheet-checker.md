@@ -383,8 +383,8 @@ anywhere in the set.
 
 ## Pages mode
 
-Read your lines of the pages file with one shell command that prints it, `offset` set to `<a>` and `limit` to
-`<b>` less `<a>` plus 1, never the whole file. For each line, render the title-block corner and
+Read your lines of the pages file with one shell command that prints
+only lines `<a>` to `<b>`, never the whole file. For each line, render the title-block corner and
 take the page's text, then act on its reasons, writing each entry under the delivery its line
 names. A `local file` or `local cover` line takes no render and no text: read it as its reason
 below says.
