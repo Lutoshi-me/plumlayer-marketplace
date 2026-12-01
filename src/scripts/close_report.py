@@ -187,6 +187,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app  # noqa: E402
 import fold_report  # noqa: E402
 import general_notes  # noqa: E402
 import ledger as ledger_script  # noqa: E402
@@ -992,7 +993,7 @@ class Facts:
         clause = note["clause"]
         blocked = pass_summary.BLOCKED_NOTE_RE.search(clause)
         if blocked:
-            why = {"sign-in": "the Plumlayer sign-in had expired", "refused by the client": "Claude Code did not allow a call",
+            why = {"sign-in": "the Plumlayer sign-in had expired", "refused by the client": f"{app.name()} did not allow a call",
                    "server": "Plumlayer did not answer"}[blocked.group(2)]
             return f"it stopped because {why}"
         if pass_summary.INTERRUPTED_NOTE_RE.search(clause):

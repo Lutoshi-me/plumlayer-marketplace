@@ -62,6 +62,7 @@ Grounding role: reads files and copies byte values. Nothing here fills a gap.
 from __future__ import annotations
 
 import argparse
+import codecs
 import re
 import sys
 from pathlib import Path
@@ -110,8 +111,20 @@ def read_report(run_folder: Path) -> tuple[Path, list[tuple[str, str]]]:
     if not path.is_file():
         raise FoldReportError(f"no fold report at {path}; it is written as the packages are folded")
     try:
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
     except Exception as e:
+        raise FoldReportError(f"cannot read the fold report at {path}: {e}") from e
+    # A mark at the start names the encoding, as a shell on Windows writes a file by default.
+    for mark, encoding in ((codecs.BOM_UTF8, "utf-8"), (codecs.BOM_UTF16_LE, "utf-16-le"),
+                           (codecs.BOM_UTF16_BE, "utf-16-be")):
+        if data.startswith(mark):
+            data, chosen = data[len(mark):], encoding
+            break
+    else:
+        chosen = "utf-8"
+    try:
+        text = data.decode(chosen)
+    except UnicodeDecodeError as e:
         raise FoldReportError(f"cannot read the fold report at {path}: {e}") from e
     lines: list[tuple[str, str]] = []
     for number, raw in enumerate(text.splitlines(), 1):

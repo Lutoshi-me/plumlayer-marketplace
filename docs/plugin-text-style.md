@@ -166,7 +166,7 @@ Each of these is a harness check.
    manifest, and it passed while a shipped agent's frontmatter was invalid YAML, which is why
    checks 3 and 4 read the frontmatter themselves.
 2. The version quadruple in lockstep: both `marketplace.json` version fields, the Claude
-   `plugin.json`, and the Codex `.codex-plugin/plugin.json`.
+   `plugin.json`, and the Codex `plugins/plumlayer-codex/.codex-plugin/plugin.json`.
 3. The shipped skill set matches the expected set exactly, in both directions, and every skill's
    frontmatter parses as YAML and carries a non-empty `name` and `description`, with no name
    used twice.
@@ -957,3 +957,20 @@ invisible.
     by a file, a box, a unit or a note's number. The check runs the scripts and the closing report
     over invented run folders and holds each sentence, each break refused. This cannot judge
     whether a running unit finds the rows a note governs; that is the measured run's.
+56. One source, one package per app. Every skill, agent rule and helper program is written once
+    under `src/`, and `build.py` writes Claude Code's package and Codex's from it, the two differing
+    only in their configuration and the fill-ins each app's folder under `apps/` gives. A rule
+    says how to start a helper, wait for its report and call a Plumlayer tool in words any agent
+    app can follow; where it has to name an app's own tool, parameter or behaviour, it names a
+    fill-in, and the app's words reach that app's package alone. Four checks hold it:
+    `build-in-sync` (every package is what the source builds, byte for byte, so a hand edit to a
+    package fails), `app-neutral-source` and `codex-package` (no rule under `src/`, no Codex fill
+    and no rule in Codex's package names the Agent tool, `run_in_background`, `subagent_type`, a
+    Claude Code file tool, `$ARGUMENTS`, a `plumlayer:` agent name, the `mcp__plugin_` prefix or
+    any other word only Claude Code carries), and `helper-rules-line` (every agent file opens its
+    body with `Plumlayer helper rules: <name>.`, and every dispatch template in the source starts
+    its helper through a fill-in and carries a `Rules:` line naming that agent's file and that
+    line, so an app that does not load the plugin's agent files still hands each helper its
+    rules, and one that does is told not to read them twice). The banned-string and retired
+    vocabulary scans run over Codex's package too. This cannot judge what a running app does with
+    the text; that is the measured run's.

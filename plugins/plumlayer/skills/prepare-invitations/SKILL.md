@@ -303,8 +303,8 @@ The decisions:
 
 ## 4. Ask once
 
-One question group, through the client's choice-question tool (`AskUserQuestion` in Claude Code,
-the equivalent in Codex), holding:
+One question group, through the client's choice-question tool where one exists
+(`AskUserQuestion` in Claude Code, the equivalent in Codex), holding:
 
 - every disagreement, each value with where it came from, plus "leave it as it is";
 - one labor item: a different job-wide condition, and every trade a requirement reaches that reads

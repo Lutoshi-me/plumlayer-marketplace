@@ -32,7 +32,7 @@ the drawing delivery and the project manual in, and orients on what came back.
 
 ## On a chain from project setup
 
-Arguments: $ARGUMENTS
+{{arguments}}
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-{{session-id}}.txt`, the home directory written out, is
@@ -87,19 +87,19 @@ chain the rule runs on through the scope run: no turn ends with nothing running,
 2. **Load user defaults (optional).** Read `~/.plumlayer/operator.json` if it exists (written by
    the `setup` skill), use its `defaults` to pre-fill and avoid re-asking. If it's missing and the
    user wants personalization, suggest running `/setup` first (optional, not required).
-3. **The client and the helpers.** In Claude Code, run `claude --version` with {{bash-tool}} and
+3. **The client and the helpers.** {{version-command}} with {{bash-tool}} and
    keep the line it prints, or `not found`. Then run
    `sh '<plugin root>/scripts/run.sh' --ready` with {{bash-tool}}, single quoted, with a timeout of
    ten minutes, `<plugin root>` the plugin directory `{{plugin-root}}` names, written out; the
    first time on a computer it fetches what the helpers run on, and it prints `ready`. Both run
    while the user is here, so any question the client asks about them comes up now. Step 2's look
-   at the set and its scope list question need both: a version below 2.1.283, or anything but
-   `ready`, leaves them out, and you say in one line that Claude Code needs updating first, or
+   at the set and its scope list question need both: {{version-floor}}, or anything but
+   `ready`, leaves them out, and you say in one line that {{app}} needs updating first, or
    give the helper's last line as it stands. A version not found leaves them in, and the scope
    run's closing report names it.
-4. **A chain an earlier session left.** Only in Claude Code, where the pointer path in the section
-   at the top of this file names a session id, which Claude Code fills in; elsewhere, as in Codex,
-   skip this item and take no journal over. Where that section finds this session on no chain, look
+4. **A chain an earlier session left.** Only where the pointer path in the section at the top of
+   this file names a session id, which the app fills in; where it names `none`, skip this item
+   and take no journal over. Where that section finds this session on no chain, look
    for a chain an earlier session stopped, before anything else:
    {{grep-tool}}, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
    `^(folder|ended): `, `<runs root>` being `~/.plumlayer/runs` with the home directory written
@@ -209,7 +209,7 @@ is how the user decides whether this session goes on into the scope run. Do not 
 Package and trade-fit decisions belong to `scope-run`, not this step.
 
 Put the ask-now group as a single choice question through the client's choice-question tool where
-one exists (`AskUserQuestion` in Claude Code, the equivalent in Codex): one question per fact, each
+one exists ({{choice-tool}}): one question per fact, each
 with the held answer as the first, recommended option and its source named, plus a skip option. A
 choice question keeps the turn alive; a prose ask ends it. Where the client has no such tool, ask in
 prose with the default stated in the same shape. The starter-file offer (Mode B) is one more
@@ -257,9 +257,9 @@ the cover read run once the path comes back.
 
 ### A look at the set before the group
 
-The group carries the scope list question only in Claude Code, where preflight 3 left it in and the
-pointer path in the section at the top of this file names a session id, which Claude Code fills in.
-Elsewhere, as in Codex, leave out the question and the lines above it, and run as before. Before
+The group carries the scope list question only where preflight 3 left it in and the pointer path
+in the section at the top of this file names a session id, which the app fills in. Where it names
+`none`, leave out the question and the lines above it, and run as before. Before
 the group, once the drawings and the manual are found:
 
 1. Make this setup's folder, `<runs root>/setup/<stamp>/`, `<stamp>` the last word
@@ -286,8 +286,10 @@ the group, once the drawings and the manual are found:
    Then dispatch it:
 
    ```text
-   subagent_type: plumlayer:sheet-checker
-   run_in_background: false
+   {{start:sheet-checker}}
+   Rules: {{plugin-root}}/agents/sheet-checker.md. Where your instructions do not already carry the line
+   "Plumlayer helper rules: sheet-checker.", read that file whole, in as many reads as it takes, and follow
+   it before anything else.
    Project: none. Mode: pages.
    Delivery: none, label none, issued none, sequence none, issue none.
    Jobs: none, a local file has no fileId.
@@ -299,10 +301,7 @@ the group, once the drawings and the manual are found:
    Check your unit as your definition says, write your report to that path, then return it.
    ```
 
-   Where the Agent tool takes `run_in_background`, send it `false`: the call is then the wait.
-   Where the call comes back with an agent id instead, the agent's report arrives later as its own
-   message: end the turn with one line naming what is running, and take the report when it
-   arrives. Here that line is "Looking over the set." Read only the report's `files:` line, and
+   {{wait-cover}} Read only the report's `files:` line, and
    put the group to the user once it is in.
 
 <!-- user-facing -->
@@ -340,8 +339,7 @@ folder you were handed, into siblings, or into a folder you merely happen to be 
 user named a different one.
 
 **If they accept the starter file,** write the scaffold below, verbatim, to whichever file the
-client actually running this session reads: `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex.
-Write exactly one of the two, never both.
+client actually running this session reads: {{instructions-file}}
 <!-- user-facing -->
 Say in one line what was written and where, and that it is theirs to edit.
 <!-- /user-facing -->
@@ -591,7 +589,7 @@ manual's table of contents, and the reconciliation gate. Every gate in it applie
   projects, and that this is the project's first delivery. What follows from that is stated once,
   in `drawing-upload` step 1b, the file that owns the rule.
 - **Come back here** once it has emitted its closing report, and carry on at step 6.
-- **On a chain**, start it with the Skill tool and the arguments `chain <journal path>; project
+- **On a chain**, start it with {{skill-tool}} and the arguments `chain <journal path>; project
   <projectId>`. Its questions to the user are then only its stops; everything else it would ask
   it settles as its own "On a chain" sentences say and names in its closing report.
 
@@ -612,7 +610,7 @@ path: step 3 created the project and step 5 read the set in. If either check fai
 summary's `stopped:` line names it, and that is a real finding out of step 5, not a precondition
 to wave through.
 
-On a chain, start it with the Skill tool and the same arguments as step 5. Its summary decides how
+On a chain, start it with {{skill-tool}} and the same arguments as step 5. Its summary decides how
 the chain goes on: a `stopped:` line, or a step not tried because a write's count did not match, is
 a stop as `chain.md` says, with no `oriented:` line; a step refused goes on, one `refused:` line
 for each refused call, and the closing report names each; otherwise `oriented:` goes on and so does
@@ -692,7 +690,7 @@ rather than restating it from what an earlier step said:
 <!-- /user-facing -->
 
 On a chain, append `bid: <yes and the reason above, or no>` and `report given: <time>` to the
-journal, then start `scope-run` with the Skill tool and the arguments `chain <journal path>;
+journal, then start `scope-run` with {{skill-tool}} and the arguments `chain <journal path>;
 project <projectId>`, in the same response as the report: the report is never the last thing
 said in a turn on a chain.
 

@@ -16,8 +16,10 @@ app. Each app is one folder under `apps/`:
 
 A fill-in is written in the source as `{{name}}`, or `{{name:value}}` where the fill's text
 carries `{value}`. The build puts that app's `fills/<name>.md` in its place, less the file's last
-newline. A fill-in alone on its line whose text is empty takes the line with it. A fill-in the app
-has no file for stops the build, and so does a `{{` left in any package.
+newline. A fill-in alone on its line whose text is empty takes the line with it, and the blank
+line after it; one alone on an indented line indents each of its own lines the same. A fill's lines
+take the line ending of the file they go into. A fill-in the app has no file for stops the build,
+and so does a `{{` left in any package.
 
 An agent file under `src/agents/` carries `name` and `description` in its frontmatter, the
 same for every app. The build adds the lines `app.json` gives that agent under `agent settings`
@@ -107,9 +109,24 @@ def expand(text: str, fills: dict[str, str], app: str, where: str) -> str:
     # A fill's own lines take the line ending of the file they go into.
     newline = "\r\n" if "\r\n" in text else "\n"
     out = []
+    dropped = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
-        if TOKEN_RE.fullmatch(body.strip()) and one(TOKEN_RE.fullmatch(body.strip())) == "":
+        alone = TOKEN_RE.fullmatch(body.strip())
+        if alone and one(alone) == "":
+            # An empty fill-in alone on its line takes the line, and the blank line after it.
+            dropped = True
+            continue
+        if dropped and not body.strip():
+            dropped = False
+            continue
+        dropped = False
+        if alone:
+            # A fill-in alone on an indented line, as in an indented dispatch block, indents each
+            # of its own lines the same.
+            indent = body[: len(body) - len(body.lstrip())]
+            line = indent + one(alone).replace(newline, newline + indent) + line[len(body):]
+            out.append(line)
             continue
         out.append(TOKEN_RE.sub(one, line))
     result = "".join(out)

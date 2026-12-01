@@ -61,6 +61,9 @@ recorded: the scope pass that follows reads it, and you only append to it. Note 
 ```text
 subagent_type: plumlayer:delivery-sizer
 run_in_background: false
+Rules: <plugin root>/agents/delivery-sizer.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: delivery-sizer.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <plan or carry>.
 Delivery: <deliveryId>, label <issue label>.
 Plan file: <upload folder>/plan.md. Plugin root: <plugin root>.

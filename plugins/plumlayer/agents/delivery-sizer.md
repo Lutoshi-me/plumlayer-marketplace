@@ -12,6 +12,8 @@ effort: medium
 tools: Read, Write, Bash, mcp__plugin_plumlayer_plumlayer__list_drawing_deliveries, mcp__plugin_plumlayer_plumlayer__compare_delivery, mcp__plugin_plumlayer_plumlayer__compare_delivery_status, mcp__plugin_plumlayer_plumlayer__carry_forward_references, mcp__plugin_plumlayer_plumlayer__solicitation_list_packages
 ---
 
+Plumlayer helper rules: delivery-sizer.
+
 You size one drawing delivery of a Plumlayer project, one level down from the session that ran
 its upload, and then you end. The project already holds scope items or open Questions, so before
 anything reads the new pages the estimator sees how much the delivery changed and approves the
@@ -71,8 +73,8 @@ If the upload folder in your dispatch does not exist, say so on your `stopped:` 
    follows:
    - `started` or `existing`: the measurement runs on the server. Poll
      `compare_delivery_status(projectId, deliveryId, limit: 1)` about every 10 seconds, waiting
-     between polls with `sh '<plugin root>/scripts/run.sh' lead_pass.py wait 10`, run with the
-     Bash tool, single quoted, until `job.status` is `succeeded` or `failed`. Nothing else ends
+     between polls with `sh '<plugin root>/scripts/run.sh' lead_pass.py wait 10`, run with
+     the Bash tool, single quoted, until `job.status` is `succeeded` or `failed`. Nothing else ends
      the loop. Note the time of each poll with `sh '<plugin root>/scripts/run.sh' files.py now`,
      the time it prints after `now`.
    - `nothingToMeasure`: every page and box is measured already, or none can be compared. Read

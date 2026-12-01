@@ -1,0 +1,157 @@
+"""
+apps_check.py: the checks that hold one source to one package per app.
+
+Every skill, agent rule and helper program is written once under `src/`, and `build.py` writes one
+package per app from it: Claude Code's at `plugins/plumlayer`, Codex's at `plugins/plumlayer-codex`.
+The packages differ only in their configuration and in the fill-ins each app's folder under `apps/`
+gives. These checks hold that:
+
+  build-in-sync       every package on disk is what the source builds, byte for byte, and every
+                      package carries the same source files; a hand edit to a package fails here
+  app-neutral-source  no rule under `src/` names a step only Claude Code can take; those words
+                      live in `apps/claude-code/fills/` and reach Claude Code's package alone
+  codex-package       the same scan over Codex's built package and its fill files
+  helper-rules-line   every agent file opens its body with `Plumlayer helper rules: <name>.`, and
+                      every dispatch template in the source starts its helper through a fill-in and
+                      carries a `Rules:` line naming that agent's file and that line, so an app that
+                      does not load the plugin's agent files still hands each helper its rules
+
+Bound: text only. These prove what the shipped text says, not what a running app does with it.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+from pathlib import Path
+
+# Words only Claude Code's own tools, parameters and behaviour carry. A rule naming one of them is
+# a step only Claude Code can follow.
+CLAUDE_ONLY_RE = re.compile(
+    r"Claude|CLAUDE_|run_in_background|subagent_type|Request interrupted|\bMonitor\b|AskUserQuestion|"
+    r"\bheadless\b|tool-results|desktop app|agent id\b|idle minutes|"
+    r"\b(?:Bash|Read|Write|Grep|Glob|Edit|Skill|Agent) tool\b|`(?:Read|Write|Bash|Grep|Glob|Edit)`|"
+    r"\bAgent call|\$ARGUMENTS|`plumlayer:[a-z]|/mcp\b|mcp__plugin"
+)
+START_RE = re.compile(r"\{\{start(?::([a-z-]+)|-window-reader|-general)\}\}")
+RULES_LINE = "Plumlayer helper rules: {name}."
+CODEX_PACKAGE = ("plugins", "plumlayer-codex")
+
+
+def _build(root: Path):
+    spec = importlib.util.spec_from_file_location("plumlayer_build", root / "build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _md(base: Path) -> list[Path]:
+    return sorted(p for p in base.rglob("*.md") if p.is_file())
+
+
+def _hits(paths: list[Path], root: Path) -> list[str]:
+    found = []
+    for path in paths:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for m in CLAUDE_ONLY_RE.finditer(line):
+                found.append(f"{path.relative_to(root).as_posix()}:{number}: {m.group(0)!r}")
+    return found
+
+
+def build_errors(root: Path) -> list[str]:
+    build = _build(root)
+    try:
+        version = build._version()
+        apps = build._apps()
+        errors = []
+        source_sets = {}
+        for app, config in apps:
+            errors += build.differences(app, config, version)
+            built = build.package(app, config, version)
+            source_sets[app] = {rel for rel in built if (build.SOURCE / rel).is_file()}
+        if build.MARKETPLACE.read_bytes() != build.marketplace(version):
+            errors.append(".claude-plugin/marketplace.json: its versions are not VERSION")
+        first = next(iter(source_sets.values()), set())
+        for app, files in source_sets.items():
+            if files != first:
+                errors.append(f"{app}'s package carries other source files than the first app's")
+        return errors
+    except build.BuildError as e:
+        return [f"build stopped: {e}"]
+
+
+def rules_line_errors(texts: dict[str, str], agents: dict[str, str]) -> list[str]:
+    """Each agent whose body does not open with its rules line, and each dispatch template in the
+    source whose start fill-in has no `Rules:` line naming its agent's file and rules line."""
+    errors = []
+    for name, text in agents.items():
+        body = text.split("\n---\n", 1)[-1].lstrip("\n")
+        if not body.startswith(RULES_LINE.format(name=name) + "\n"):
+            errors.append(f"agents/{name}.md: its body does not open with {RULES_LINE.format(name=name)!r}")
+    templates = 0
+    for label, text in texts.items():
+        for block in re.findall(r"```text\n(.*?)```", text, flags=re.S):
+            lines = [line.strip() for line in block.splitlines()]
+            if not lines or not START_RE.fullmatch(lines[0]):
+                continue
+            templates += 1
+            m = START_RE.fullmatch(lines[0])
+            if lines[0] == "{{start-general}}":
+                continue
+            flat = " ".join(" ".join(lines[1:]).split())
+            name = m.group(1)
+            if name is None:
+                wanted = ("agents/<scope-vocabulary-reader in window 1, scope-reader in window 2>.md",
+                          "Plumlayer helper rules: <that same name>.")
+            else:
+                wanted = (f"agents/{name}.md", RULES_LINE.format(name=name))
+            if not flat.startswith("Rules: ") or not all(w in flat.split(" Project:")[0] for w in wanted):
+                errors.append(f"{label}: the dispatch starting {lines[0]} carries no Rules line naming {wanted[0]}")
+    if templates < 15:
+        errors.append(f"only {templates} dispatch templates start a helper through a fill-in, where 15 or more do")
+    return errors
+
+
+def check_apps(plugin_path: Path, root: Path, result_cls) -> list:
+    results = []
+
+    errors = build_errors(root)
+    results.append(result_cls(
+        "build-in-sync", not errors,
+        "; ".join(errors[:12]) + (f" and {len(errors) - 12} more" if len(errors) > 12 else "")
+        if errors else "every app's package is what src/ builds, byte for byte, from the same source files",
+    ))
+
+    src = root / "src"
+    hits = _hits(_md(src), root) + _hits(_md(root / "apps" / "codex" / "fills"), root)
+    results.append(result_cls(
+        "app-neutral-source", not hits,
+        "; ".join(hits[:12]) if hits else
+        f"{len(_md(src))} source rule files and Codex's fills name no step only Claude Code can take",
+    ))
+
+    codex = root.joinpath(*CODEX_PACKAGE)
+    codex_hits = _hits(_md(codex), root) if codex.is_dir() else ["plugins/plumlayer-codex is not built"]
+    results.append(result_cls(
+        "codex-package", not codex_hits,
+        "; ".join(codex_hits[:12]) if codex_hits else
+        f"{len(_md(codex))} rule files in Codex's package name no step only Claude Code can take",
+    ))
+
+    texts = {p.relative_to(src).as_posix(): p.read_text(encoding="utf-8").replace("\r\n", "\n") for p in _md(src)}
+    agents = {Path(k).stem: v for k, v in texts.items() if k.startswith("agents/")}
+    errors = rules_line_errors(texts, agents)
+    # The check must refuse a template with its Rules line taken out and an agent with its line moved.
+    key = "skills/learn-project/SKILL.md"
+    broken = {**texts, key: re.sub(r"\nRules: [^\n]*orientation\.md[^`]*?(?=\nProject:)", "", texts[key], count=1)}
+    moved = {**agents, "orientation": agents["orientation"].replace("Plumlayer helper rules: orientation.\n", "", 1)}
+    refused = sum(bool(rules_line_errors(t, a)) for t, a in ((broken, agents), (texts, moved)))
+    if refused != 2:
+        errors.append(f"only {refused} of 2 breaks refused")
+    results.append(result_cls(
+        "helper-rules-line", not errors,
+        "; ".join(errors[:12]) if errors else
+        f"{len(agents)} agent files open with their rules line, every dispatch template in src/ starts its "
+        f"helper through a fill-in with a Rules line naming its file, 2 of 2 breaks refused; bound: text only",
+    ))
+    return results

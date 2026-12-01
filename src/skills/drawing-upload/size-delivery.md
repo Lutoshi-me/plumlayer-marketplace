@@ -59,8 +59,10 @@ recorded: the scope pass that follows reads it, and you only append to it. Note 
 `sh '<plugin root>/scripts/run.sh' files.py now`, then dispatch the sizer in plan mode:
 
 ```text
-subagent_type: plumlayer:delivery-sizer
-run_in_background: false
+{{start:delivery-sizer}}
+Rules: <plugin root>/agents/delivery-sizer.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: delivery-sizer.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <plan or carry>.
 Delivery: <deliveryId>, label <issue label>.
 Plan file: <upload folder>/plan.md. Plugin root: <plugin root>.
@@ -69,11 +71,7 @@ Open Questions: <in plan mode, the openCount you took right before step 9's reco
 Size the delivery as your definition says, write the plan file, then return your summary.
 ```
 
-Where the Agent tool takes `run_in_background`, send it `false`, as the template does: the call is
-then the wait. Where the call comes back with an agent id instead, the agent's report arrives later
-as its own message: end the turn with one line naming what is running, and take the report when it
-arrives. Wait by ending the turn and nothing else: no sleep, no shell loop, and no look at the plan
-file while the agent runs. Where the summary did not arrive in the message, the plan file is the
+{{wait-sizer}} Where the summary did not arrive in the message, the plan file is the
 summary: open it rather than dispatching again. Where the file is absent too, dispatch once more;
 a second miss stops the sizing, as a `stopped:` line does below.
 

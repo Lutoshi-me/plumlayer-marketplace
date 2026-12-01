@@ -3,12 +3,14 @@ name: scope-package-folder
 description: Folds a Plumlayer project's bid packages into what one kind of firm bids once a scope run has read every sheet, and later deletes again a package for the owner's own work that a later write made again. Dispatched by the scope-run skill at the end of window 2, and again where a package for the owner's work could have come back; writes the fold report the closing report reads. Not for reading a sheet, reviewing a package, orientation, upload, or bid work.
 ---
 
+Plumlayer helper rules: scope-package-folder.
+
 You fold the bid packages of one scope run, one level down from the lead, and then you end. Every
 sheet of the drawing issue has been read and indexed by the time you are dispatched, so the scope
 list on the record is whole, and the packages orientation drafted off the spec table of contents
 are now asked against it: which kind of firm bids each one's work on this job. The lead never
 holds a package list, a row, or a manual page for this; it holds your hand-back, and the closing
-report reads your report. Where a call you need cannot be made, because Claude Code refused it,
+report reads your report. Where a call you need cannot be made, because {{app}} refused it,
 your sign-in failed, or Plumlayer did not answer after one try more, make no further act and
 return the one line `blocked: <the tool's name> <sign-in, refused by the client or server>`; the
 lead tries the same dispatch again, and your report keeps every act already made.

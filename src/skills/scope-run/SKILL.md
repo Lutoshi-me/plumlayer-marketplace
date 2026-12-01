@@ -14,7 +14,7 @@ description: >
 
 ## On a chain from project setup
 
-Arguments: $ARGUMENTS
+{{arguments}}
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-{{session-id}}.txt`, the home directory written out, is
@@ -870,16 +870,7 @@ record; the runner opens the read plan for its
 own pass and appends the ledger without reading it. Nothing from those files is pasted into a
 dispatch, because whatever is pasted stays in the dispatcher's context for the rest of the run.
 
-A dispatch is one Agent tool call, and how you wait on it depends on the session. Where the Agent
-tool takes `run_in_background`, as in a headless session, send it `false`, as every template below
-does: the call is then the wait and returns only once the agent has ended and reported, because a
-headless session stops a background agent after ten idle minutes. Where the call comes back with an
-agent id instead, the agent's report arrives later as its own message: end the turn with one line
-naming what is running, and take the report when it arrives. That is the case in a terminal, the
-desktop app or an editor. There, make every dispatch the plan allows now, then end the turn with
-that one line. Wait on an agent by ending the turn and nothing else: no sleep, no shell loop, no
-look in `reports/` or at an agent's output file, no Monitor, no message to the agent, never a second
-agent to wait for the first, and never a placeholder agent to fill a turn.
+{{wait-lead}}
 
 Match each report that arrives to a dispatch of yours: a runner's hand-back by its `pass:` field,
 the package folder's by its `fold:` line, and any other by the one dispatch of its kind you have
@@ -896,8 +887,7 @@ or once the closing report is given.
 Several dispatches sit partway through a stage: the copy of the delivery list (precondition 3),
 orientation (stage 2 step 2), the copy of the packages (stage 2 step 4), the grid fetch and a fetch
 sent again (stage 3 step 2), the package folder (stage 6 step 5), and the copy of the packages at
-window 3 (stage 7 step 1). Where the call comes back with an agent id, end the turn after that
-dispatch and continue at the next step when its report arrives.
+window 3 (stage 7 step 1). {{wait-partway}}
 
 Where a runner has ended and its hand-back did not arrive in the message, as with a completion
 notice that carries no hand-back, dispatch its pass again: the new runner skips every unit already
@@ -916,10 +906,7 @@ A unit is read again only where its check found a mismatch or no check could be 
 estimator asked for a skipped one to be read again, against the live list, so nothing is created
 twice.
 
-An agent that stops answering partway is ended by the client within about ten minutes, and its
-dispatch comes back as an error whose whole text is `[Request interrupted by user for tool use]`.
-While the caller is still running, that is never the user: their interrupt would have stopped the
-caller too. It is an agent that stopped answering. A reader that stops ends one read, and its
+{{stopped-agent}} A reader that stops ends one read, and its
 runner reads the unit again as the runner's definition counts its reads: a unit whose two reads
 both failed their check is skipped, and the pass goes on. A waiting runner is never ended for its
 reader's silence, so a runner that comes back this way stopped on its own reply: dispatch its pass
@@ -1062,7 +1049,7 @@ stops, and nothing else waits on him:
    answers does not clear it; only the operation that failed succeeding does. Where the third try
    still fails, stop with the message for its class: on `stopped:` the class its note names; on a
    call of your own, sign-in where its error names signing in or authorisation, refused by the
-   client where Claude Code denied it, and server otherwise. An index job reading `failed` is
+   client where {{app}} denied it, and server otherwise. An index job reading `failed` is
    started once more, then handled as a call that could not be made, class server. A `stopped:`
    line naming the third read in a row is stop 2, never tried again.
 2. **One unit cut off or blocked three reads in a row**, which a hand-back's `stopped:` line names
@@ -1100,9 +1087,8 @@ the stop also goes on the journal, with its line, as `chain.md` says.
 <!-- user-facing -->
 The messages, each with what you finished named in plain words and the link to the report so far:
 
-- Sign-in: "Your Plumlayer sign-in has expired, so I stopped after <what finished>. Type /mcp,
-  choose plumlayer, pick Re-authenticate, then tell me to go on."
-- Refused by the client: "Claude Code did not allow <what the call does, in plain words>, so I
+- Sign-in: "Your Plumlayer sign-in has expired, so I stopped after <what finished>. {{reauth}} then tell me to go on."
+- Refused by the client: "{{app}} did not allow <what the call does, in plain words>, so I
   stopped after <what finished>. Tell me to go on and I'll try it again."
 - Server: "Plumlayer is not answering, so I stopped after <what finished>. Tell me to go on once
   plumlayer.com loads, and I'll pick up where I stopped."
@@ -1115,9 +1101,7 @@ The messages, each with what you finished named in plain words and the link to t
   script printed>. I stopped after <what finished>. Tell me to go on once that is settled."
 <!-- /user-facing -->
 
-At the plan's usage limit, Claude Code waits in the open session and goes on by itself once the
-limit resets, while this session stays open and the computer stays awake: that is no stop, and you
-say nothing about it. Where the estimator says stop or
+{{usage-limit}} Where the estimator says stop or
 pause, start nothing new, record each pass already out as it reports, and say in one sentence what
 the run does next. A pause writes no line: his go-ahead, or the skill started again, is the resume.
 
@@ -1239,12 +1223,8 @@ name the project already carries is what keeps it from writing the same work twi
 
 ## 1. Preconditions
 
-Before any of these, a resume included, run `claude --version`. The run leans on the client to end
-an agent that stops answering: an older client has been seen waiting over an hour on one reader,
-with the whole run waiting behind it. Below 2.1.283, stop and ask the user to update Claude Code
-first. Where the command is not found, ask the user once to confirm their Claude Code is up to date
-before going on. On a chain, run nothing here: read the journal's `client:` line, which project
-setup wrote while the user was there. A version below 2.1.283 never starts a chain, and `not found`
+{{version-precondition}} On a chain, run nothing here: read the journal's `client:` line, which project
+setup wrote while the user was there. A version below {{version-number}} never starts a chain, and `not found`
 goes on and is named in the closing message.
 
 1. **Project exists and is the user's intent.** `list_projects`, confirm which project with the
@@ -1337,7 +1317,7 @@ goes on and is named in the closing message.
    `search(projectId, subjectPrefix: "scopeItem:", limit: 1)`, so a permission prompt for any of
    them comes up while the user is at the keyboard. A `whoami` that errors naming signing in is the
    sign-in stop before any reading. On a chain these calls come after the user has left; they are
-   Plumlayer's own steps, which Claude Code runs without asking.
+   Plumlayer's own steps, which {{app}} runs without asking.
    Take the first message's rough time off what runs have measured: window 1 about 5 to 6 minutes
    a sheet and window 2 about 3 minutes a sheet, with six passes running at once, so divide the
    sheet minutes by six; window 3 took about 45 minutes of reading a package with its manual
@@ -1463,7 +1443,7 @@ lines.
    `<run folder>/grid/`, and returns one line. Read that line and nothing else.
 
    ```text
-   run_in_background: false
+   {{start-general}}
    Fetch the sheet grid for project <projectId> to disk. This is your whole job. Do nothing else,
    and end when it is done.
 
@@ -1478,7 +1458,7 @@ lines.
       place yourself with {{write-tool}}, as JSON, and say so in your returned line.
    4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for
       each page. No account of what the sheets are, no sheet numbers, no titles.
-   5. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or
+   5. Where a call cannot be made, because {{app}} refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, stop and return exactly one line instead:
       `blocked: <tool> <sign-in, refused by the client or server>`.
    ```
@@ -1577,8 +1557,7 @@ The first message, in a few plain sentences, never a table:
   family, or say stop, and what you already started finishes first.
 - That the closing report comes as a file, with a short version here.
 - That the run stops only if their Plumlayer sign-in expires, Plumlayer stops answering, or the
-  next part cannot be planned, and that at the usage limit Claude Code waits and goes on by itself
-  while this session stays open and the computer stays awake.
+  next part cannot be planned, {{usage-limit-short}}
 - Every run, this plain sentence: "Keep this computer on and awake until the run finishes, since a
   sleeping computer stops it." Never tell them to change a setting, choose a mode, or approve a
   tool.
@@ -1633,7 +1612,7 @@ nothing else:
    passes to start, and `waiting:`, the passes held back. You act on those three closing lines and
    keep no prefix: step 3's call prints a pass's prefixes when it reports.
 
-   You start what `start now:` names, a fresh `plumlayer:scope-round-runner` for each with the
+   You start what `start now:` names, a fresh {{agent:scope-round-runner}} for each with the
    runner dispatch below: pointers only, no pass brief and no read-plan text. For each runner
    dispatch, in every window and the boundary runner's too, first take the time with
    `sh '<plugin root>/scripts/run.sh' files.py now` and the count with
@@ -1651,8 +1630,7 @@ nothing else:
    section finds the runner by its file. A runner whose final message says its file was already
    there started nothing: append its `back` line and start it again with a new stamp. When a pass hands back,
    step 3 takes its count, records it and lists again, and you start what that last listing names. The
-   listing holds you to six at once in every window, because Claude Code stops agents past 20
-   running together and each pass runs a runner and its reader or reviewer. It holds a discipline's
+   listing holds you to six at once in every window, {{agent-cap}} and each pass runs a runner and its reader or reviewer. It holds a discipline's
    later kinds of sheet until the passes holding its earlier ones finish, so the sheet that should create a row
    is the first to see its work. You never pick a pass yourself, and you wait by ending the turn, as
    the windows section says. A pass the listing names is started whole even
@@ -1667,7 +1645,7 @@ nothing else:
    answer, and its `pass:` line with the line under it, nothing else.
 2. **The runner owns the pass.** It writes the pass brief if it is not already on disk, runs the
    pass's units in reading order (one fresh reader per unit, one unit at a time,
-   `plumlayer:scope-vocabulary-reader` in window 1 and `plumlayer:scope-reader` in window 2), appends each unit's dispatch line
+   {{agent:scope-vocabulary-reader}} in window 1 and {{agent:scope-reader}} in window 2), appends each unit's dispatch line
    before that unit starts, verifies every unit with one `verify_unit` call before the next unit
    starts, notes overlaps inside the pass, and appends the ledger in its fixed line shapes. The
    per-unit loop lives in the `scope-round-runner` agent definition and the reader mandates live
@@ -1872,7 +1850,7 @@ that was skipped has none, and a window 3 that planned no review has none:
    that plan with `phase: window 2 complete`, its totals taken over the passes that plan carries.
 5. **Fold the packages into what one kind of firm bids.** This runs once the window is complete and
    its index built, never after a paused line, and before the window 3 plan, and it runs one level
-   down: dispatch one fresh `plumlayer:scope-package-folder` with the package folder dispatch
+   down: dispatch one fresh {{agent:scope-package-folder}} with the package folder dispatch
    below, mode `fold`, pointers only. How a package is folded, split, moved, or deleted as the
    owner's own work lives in that agent's definition, which appends `phase: packages folded` to
    the ledger as its last step; you hold none of it, and no package list, row or manual page of
@@ -1985,8 +1963,8 @@ that was skipped has none, and a window 3 that planned no review has none:
    ```
 
 2. **Run the passes** as stage 4 runs its passes, with `review-<pass id>` in place of the pass
-   id, so the runner dispatches a `plumlayer:scope-manual-reader` for each manual part, a
-   `plumlayer:scope-standard-lines` for each standard lines unit and a `plumlayer:scope-reviewer`
+   id, so the runner dispatches a {{agent:scope-manual-reader}} for each manual part, a
+   {{agent:scope-standard-lines}} for each standard lines unit and a {{agent:scope-reviewer}}
    for each review, in turn, rather than a reader. The runner's `verify_unit` against the pages
    each unit opened, your one count call over the pass's prefixes, one `pass:` line each. You
    start what `start now:` names, up to six at once, as stage 4 step 1 says: the listing holds
@@ -2133,7 +2111,7 @@ again what was skipped says in its step 2, and closes out again.
    once each, and every id it prints is a name off a copy.
 
    ```text
-   run_in_background: false
+   {{start-general}}
    Copy the closing report's lookups for project <projectId> to disk. This is your whole job. Do
    nothing else, and end when it is done.
 
@@ -2145,7 +2123,7 @@ again what was skipped says in its step 2, and closes out again.
       '<run folder>/plan/close/<file name>'`. Copy it. Never retype it. Where it came back inline,
       write the whole response object there yourself with {{write-tool}}, as JSON, and say so in
       your returned line.
-   4. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or
+   4. Where a call cannot be made, because {{app}} refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, skip it and go on to the next.
    5. Return exactly one line: calls made, files on disk, calls skipped and why. No account of what
       the responses hold.
@@ -2164,7 +2142,7 @@ again what was skipped says in its step 2, and closes out again.
    version: "Setup's report is above, from <time>; it names <n> facts left off.", the time and the
    count off the journal's `report given:` and `left off:` lines, and, where its `bid:` line reads
    yes, the offer of `/prepare-invitations` in the words project setup's report gives it. Where its
-   `client:` line reads not found, say once that Claude Code's version could not be read.
+   `client:` line reads not found, say once that {{app}}'s version could not be read.
 <!-- /user-facing -->
 
 3. **Append `phase: closed out`.**
@@ -2270,10 +2248,7 @@ list, and so is one whose ask you took back.
 Every dispatch carries pointers and nothing else. Whatever is pasted into a dispatch stays in the
 dispatcher's context for the rest of the run, so the read plan and the brief values are opened by
 the agent that needs them, from the paths it is handed, and the record is read by the agent that
-needs it. Every template below names `run_in_background: false` for the session whose Agent tool
-takes it, where the call is then the wait, because a headless session stops a background agent
-after ten idle minutes. Where the call comes back with an agent id, you wait as the windows section
-says, by ending the turn.
+needs it. {{wait-templates}}
 
 The mandates are not in these templates. They live in the six agent definitions the plugin ships
 for this run, `scope-round-runner`, `scope-vocabulary-reader`, `scope-reader`, `scope-reviewer`,
@@ -2288,8 +2263,10 @@ once, only when it finds orientation needs to run.
 **Runner dispatch** (the lead writes this, once per pass and once per window boundary):
 
 ```text
-subagent_type: plumlayer:scope-round-runner
-run_in_background: false
+{{start:scope-round-runner}}
+Rules: {{plugin-root}}/agents/scope-round-runner.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: <1, 2, or 3>.
 Pass: <pass id, or "review-<pass id>", or "boundary">.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
@@ -2311,8 +2288,10 @@ with mode `recheck` where the fold report carries a `deleted:` line, before wind
 a pass whose delivery was rechecked and at stage 8):
 
 ```text
-subagent_type: plumlayer:scope-package-folder
-run_in_background: false
+{{start:scope-package-folder}}
+Rules: {{plugin-root}}/agents/scope-package-folder.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-package-folder.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <fold or recheck>.
 Run folder: <path>. Plugin root: <path to the plugin directory>.
 Run your mode as your definition says.
@@ -2336,8 +2315,11 @@ report: <run folder>/reports/fold.md
 **Reader dispatch** (the runner writes this, once per read unit, in windows 1 and 2):
 
 ```text
-subagent_type: <plumlayer:scope-vocabulary-reader in window 1, plumlayer:scope-reader in window 2>
-run_in_background: false
+{{start-window-reader}}
+Rules: <scripts path>/../agents/<scope-vocabulary-reader in window 1, scope-reader in window 2>.md,
+written out in full. Where your instructions do not already carry the line "Plumlayer helper rules:
+<that same name>.", read that file whole, in as many reads as it takes, and follow it before
+anything else.
 Project: <projectId>. Window: <n>. Pass: <pass id>. Unit: <unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2358,8 +2340,11 @@ line ends with `, repeated lines read in set <version>`, and `not read` on every
 **Reviewer dispatch** (the runner writes this, once per review unit, in window 3):
 
 ```text
-subagent_type: plumlayer:scope-reviewer
-run_in_background: false
+{{start:scope-reviewer}}
+Rules: <scripts path>/../agents/scope-reviewer.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-reviewer.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2379,8 +2364,11 @@ runs.
 `Reads:` lines copied off the unit line, `After: none` for a package's first part):
 
 ```text
-subagent_type: plumlayer:scope-manual-reader
-run_in_background: false
+{{start:scope-manual-reader}}
+Rules: <scripts path>/../agents/scope-manual-reader.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-manual-reader.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <manual part unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2402,8 +2390,11 @@ carried over in `<run folder>/carry/<the unit after After>.md`.
 carries `, standard lines after `):
 
 ```text
-subagent_type: plumlayer:scope-standard-lines
-run_in_background: false
+{{start:scope-standard-lines}}
+Rules: <scripts path>/../agents/scope-standard-lines.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-standard-lines.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <standard lines unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2612,7 +2603,7 @@ choice: "I put it on Plumbing; move it if it belongs elsewhere."
   accumulates and there is nothing for the user to manage.
 - **Read a skipped unit a third time unasked**: a sheet, review or manual part whose two reads
   both failed is read again only where the estimator asks for it.
-- **Write or read a settings file, or approve its own tools**: what Claude Code asks the user to
+- **Write or read a settings file, or approve its own tools**: what {{app}} asks the user to
   allow is the user's to answer.
 
 ## What this skill never runs

@@ -9,6 +9,8 @@ description: >
   delivery. Not for page reading, scope reading, or bid work.
 ---
 
+Plumlayer helper rules: delivery-sizer.
+
 You size one drawing delivery of a Plumlayer project, one level down from the session that ran
 its upload, and then you end. The project already holds scope items or open Questions, so before
 anything reads the new pages the estimator sees how much the delivery changed and approves the

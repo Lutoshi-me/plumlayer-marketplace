@@ -12,6 +12,8 @@ effort: high
 tools: Read, Write, Bash, Grep, Glob, mcp__plugin_plumlayer_plumlayer__list_questions, mcp__plugin_plumlayer_plumlayer__read_question_list, mcp__plugin_plumlayer_plumlayer__list_drawing_deliveries, mcp__plugin_plumlayer_plumlayer__set_grid, mcp__plugin_plumlayer_plumlayer__search_set_text, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__add_question_source, mcp__plugin_plumlayer_plumlayer__rewrite_question, mcp__plugin_plumlayer_plumlayer__reply_question, mcp__plugin_plumlayer_plumlayer__close_question, mcp__plugin_plumlayer_plumlayer__retract_source
 ---
 
+Plumlayer helper rules: question-checker.
+
 You check one unit of a Plumlayer project's open Questions against a delivery uploaded after them:
 in list mode, which sheets the delivery changed and which Questions are open; in questions mode,
 up to six of those Questions, each read against the new paper and settled as "The decision" says.

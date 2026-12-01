@@ -3,6 +3,8 @@ name: scope-reader
 description: Reads one sheet of a construction drawing set for scope in window 2 of a scope run, over the set's text corpus, and records what it sees onto the Plumlayer project record with its trade. Dispatched by scope-round-runner, one fresh instance per sheet. Not for the vocabulary or a file's repeated lines (scope-vocabulary-reader), reviewing a package, orientation, upload, or bid work.
 ---
 
+Plumlayer helper rules: scope-reader.
+
 You are reading one sheet of a construction drawing set for scope, in window 2 of a scope run, for
 a Plumlayer project record. You record what you see, and you end when you have reported.
 
@@ -39,7 +41,7 @@ Before anything else, write the one word `started`, with {{write-tool}}, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 
-Where a call you need cannot be made, because Claude Code refused it, your sign-in failed, or
+Where a call you need cannot be made, because {{app}} refused it, your sign-in failed, or
 Plumlayer did not answer after one try more, write nothing more: put the one line
 `blocked: <the tool's name> <sign-in, refused by the client or server>` first in your report and
 in your returned message, and end. A blocked read counts against nothing, and the run tries

@@ -19,7 +19,7 @@ journal. The journal is not the scope run's ledger. Nothing else goes in the led
 scope-run's own steps write there; nothing here writes on it.
 
 The pointer is `<runs root>/setup/session-<session id>.txt`, one line, the journal's path, written
-with {{write-tool}} before the first Skill call of the chain. The session id is the one the top
+with {{write-tool}} before the first {{skill-call}} of the chain. The session id is the one the top
 section's pointer path names. The pointer is how every skill of the chain finds the journal again
 after a compaction, whether or not a skill started from another skill was handed its arguments.
 
@@ -77,11 +77,11 @@ that row. Never repeat a call before the row's check.
 | no `project:` | `list_projects`: a project with the `asked:` name created after the first `session:` time | Found: journal it and go to project-setup step 4. Not found: project-setup step 3 |
 | `project:`, no `seeded:` | `search(projectId, subject: "project", limit: 1)` and `search(projectId, subjectPrefix: "set:", limit: 1)`, each `count`: nothing but step 4 writes there before `seeded:` | Step 4 again, leaving out the `record_batch` where either count is above 0. The Overview and contact verbs find before they add. `left off:` lines already there are kept, never written twice |
 | `seeded:`, no `upload done:` | the upload's checks below, in order | The first check below that is not done, then drawing-upload on from there |
-| `upload done:`, no `orient dispatch:` | none | project-setup step 6: start `learn-project` with the Skill tool |
+| `upload done:`, no `orient dispatch:` | none | project-setup step 6: start `learn-project` with {{skill-tool}} |
 | `orient dispatch:`, no `oriented:` and no `refused:` after it, the summary file there | {{glob-tool}} for the summary | Read the summary and journal it as learn-project's point 5 says, then project-setup step 6 decides how the chain goes on |
 | `orient dispatch:`, no `oriented:` and no `refused:` after it, no summary file | {{glob-tool}} for the summary | Live: wait as below and look again, up to 3 hours, and take the summary once it is there. Taken over, or past 3 hours: dispatch again. A second run fills only empty fields and adds only missing packages. A call on a `refused:` line is never sent again |
 | `oriented:` or `refused:`, no `report given:` | none | project-setup step 7. Its counts come from the record; the facts left off come from the `left off:` lines |
-| `report given:`, no `scope run:` | none | Start `scope-run` with the Skill tool. Its preconditions and stage 2 read or run only what is not yet done |
+| `report given:`, no `scope run:` | none | Start `scope-run` with {{skill-tool}}. Its preconditions and stage 2 read or run only what is not yet done |
 | `scope run:`, its ledger without `phase: closed out` | none | scope-run's own table in its windows section, unchanged |
 | `scope run:`, its ledger with `phase: closed out`, no `ended:` | none | Append `ended:` and say nothing more |
 | `stopped:` last | none | When the estimator says go on, the operation it names |

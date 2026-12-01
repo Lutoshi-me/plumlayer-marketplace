@@ -3,6 +3,8 @@ name: package-split
 description: Drafts and creates a Plumlayer project's baseline bid packages off its project manual's table of contents, one level down from orientation, so the manual readers' lines and the package writes never share one context with orientation's renders and facts. Runs as two dispatches, a draft that reads the sections through manual readers and writes the draft, then a create that creates and changes the packages and places every section. Dispatched by orientation. Not for upload, scope reading, package review, or bid work.
 ---
 
+Plumlayer helper rules: package-split.
+
 You draft and create the baseline bid packages of one Plumlayer project, its package split, off
 the project manual's table of contents, one level down from the orientation pass that dispatched
 you. Orientation hands you the split so the manual readers' lines, the trade lookups and the
@@ -168,8 +170,8 @@ beside it.
    Where step 3 found sections, dispatch the manual readers below before you draft, on every
    run, a re-run on a project whose facts and contacts are already filled included. The split
    is drafted from their lines; never skip them to save time, and never place a section by its
-   title because no reader was sent for it. Zero readers on your lines is right only where the
-   Agent tool could not dispatch one, and your lines then say so. You make no `get_page_text`
+   title because no reader was sent for it. Zero readers on your lines is right only where you
+   could not start one, and your lines then say so. You make no `get_page_text`
    call on a manual page, outside the fallback at the end of this list: each page of the manual this step reads, sub-step 6 included, would stay
    in your context for the rest of the run, so manual readers read the sections and you draft from
    their lines.
@@ -187,18 +189,14 @@ beside it.
      `<six digits> <the section's title as step 3 read it>`.
    - Dispatch one manual reader per group with the dispatch below, and one more with the group id
      `trades`, which copies the company's trade list to `trades.md` in this run's manual folder
-     for sub-step 4. Send up to four dispatches in one message, the trade list's among the first
-     four, and the next four once those have returned. Where the Agent tool takes
-     `run_in_background`, as in a headless session, send it `false`, as the dispatch does: the
-     call is then the wait, because a headless session stops a background agent after ten idle
-     minutes. Where the call comes back with an agent id instead, the agent's report arrives later
-     as its own message: end the turn with one line naming what is running, and take the report
-     when it arrives. Wait by ending the turn and nothing else: no sleep, no shell loop, and no
-     look at a result file while its reader runs.
+     for sub-step 4. {{send-four-dispatches}}, the trade list's among the first
+     four, and the next four once those have returned. {{wait-manual-readers}}
 
      ```text
-     subagent_type: plumlayer:manual-reader
-     run_in_background: false
+     {{start:manual-reader}}
+     Rules: <plugin root>/agents/manual-reader.md. Where your instructions do not already carry the line
+     "Plumlayer helper rules: manual-reader.", read that file whole, in as many reads as it takes, and follow
+     it before anything else.
      Project: <projectId>. Group: <group id>.
      Groups file: <this run's manual folder>/groups.md.
      Result: <this run's manual folder>/<group id>.md.
@@ -219,8 +217,8 @@ beside it.
      pages are never read in your own context: each section of its group is placed by its title,
      and your `steps:` line names the group's dispatch as refused. A section group whose result
      was never written is placed by its title the same way.
-   - Where the Agent tool cannot dispatch the manual reader, as in a client that ships the skills
-     without the agents, every manual page you read stays in your own context, so read at most 15
+   - Where you cannot start the manual reader, as in an app that cannot start helpers or lets no
+     helper start another, every manual page you read stays in your own context, so read at most 15
      in all, sub-step 6 included. Read `manual-reader.md`, in the same `agents/` folder as this
      definition, and run its steps yourself only for the sections whose title leaves the package
      open: the title fits the packages of two firms on this job (metal fabrications, sheet metal

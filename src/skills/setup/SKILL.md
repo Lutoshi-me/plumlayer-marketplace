@@ -108,7 +108,7 @@ their first project.
 
 On a first setup only, when step 1 found no profile, end with these sentences as they are:
 "Plumlayer's own steps run on their own. They change files only in the Plumlayer folder on this
-computer and send only to your Plumlayer account. Anything else Claude does works as it did before
+computer and send only to your Plumlayer account. Anything else {{agent-name}} does works as it did before
 you installed Plumlayer."
 Never say them on a later run, and never tell the user to change a setting, choose a mode, or
 approve a tool.

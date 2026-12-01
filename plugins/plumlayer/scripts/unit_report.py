@@ -225,6 +225,7 @@ was read or a search was run.
 from __future__ import annotations
 
 import argparse
+import codecs
 import re
 import sys
 from pathlib import Path
@@ -413,7 +414,53 @@ def sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
     """
     Each label's text: what follows the label on its line, then each line under it up to the next
     label, blank lines dropped. A label written twice keeps its first.
+
+    A report read this way short of a label is read once more as `loose_text` gives it, and that
+    reading is taken where it finds more labels, so a report another model wrote in markdown is read
+    as the same report, and a report whole as written is read exactly as before.
     """
+    found = _sections(text, labels)
+    if len(found) < len(labels):
+        loose = _sections(loose_text(text, labels), labels)
+        if len(loose) > len(found):
+            return loose
+    return found
+
+
+# What `loose_text` reads past: a code fence line, a markdown heading line, a list marker or a
+# number before a label, bold and code marks, a label in other case, and a space before its colon.
+_FENCE_LINE_RE = re.compile(r"^(?:```|~~~)")
+_HEADING_LINE_RE = re.compile(r"^#{1,6}\s")
+_LOOSE_LABEL_RE = re.compile(r"^(?:(?:[-*+]|[0-9]+[.)])\s+)?([A-Za-z][A-Za-z0-9 -]*?)\s*:(?:\s+|$)")
+# The labels the created line and the sent line carry after their first, in the case they take.
+_INLINE_LABEL_RE = re.compile(r"\b(updated|questions raised|questions replied|landed|conflicts)\s*:", re.IGNORECASE)
+
+
+def loose_text(text: str, labels: tuple[str, ...]) -> str:
+    """
+    A report's text with the markdown a model other than the one the report shapes were tuned on
+    tends to add taken off: code fence and heading lines dropped, bold and code marks removed, and
+    a line that opens with one of `labels`, after a list marker or a number, in any case, with or
+    without a space before its colon, rewritten to open `<label>: ` as the shapes give it. Nothing
+    else on a line changes, so every count and id is held to the same checks.
+    """
+    wanted = {label.lower() for label in labels}
+    out: list[str] = []
+    for raw in text.splitlines():
+        line = raw.replace(" ", " ").strip()
+        if _FENCE_LINE_RE.match(line) or _HEADING_LINE_RE.match(line):
+            continue
+        line = line.replace("**", "").replace("`", "").strip()
+        label = _LOOSE_LABEL_RE.match(line)
+        if label and label.group(1).strip().lower() in wanted:
+            rest = line[label.end():].strip()
+            line = f"{label.group(1).strip().lower()}:" + (f" {rest}" if rest else "")
+            line = _INLINE_LABEL_RE.sub(lambda m: m.group(1).lower() + ":", line)
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def _sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     current: list[str] | None = None
     for raw in text.splitlines():
@@ -807,9 +854,25 @@ def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = 
     not held, which its picture read is held to; None where no run folder was given. `notes` are the
     general notes the notes script prints for a standard lines unit or a manual part, each of which
     its report names once; None where no run folder was given or it cannot tell.
+
+    A report that is not whole as written is held once more as `loose_text` gives it, and that
+    holding is taken where it finds the report whole: a report whole as written is held exactly
+    as before.
     """
+    args = (kind, owed, owed_given, spans, sheet_type, notes)
+    broken, mismatches = _problems(text, *args)
+    if broken:
+        loose_broken, loose_mismatches = _problems(loose_text(text, LABELS[kind]), *args)
+        if not loose_broken:
+            return loose_broken, loose_mismatches
+    return broken, mismatches
+
+
+def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,
+              sheet_type: tuple[str | None, str | None] | None,
+              notes: list[int] | None) -> tuple[list[str], list[str]]:
     labels = LABELS[kind]
-    found = sections(text, labels)
+    found = _sections(text, labels)
     missing = [label for label in labels if label not in found]
     if missing:
         # A few labels and a count, so the runner's note on it stays one short clause.
@@ -993,10 +1056,20 @@ def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, 
 def report_text(data: bytes) -> str | None:
     """
     A report's bytes as text, strictly UTF-8, or None where they are not: one decoding for a report
-    file and for a returned message on stdin, so the two are held alike.
+    file and for a returned message on stdin, so the two are held alike. A file that opens with a
+    byte order mark is read in the encoding the mark names, its mark dropped: a shell on Windows
+    writes a file as UTF-16 with a mark unless it is told otherwise, and a model writing its report
+    through one leaves the same report.
     """
+    for mark, encoding in ((codecs.BOM_UTF8, "utf-8"), (codecs.BOM_UTF16_LE, "utf-16-le"),
+                           (codecs.BOM_UTF16_BE, "utf-16-be")):
+        if data.startswith(mark):
+            data, chosen = data[len(mark):], encoding
+            break
+    else:
+        chosen = "utf-8"
     try:
-        return data.decode("utf-8")
+        return data.decode(chosen)
     except UnicodeDecodeError:
         return None
 

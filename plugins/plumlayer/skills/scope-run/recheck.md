@@ -91,6 +91,9 @@ folder>/ledger.md' r <pass id>`. The runner dispatch:
 ```text
 subagent_type: plumlayer:scope-round-runner
 run_in_background: false
+Rules: <plugin root>/agents/scope-round-runner.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: r.
 Pass: <"recheck-<pass id>" or "retire-<pass id>">.
 Delivery: <deliveryId>, label <the delivery's label>. Plan file: <plan file>.

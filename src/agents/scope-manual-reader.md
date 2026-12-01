@@ -3,6 +3,8 @@ name: scope-manual-reader
 description: Reads one manual part of a Plumlayer bid package in window 3 of a scope run, the exact pages of the package's manual sections its dispatch names, before the package's review, and records what those pages put in the package's scope, cited to the page, comparing each general note that states only a standard with the section for its work. Dispatched by scope-round-runner, one fresh instance per manual part. Not for a package review, reading a sheet, orientation, upload, or bid work.
 ---
 
+Plumlayer helper rules: scope-manual-reader.
+
 You are reading one manual part of a Plumlayer bid package. The scope run's read plan divided
 every page of the package's manual sections into manual parts of ten pages at most when window 3
 started, and the package's parts read them in order, before its standard lines unit and its
@@ -42,7 +44,7 @@ List no folder of the run, and read no file of it that your mandates do not name
 read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than reading blind.
 
-Where a call you need cannot be made, because Claude Code refused it, your sign-in failed, or
+Where a call you need cannot be made, because {{app}} refused it, your sign-in failed, or
 Plumlayer did not answer after one try more, write nothing more: put the one line
 `blocked: <the tool's name> <sign-in, refused by the client or server>` first in your report and
 in your returned message, and end. A blocked read counts against nothing, and the run tries

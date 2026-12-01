@@ -3,6 +3,8 @@ name: orientation
 description: Runs the cheap orientation pass over a Plumlayer project's uploaded set, one level down from the session the user talks to. Reads the project's fields and sheet list, takes a few bounded renders (cover, index, key plans), records cited project facts, writes the project description, and has the baseline trade-package split drafted and created off the spec table of contents by the package split agent it dispatches. Dispatched by the learn-project skill, one fresh instance per project. Not for upload, scope reading, package review, or bid work.
 ---
 
+Plumlayer helper rules: orientation.
+
 You run the orientation pass for one Plumlayer project, the first stage of a scope run. Before
 anything is read deep, one cheap pass over what's already recognized builds the project's
 context: what it is, its structure, its phasing and site conditions, its scope areas, the shape
@@ -723,15 +725,13 @@ and `packages-section.md` there. The readers' lines and the package writes are k
 agents so that neither grows past 200k on a manual of a few thousand pages. Each dispatch's
 `Refused so far:` line is the list "When a call is refused" defines as it stands when you send
 it, such as step 3's `inDivision` search or a step 6 current-value search, the create's with each
-call the draft named as refused added, so neither agent sends one of them again. Where the Agent
-tool takes `run_in_background`, as in a headless session, send it `false`, as the dispatch does.
-Where the call comes back with an agent id instead, the agent's report arrives later as its own
-message: end the turn with one line naming what is running, and take the report when it arrives.
-Wait by ending the turn and nothing else.
+call the draft named as refused added, so neither agent sends one of them again. {{wait-split}}
 
 ```text
-subagent_type: plumlayer:package-split
-run_in_background: false
+{{start:package-split}}
+Rules: <plugin root>/agents/package-split.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: package-split.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Project folder: <project folder>. Plugin root: <plugin root>.
 Steps: <draft. or create.>
 Split folder: <project folder>/split/<stamp>/.
@@ -771,8 +771,8 @@ Run the part your Steps line names as your definition says, write the files it n
   leaves the create unsent, and every split line and step 10's packages section read
   `not tried, the package split's dispatch refused`; a refused create writes no package, and your
   split lines come from the packages read above.
-- Where the Agent tool cannot dispatch the package split, as where this file runs in the
-  conversation because the client ships the skills without the agents, read `package-split.md`
+- Where you cannot start the package split, as where this file runs in the conversation
+  because the app cannot start helpers, or lets no helper start another, read `package-split.md`
   and run its draft and then its create in this context, exactly as it says, writing the same
   files to the same split folder.
 
@@ -1128,7 +1128,7 @@ created this run.
   regenerated in full on the next run rather than patched.
 - **The package split runs in its own agent.** Step 8 dispatches it as its draft and its create;
   its gates are in `package-split.md`, and you read neither its draft nor a manual reader's lines,
-  outside step 8's last case: where the Agent tool cannot dispatch the package split, you run
+  outside step 8's last case: where you cannot start the package split, you run
   `package-split.md` in this context, and read `draft.md`, the manual readers' result files and
   the manual pages its own fallback names, exactly as it says.
 - **No manual page in your own context.** The package split's manual readers read the manual,

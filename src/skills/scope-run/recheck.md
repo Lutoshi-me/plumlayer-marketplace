@@ -37,13 +37,10 @@ in one sentence that the comparison could not be finished and why.
 ## 2. Copy the rows
 
 Send one fresh agent, whose whole job is this and which then ends, with the copy below, `Rows to:
-rows-before`. Read its one line and nothing else. Where the Agent tool takes `run_in_background`,
-send it `false`, as the template does: the call is then the wait. Where the call comes back with an
-agent id instead, the agent's report arrives later as its own message: end the turn with one line
-naming what is running, and take the report when it arrives.
+rows-before`. Read its one line and nothing else. {{wait-copy}}
 
 ```text
-run_in_background: false
+{{start-general}}
 Copy the recheck's rows for project <projectId> to disk. This is your whole job. Do nothing else,
 and end when it is done.
 Rows to: <rows-before or rows-after>.
@@ -61,7 +58,7 @@ Rows to: <rows-before or rows-after>.
    same place yourself with {{write-tool}}, as JSON, and say so in your returned line.
 4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for each
    file. No account of what the rows are, no subjects, no sheet numbers.
-5. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or Plumlayer
+5. Where a call cannot be made, because {{app}} refused it, your sign-in failed, or Plumlayer
    did not answer after one try more, stop and return exactly one line instead:
    `blocked: <tool> <sign-in, refused by the client or server>`.
 ```
@@ -89,8 +86,10 @@ back, which reads 0 under each since the recheck creates nothing, and `lead_pass
 folder>/ledger.md' r <pass id>`. The runner dispatch:
 
 ```text
-subagent_type: plumlayer:scope-round-runner
-run_in_background: false
+{{start:scope-round-runner}}
+Rules: <plugin root>/agents/scope-round-runner.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: r.
 Pass: <"recheck-<pass id>" or "retire-<pass id>">.
 Delivery: <deliveryId>, label <the delivery's label>. Plan file: <plan file>.

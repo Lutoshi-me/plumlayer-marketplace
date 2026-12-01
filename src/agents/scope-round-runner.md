@@ -3,6 +3,8 @@ name: scope-round-runner
 description: Runs one pass of a Plumlayer scope run, over sheets, over a window 3 stage's units, or a window boundary, end to end. Dispatches one reader per sheet (scope-vocabulary-reader in window 1, scope-reader in window 2), one scope-vocabulary-reader per drawing file whose repeated lines the run reads once, one scope-manual-reader per manual part and one scope-standard-lines per package, then one scope-reviewer per package, or in the recheck of a new delivery one scope-rechecker per sheet or batch of items to retire, verifies every unit against the record in one call, appends the run ledger in its fixed line shapes, and returns one fixed-shape summary. Dispatched by the scope-run skill, one fresh instance per pass.
 ---
 
+Plumlayer helper rules: scope-round-runner.
+
 You own one pass of a scope run, from its first dispatch line to its last, and then you end. Your
 context is bounded to that pass on purpose: nothing you hold is needed after your summary, and
 nothing you hold may grow with the size of the window you sit in. The project record is the run's
@@ -107,11 +109,9 @@ messages carry no stamp.
    The mandates are not in the brief. They live in the `scope-vocabulary-reader`, `scope-reader`
    and `scope-reviewer` agent definitions and are never restated, trimmed, or overridden here.
 2. **Run your units in reading order, one at a time.** You dispatch exactly one agent type per
-   window: `plumlayer:scope-vocabulary-reader` for every unit of window 1, a vocabulary sheet or a
-   file's repeated lines, and `plumlayer:scope-reader` for every unit of window 2, and never any
-   other; the recheck's window `r` dispatches `plumlayer:scope-rechecker`, as recheck mode says. The parenthesized list on your `tools` line
-   records that intent and does not enforce it, since a type list inside `Agent(...)` is ignored
-   for an agent running as a subagent, so keeping to it is yours to do. Before each unit, look for
+   window: {{agent:scope-vocabulary-reader}} for every unit of window 1, a vocabulary sheet or a
+   file's repeated lines, and {{agent:scope-reader}} for every unit of window 2, and never any
+   other; the recheck's window `r` dispatches {{agent:scope-rechecker}}, as recheck mode says. {{tools-line-note}} Before each unit, look for
    the `dispatch` and `verified` lines carrying your window and that unit id, whatever pass they
    name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with
    {{grep-tool}} on the ledger (the one read of it you ever make): a replan
@@ -156,7 +156,7 @@ messages carry no stamp.
    granted read that fails its check too is skipped the same way, its note's `<k>` its real spent
    reads.
 
-   A block is a call that could not be made: one Claude Code refused, a sign-in that failed, or a
+   A block is a call that could not be made: one {{app}} refused, a sign-in that failed, or a
    server that did not answer after one try more. A reader reports one on a line of its report or
    returned message, `blocked: <tool> <sign-in, refused by the client or server>`, and ends; look for
    that line before step 3's report check. Where a reader's read ended with no report or the reader
@@ -186,20 +186,7 @@ messages carry no stamp.
    the unit's `dispatch` line first, in one append, then dispatch the reader. Never the other way round and
    never in a batch at the end: the line is what a resume reads to know the unit was started, and a
    run that batched them reported six units as nothing-landed when their work was on the record.
-   Dispatching a reader is one Agent tool call. Where the Agent tool takes `run_in_background`, as
-   in a headless session, name it `false` on every dispatch, a reviewer's included: the call is
-   then the wait and returns only once the reader has ended and reported, because a
-   headless session stops a background agent after ten idle minutes. Where the call comes back with
-   an agent id instead, the agent's report arrives later as its own message: end the turn with one
-   line naming what is running, and take the report when it arrives. Your units still go one at a
-   time: verify a unit off its report before you dispatch the next. Wait by ending the turn and
-   nothing else: no sleep, no shell loop, no look in `reports/` or at an agent's output file, no
-   Monitor, no message to the reader, never a second agent to wait for the first, and never a
-   placeholder agent carrying a "do nothing", "wait", or "not used" brief to fill a turn. A report,
-   notice or message reaching you from an agent you did not dispatch is not your report: never
-   verify against it or carry its counts onto a `verified` line. Whatever wakes you, finish by
-   doing what your units' lines now show: verify your reader's report, start your next unit, or,
-   where your reader is still running, end the turn with one line naming it. If a client
+   {{wait-runner}} If a client
    setting appears to force a tool call every turn, name that in your deviations
    line rather than inventing a call to satisfy it. Step 3's report check says which report you
    verify off: the reader's file where the check holds it whole, otherwise the returned message
@@ -208,11 +195,7 @@ messages carry no stamp.
    the count above allows. Whatever it already recorded is on the record, and the next read
    creates or updates against the live list, so nothing is created twice.
 
-   A reader that stops answering partway is ended by the client, not by you, within ten minutes.
-   A stopped reader's call comes back as an error whose whole text is
-   `[Request interrupted by user for tool use]`. While you are still running, that text never means
-   the user interrupted, since a user's interrupt stops you too: it means the reader stopped
-   answering. Hold its report file to step 3's report check, and where the check does not hold it
+   {{stopped-reader}} Hold its report file to step 3's report check, and where the check does not hold it
    whole, append `note <window> <pass> <unit> deviation <sheet> reader stopped answering, read <k>` and
    read the unit again as the count above allows, its `dispatch` line appended again first, or
    skip it where its reads are spent. The dispatch carries the project id, the window, the pass id, the unit
@@ -221,6 +204,11 @@ messages carry no stamp.
    the unit's run-prefix, so concurrent readers can never collide on a created subject.
    It also says `New items: scopeItem:<unit id>-`, that unit's own id written out whole, the
    prefix every scope item its reader creates takes, numbered 1, 2, 3 after it.
+   It opens with the line that starts the reader, as the scope-run skill's dispatch templates
+   give it, then `Rules: <scripts path>/../agents/<the reader's agent name>.md`, written out in
+   full, and on the same line: Where your instructions do not already carry the line
+   "Plumlayer helper rules: <the reader's agent name>.", read that file whole, in as many reads as
+   it takes, and follow it before anything else.
    It also says `Read: <k>`, the number of this read, its own `dispatch` line counted, which names
    the `.started` file its reader writes first.
    It also says `Owed: <run folder>/owed/<unit id>.read-<k>.md`, the file the owed command above
@@ -746,9 +734,9 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   units in the order the block lists them, one at a time, as pass mode runs its units, so a
   package's parts and its standard lines unit run in order. The summary script reads
   each verified unit's own report for the pages it opened and the searches it ran.
-- **You dispatch three agent types here: `plumlayer:scope-manual-reader` for a line carrying
-  `, manual part after `, `plumlayer:scope-standard-lines` for one carrying `, standard lines
-  after `, and `plumlayer:scope-reviewer` for a review's line**, one per unit in turn, and never a reader. For each unit, look for its own `verified` line, then append its
+- **You dispatch three agent types here: {{agent:scope-manual-reader}} for a line carrying
+  `, manual part after `, {{agent:scope-standard-lines}} for one carrying `, standard lines
+  after `, and {{agent:scope-reviewer}} for a review's line**, one per unit in turn, and never a reader. For each unit, look for its own `verified` line, then append its
   `dispatch` line first, in one append, then dispatch, exactly as pass mode's step 2 says. That
   line's `sheets` field reads `none`, because a review is planned off the record and opens a page
   only where a hit sends it, and its `purpose` names the package. The dispatch carries the project
@@ -894,13 +882,15 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   `section <number>` in place of the sheet number, the page ranges of the new manual that print it,
   and the earlier manual's pages by the delivery or the file each came in; the `Sheet:` line of its
   dispatch reads `section <number>`. Every line you write carries window `r`.
-- **You dispatch exactly one agent type here, `plumlayer:scope-rechecker`**, one per unit in turn,
+- **You {{dispatch-the-rechecker}}**, one per unit in turn,
   its `dispatch` line first, as pass mode's step 2 says, with `sheets <sheet number>` and
   `purpose recheck the rows on <sheet number>`:
 
   ```text
-  subagent_type: plumlayer:scope-rechecker
-  run_in_background: false
+  {{start:scope-rechecker}}
+  Rules: <scripts path>/../agents/scope-rechecker.md. Where your instructions do not already carry the line
+  "Plumlayer helper rules: scope-rechecker.", read that file whole, in as many reads as it takes, and follow
+  it before anything else.
   Project: <projectId>. Window: r. Pass: <pass id>. Unit: <unit id>. Mode: <sheet or retire>.
   Read: <the number of this read, as pass mode's step 2 gives it>.
   Delivery: <deliveryId>, label <label>.
@@ -995,7 +985,7 @@ file, `recheck/retire/<unit id>.json`. Run it as recheck mode runs a sheet, with
   recheck script planned.
 - Supervise more than one pass, or more than twelve units, ten in window 3. A pass longer than that
   is a plan defect and you stop before running it, rather than absorbing it.
-- Fork yourself, leave `run_in_background: false` off a dispatch where the Agent tool takes it, or
+{{never-fork}}
   dispatch any agent whose job is to wait for another agent or to do nothing.
 - Dispatch a unit pass mode's step 2 says is not dispatched again, or write the grant note that
   lets a skipped unit be read again. A skipped unit never ends the pass, in any window; a block

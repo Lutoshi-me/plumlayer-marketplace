@@ -54,16 +54,11 @@ adds to these counts. The sheet checker's files stay where "Who reads the pages"
    rest.
 
 A dispatch carries pointers and nothing else. Dispatch the list unit alone and take its report
-before any other. Page units go one at a time, and questions units up to four at once: send up to
-four Agent calls in one message, in line order, and when they have all reported send the next four.
+before any other. Page units go one at a time, and questions units up to four at once: {{send-four}}, in line order, and when they have all reported send the next four.
 Two questions units never write on one Question, since the list unit puts each Question on one line
 of the file, and they only read the pages. Before each unit's first dispatch, write the time to
 `<report path>.dispatched` with `sh '<plugin root>/scripts/run.sh' files.py time '<that file>'`. `Asked before:` is the time you noted before step 9's
-`reconcile_set(projectId, record: true)`. Where the Agent tool takes `run_in_background`, send it
-`false`, as the template does. Where the call comes back with an agent id instead, the agent's
-report arrives later as its own message: end the turn with one line naming what is running, and
-take the report when it arrives. There, the line names every unit running, and as each report
-arrives you dispatch the next unit, keeping up to four running. Where a unit's report did not
+`reconcile_set(projectId, record: true)`. {{wait-questions}} Where a unit's report did not
 arrive, its report file in the re-read folder is the report; where the file is absent too, send
 that unit once more with `Since:` set to the time its `.dispatched` file holds, read with
 {{read-tool}}. A second
@@ -72,8 +67,10 @@ and take their reports, and name in the closing report each unit's lines and whi
 twice.
 
 ```text
-subagent_type: plumlayer:question-checker
-run_in_background: false
+{{start:question-checker}}
+Rules: <plugin root>/agents/question-checker.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: question-checker.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <list or questions>.
 Delivery: <deliveryId>, label <issue label>, issue <set, addendum, or none>, manual <the fileId of each manual file step 8 filed in this upload, or "none">; or "manual", with the fileId of each manual file.
 Asked before: <the time you noted before step 9's recording call>.

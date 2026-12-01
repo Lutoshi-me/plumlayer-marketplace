@@ -65,8 +65,8 @@ report arrives later as its own message: end the turn with one line naming what 
 take the report when it arrives. There, the line names every unit running, and as each report
 arrives you dispatch the next unit, keeping up to four running. Where a unit's report did not
 arrive, its report file in the re-read folder is the report; where the file is absent too, send
-that unit once more with `Since:` set to the time its `.dispatched` file holds, read with the
-Read tool. A second
+that unit once more with `Since:` set to the time its `.dispatched` file holds, read with
+the Read tool. A second
 miss of any unit stops the re-read there: dispatch no new unit, let the units still running finish
 and take their reports, and name in the closing report each unit's lines and which of them missed
 twice.
@@ -74,6 +74,9 @@ twice.
 ```text
 subagent_type: plumlayer:question-checker
 run_in_background: false
+Rules: <plugin root>/agents/question-checker.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: question-checker.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <list or questions>.
 Delivery: <deliveryId>, label <issue label>, issue <set, addendum, or none>, manual <the fileId of each manual file step 8 filed in this upload, or "none">; or "manual", with the fileId of each manual file.
 Asked before: <the time you noted before step 9's recording call>.

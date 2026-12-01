@@ -79,6 +79,9 @@ the project's name, so two projects of one name never write over each other's pa
 ```text
 subagent_type: plumlayer:orientation
 run_in_background: false
+Rules: ${CLAUDE_PLUGIN_ROOT}/agents/orientation.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: orientation.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Project folder: <runs root>/<projectId>/. Plugin root: ${CLAUDE_PLUGIN_ROOT}.
 Summary: <project folder>/learn-project-summary.md.
 Orient on this project as your definition says, write your summary to that path, then return it.
@@ -88,8 +91,8 @@ The orientation steps, 1 to 11, with their gates, are the agent's definition,
 `agents/orientation.md` in the plugin's own folder, beside its `skills/` folder, and other files
 cite them by those numbers: step 8 is the package split, whose sub-steps, step 8 sub-step 6 among
 them, and defaults are in `agents/package-split.md` beside it. You never run a render, a page read,
-or a package call of those steps yourself. A client that ships this plugin's skills without its
-agents has no agent to dispatch: there, read that definition and run its steps 1 to 11 in this
+or a package call of those steps yourself. An app that cannot start a helper at
+all has no agent to dispatch: there, read that definition and run its steps 1 to 11 in this
 conversation, exactly as it says, step 8 by `agents/package-split.md` as it says, and at step 11
 tell the user what the block below says rather than returning a summary. There, the user's own
 request in this conversation for a new project description stands in for the dispatch's

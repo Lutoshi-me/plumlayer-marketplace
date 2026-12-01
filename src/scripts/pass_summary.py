@@ -282,9 +282,11 @@ def read_outcomes(path: Path) -> list[dict]:
     if not path.is_file():
         raise SummaryError(f"no recheck report at {path}, so what its unit found cannot be counted")
     try:
-        text = path.read_text(encoding="utf-8")
+        text = unit_report_script.report_text(path.read_bytes())
     except Exception as e:
         raise SummaryError(f"cannot read the recheck report at {path}: {e}") from e
+    if text is None:
+        raise SummaryError(f"the recheck report at {path} is not UTF-8 text")
     found: list[dict] = []
     for number, raw in enumerate(text.splitlines(), 1):
         outcome = read_outcome_line(raw.strip(), f"{path} line {number}")
@@ -965,9 +967,15 @@ def read_review(path: Path) -> dict:
     if not path.is_file():
         raise SummaryError(f"no review report at {path}, so the pages it opened cannot be counted")
     try:
-        text = path.read_text(encoding="utf-8")
+        text = unit_report_script.report_text(path.read_bytes())
     except Exception as e:
         raise SummaryError(f"cannot read the review report at {path}: {e}") from e
+    if text is None:
+        raise SummaryError(f"the review report at {path} is not UTF-8 text")
+    # A report the check took off its loose reading is counted off the same reading.
+    labels = unit_report_script.REVIEW_LABELS
+    if len(unit_report_script.sections(text, labels)) > len(unit_report_script._sections(text, labels)):
+        text = unit_report_script.loose_text(text, labels)
 
     searches: int | None = None
     searches_seen = False

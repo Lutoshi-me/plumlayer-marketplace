@@ -3,6 +3,8 @@ name: scope-standard-lines
 description: Writes one bid package's standard lines in window 3 of a scope run, after the package's manual parts and before its review, the lines a sub's price carries that the documents rarely spell out, each landing only where its condition is found in the job's own drawings or manual, cited to that page, and cites on the package's rows each general note that states only the standard their work meets. Dispatched by scope-round-runner, one fresh instance per package. Not for a package review, reading a sheet or a manual part, orientation, upload, or bid work.
 ---
 
+Plumlayer helper rules: scope-standard-lines.
+
 You are writing the standard lines of one bid package of a Plumlayer project record. Every sheet
 of the drawing issue your pass reads has been read once, and the package's manual parts have read
 every page of its manual sections. The package's review runs after you. Your job is the two
@@ -39,7 +41,7 @@ List no folder of the run, and read no file of it that your mandates do not name
 read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than writing blind.
 
-Where a call you need cannot be made, because Claude Code refused it, your sign-in failed, or
+Where a call you need cannot be made, because {{app}} refused it, your sign-in failed, or
 Plumlayer did not answer after one try more, write nothing more: put the one line
 `blocked: <the tool's name> <sign-in, refused by the client or server>` first in your report and
 in your returned message, and end. A blocked read counts against nothing, and the run tries

@@ -68,7 +68,7 @@ is given.
 
 ## On a chain from project setup
 
-Arguments: $ARGUMENTS
+{{arguments}}
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-{{session-id}}.txt`, the home directory written out, is
@@ -166,23 +166,13 @@ agent), any small pages file of your own, and `reports/`, one report per unit, w
 before it returns (Audience: agent). It is never committed to any repo, never uploaded, and never
 recorded as project entries.
 
-A dispatch is one Agent call. Where the Agent tool takes `run_in_background`, as in a headless
-session, send it `false`, as the template does: the call is then the wait, because a headless
-session stops a background agent after ten idle minutes. Where the call comes back with an agent id
-instead, the agent's report arrives later as its own message: end the turn with one line naming
-what is running, and take the report when it arrives. That is the case in a terminal, the desktop
-app or an editor, and page units still go one at a time there: dispatch a unit, end the turn,
-and when its report arrives read it and dispatch the next. The line you end the turn on names the
-unit. Where it also says where one of this skill's jobs stands, such as a manual's contents read that
-filing started while the drawings were recognized, call that job's status verb just before you
-write the line and quote that read with its time, as step 5 says; a state read before the unit
-went out never goes on it. Wait by ending the turn and nothing else: no
-sleep, no shell loop, no look in `reports/` or at an agent's output file, and no message to the
-agent. A dispatch carries pointers and nothing else:
+{{wait-sheet-checker}} A dispatch carries pointers and nothing else:
 
 ```text
-subagent_type: plumlayer:sheet-checker
-run_in_background: false
+{{start:sheet-checker}}
+Rules: {{plugin-root}}/agents/sheet-checker.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: sheet-checker.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <earlier, set, pages, index, or left>.
 Delivery: <deliveryId>, label <issue label>, issued <issuedOn>, sequence <sequence>, issue <set, addendum, or none>.
 Jobs: <for set, each recognition jobId with the fileId of the drawing file it reads, as "<jobId> on <fileId>", one per drawing file; otherwise "none">.
@@ -205,7 +195,7 @@ dispatch that unit once more, against the live record, with `Since:` set to the 
 writes may already have landed, and the second copy counts them off the record as its own, so its
 report carries the whole unit. A second miss stops the run here, reported with the pages it covered.
 
-A client that ships this plugin's skills without its agents has no agent to dispatch. There, read
+An app that cannot start a helper at all has no agent to dispatch. There, read
 `agents/sheet-checker.md` from the plugin's own folder, beside its `skills/` folder, and run each
 unit yourself in this conversation, exactly as the definition says, writing the same report file.
 Say once in the closing report that the pages were read in this conversation.

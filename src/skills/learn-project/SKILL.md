@@ -21,7 +21,7 @@ the scope run (`scope-run`).
 
 ## On a chain from project setup
 
-Arguments: $ARGUMENTS
+{{arguments}}
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-{{session-id}}.txt`, the home directory written out, is
@@ -52,14 +52,7 @@ manual they once filled most of that session. A user typing /learn-project, `pro
    the user asked in this conversation for a new Structure, Phasing or Site Conditions row, add
    one line at its end, `Rewrite the rows: <each row the user asked for anew>`, naming those rows
    alone by their Overview names, separated by commas, such as `Rewrite the rows: Phasing, Site
-   Conditions`; without that line, the agent writes a row only where it is empty. Where the
-   Agent tool takes
-   `run_in_background`, as in a headless session, send it `false`, as the dispatch does: the call
-   is then the wait, because a headless session stops a background agent after ten idle minutes.
-   Where the call comes back with an agent id instead, the agent's report arrives later as its own
-   message: end the turn with one line naming what is running, and take the report when it
-   arrives. Here its report is the summary. Wait by ending the turn and nothing else: no sleep, no
-   shell loop, and no look at the summary file while the agent runs.
+   Conditions`; without that line, the agent writes a row only where it is empty. {{wait-orientation}}
 3. Read back only its summary. Never relay the agent's own wording to the user and never open the
    packet to retell it: what orientation learned is on the record, and the summary says where.
    Where the summary did not arrive in the message, its summary file is the summary: open that
@@ -77,8 +70,10 @@ the home directory written out: the folder `scope-run` uses, named for the proje
 the project's name, so two projects of one name never write over each other's packet or summary.
 
 ```text
-subagent_type: plumlayer:orientation
-run_in_background: false
+{{start:orientation}}
+Rules: {{plugin-root}}/agents/orientation.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: orientation.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Project folder: <runs root>/<projectId>/. Plugin root: {{plugin-root}}.
 Summary: <project folder>/learn-project-summary.md.
 Orient on this project as your definition says, write your summary to that path, then return it.
@@ -88,8 +83,8 @@ The orientation steps, 1 to 11, with their gates, are the agent's definition,
 `agents/orientation.md` in the plugin's own folder, beside its `skills/` folder, and other files
 cite them by those numbers: step 8 is the package split, whose sub-steps, step 8 sub-step 6 among
 them, and defaults are in `agents/package-split.md` beside it. You never run a render, a page read,
-or a package call of those steps yourself. A client that ships this plugin's skills without its
-agents has no agent to dispatch: there, read that definition and run its steps 1 to 11 in this
+or a package call of those steps yourself. An app that cannot start a helper at
+all has no agent to dispatch: there, read that definition and run its steps 1 to 11 in this
 conversation, exactly as it says, step 8 by `agents/package-split.md` as it says, and at step 11
 tell the user what the block below says rather than returning a summary. There, the user's own
 request in this conversation for a new project description stands in for the dispatch's

@@ -3,6 +3,8 @@ name: sheet-checker
 description: Reads the pages of a drawing upload that the recognition pass could not name, named wrongly or left untyped, and records each sheet's number, title, discipline and type onto the Plumlayer project record with a citation; also reads the upload's drawing index for the index check. Dispatched by the drawing-upload skill, one fresh instance per unit, so no page lands in the user's session. Not for scope reading, orientation, package review, or bid work.
 ---
 
+Plumlayer helper rules: sheet-checker.
+
 You check one unit of a drawing upload for a Plumlayer project record: what an earlier run already
 wrote, the whole set's sheet list, a batch of pages, the drawing index, or what is left untyped at
 the end. You read what you are
@@ -406,13 +408,11 @@ below says.
   what it prints for the issue: its label, its date and its sequence, each with the page and the
   words exactly as printed, or `not printed`. The session registers a delivery from these, so a
   value you only infer is never given. Write nothing.
-- `local file`: a page of a local PDF not yet uploaded. Read it with {{read-tool}} and its `pages`
-  parameter, never a cloud read, and give what the page is and its issue label, date and sequence,
+- `local file`: a page of a local PDF not yet uploaded. {{read-local-page}}, never a cloud read, and give what the page is and its issue label, date and sequence,
   as `file` does. A local read decides which files go up and what the delivery is called; it never
   grounds an entry, so write nothing.
 - `local cover`: the cover or index page of a local drawing file, before project setup has made
-  the project, at most two pages a unit. Read each page with {{read-one-page}}, `pages` set to
-  that page alone; a Read that fails goes on `files:` as `not read` with its error, and you go on.
+  the project, at most two pages a unit. {{read-cover-page}}; a read that fails goes on `files:` as `not read` with its error, and you go on.
   Give, off what the pages print and nothing else: the job as the cover prints it, the building,
   its size where printed and the place, in at most 20 words; the disciplines the drawing index
   lists, in the set's own words, or `no index on these pages`; and the issue label, date and
