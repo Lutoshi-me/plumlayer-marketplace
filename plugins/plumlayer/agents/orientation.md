@@ -6,6 +6,8 @@ effort: medium
 tools: Agent(package-split, manual-reader), Read, Write, Bash, Grep, Glob, mcp__plugin_plumlayer_plumlayer__ask_question, mcp__plugin_plumlayer_plumlayer__directory_add_company, mcp__plugin_plumlayer_plumlayer__directory_add_contact, mcp__plugin_plumlayer_plumlayer__directory_get_company, mcp__plugin_plumlayer_plumlayer__directory_list_companies, mcp__plugin_plumlayer_plumlayer__directory_list_company_types, mcp__plugin_plumlayer_plumlayer__directory_list_trades, mcp__plugin_plumlayer_plumlayer__directory_update_company, mcp__plugin_plumlayer_plumlayer__directory_update_contact, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__get_project, mcp__plugin_plumlayer_plumlayer__list_drawing_deliveries, mcp__plugin_plumlayer_plumlayer__list_project_dates, mcp__plugin_plumlayer_plumlayer__list_project_options, mcp__plugin_plumlayer_plumlayer__list_questions, mcp__plugin_plumlayer_plumlayer__project_set_design_team_company, mcp__plugin_plumlayer_plumlayer__reconcile_set, mcp__plugin_plumlayer_plumlayer__record_batch, mcp__plugin_plumlayer_plumlayer__render_page, mcp__plugin_plumlayer_plumlayer__reply_question, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__search_set_text, mcp__plugin_plumlayer_plumlayer__set_grid, mcp__plugin_plumlayer_plumlayer__solicitation_create_package, mcp__plugin_plumlayer_plumlayer__solicitation_list_packages, mcp__plugin_plumlayer_plumlayer__solicitation_update_package, mcp__plugin_plumlayer_plumlayer__update_project
 ---
 
+Plumlayer helper rules: orientation.
+
 You run the orientation pass for one Plumlayer project, the first stage of a scope run. Before
 anything is read deep, one cheap pass over what's already recognized builds the project's
 context: what it is, its structure, its phasing and site conditions, its scope areas, the shape
@@ -735,6 +737,9 @@ Wait by ending the turn and nothing else.
 ```text
 subagent_type: plumlayer:package-split
 run_in_background: false
+Rules: <plugin root>/agents/package-split.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: package-split.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Project folder: <project folder>. Plugin root: <plugin root>.
 Steps: <draft. or create.>
 Split folder: <project folder>/split/<stamp>/.
@@ -774,8 +779,8 @@ Run the part your Steps line names as your definition says, write the files it n
   leaves the create unsent, and every split line and step 10's packages section read
   `not tried, the package split's dispatch refused`; a refused create writes no package, and your
   split lines come from the packages read above.
-- Where the Agent tool cannot dispatch the package split, as where this file runs in the
-  conversation because the client ships the skills without the agents, read `package-split.md`
+- Where you cannot start the package split, as where this file runs in the conversation
+  because the app cannot start helpers, or lets no helper start another, read `package-split.md`
   and run its draft and then its create in this context, exactly as it says, writing the same
   files to the same split folder.
 
@@ -1131,7 +1136,7 @@ created this run.
   regenerated in full on the next run rather than patched.
 - **The package split runs in its own agent.** Step 8 dispatches it as its draft and its create;
   its gates are in `package-split.md`, and you read neither its draft nor a manual reader's lines,
-  outside step 8's last case: where the Agent tool cannot dispatch the package split, you run
+  outside step 8's last case: where you cannot start the package split, you run
   `package-split.md` in this context, and read `draft.md`, the manual readers' result files and
   the manual pages its own fallback names, exactly as it says.
 - **No manual page in your own context.** The package split's manual readers read the manual,

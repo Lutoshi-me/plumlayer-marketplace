@@ -97,11 +97,11 @@ chain the rule runs on through the scope run: no turn ends with nothing running,
    `ready`, leaves them out, and you say in one line that Claude Code needs updating first, or
    give the helper's last line as it stands. A version not found leaves them in, and the scope
    run's closing report names it.
-4. **A chain an earlier session left.** Only in Claude Code, where the pointer path in the section
-   at the top of this file names a session id, which Claude Code fills in; elsewhere, as in Codex,
-   skip this item and take no journal over. Where that section finds this session on no chain, look
-   for a chain an earlier session stopped, before anything else: the Grep
-   tool, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
+4. **A chain an earlier session left.** Only where the pointer path in the section at the top of
+   this file names a session id, which the app fills in; where it names `none`, skip this item
+   and take no journal over. Where that section finds this session on no chain, look
+   for a chain an earlier session stopped, before anything else:
+   the Grep tool, path `<runs root>/setup`, glob `*/journal.md`, output as content, pattern
    `^(folder|ended): `, `<runs root>` being `~/.plumlayer/runs` with the home directory written
    out. A journal whose `folder:` line names the folder this session started in, with no `ended:`
    line, is one an earlier session stopped; where several are, take the newest folder. Then say so
@@ -257,9 +257,9 @@ the cover read run once the path comes back.
 
 ### A look at the set before the group
 
-The group carries the scope list question only in Claude Code, where preflight 3 left it in and the
-pointer path in the section at the top of this file names a session id, which Claude Code fills in.
-Elsewhere, as in Codex, leave out the question and the lines above it, and run as before. Before
+The group carries the scope list question only where preflight 3 left it in and the pointer path
+in the section at the top of this file names a session id, which the app fills in. Where it names
+`none`, leave out the question and the lines above it, and run as before. Before
 the group, once the drawings and the manual are found:
 
 1. Make this setup's folder, `<runs root>/setup/<stamp>/`, `<stamp>` the last word
@@ -288,6 +288,9 @@ the group, once the drawings and the manual are found:
    ```text
    subagent_type: plumlayer:sheet-checker
    run_in_background: false
+   Rules: ${CLAUDE_PLUGIN_ROOT}/agents/sheet-checker.md. Where your instructions do not already carry the line
+   "Plumlayer helper rules: sheet-checker.", read that file whole, in as many reads as it takes, and follow
+   it before anything else.
    Project: none. Mode: pages.
    Delivery: none, label none, issued none, sequence none, issue none.
    Jobs: none, a local file has no fileId.

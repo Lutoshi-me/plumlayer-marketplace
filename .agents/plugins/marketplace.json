@@ -8,7 +8,7 @@
       "name": "plumlayer",
       "source": {
         "source": "local",
-        "path": "./plugins/plumlayer"
+        "path": "./plugins/plumlayer-codex"
       },
       "policy": {
         "installation": "AVAILABLE",

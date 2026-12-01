@@ -666,7 +666,8 @@ def check_cli_validate(plugin_path: Path) -> Result:
 def check_version_quadruple(plugin_path: Path, marketplace_root: Path) -> Result:
     name = "version-quadruple-lockstep"
     plugin_json_path = plugin_path / ".claude-plugin" / "plugin.json"
-    codex_plugin_json_path = plugin_path / ".codex-plugin" / "plugin.json"
+    # Codex's package is its own, beside Claude Code's, built from the same source.
+    codex_plugin_json_path = marketplace_root / "plugins" / "plumlayer-codex" / ".codex-plugin" / "plugin.json"
     marketplace_json_path = marketplace_root / ".claude-plugin" / "marketplace.json"
 
     errors: list[str] = []
@@ -985,7 +986,7 @@ def _collect_scope_files(plugin_path: Path, marketplace_root: Path) -> list[Path
     manifest_files = [
         plugin_path / ".claude-plugin" / "plugin.json",
         marketplace_root / ".claude-plugin" / "marketplace.json",
-        plugin_path / ".codex-plugin" / "plugin.json",
+        marketplace_root / "plugins" / "plumlayer-codex" / ".codex-plugin" / "plugin.json",
         marketplace_root / ".agents" / "plugins" / "marketplace.json",
     ]
     full_scope_files.extend(f for f in manifest_files if f.exists())
@@ -1757,8 +1758,10 @@ def check_no_absolute_paths(plugin_path: Path, marketplace_root: Path) -> Result
     config_files = [
         plugin_path / ".mcp.json",
         plugin_path / ".claude-plugin" / "plugin.json",
-        plugin_path / ".codex-plugin" / "plugin.json",
+        marketplace_root / "plugins" / "plumlayer-codex" / ".codex-plugin" / "plugin.json",
+        marketplace_root / "plugins" / "plumlayer-codex" / ".mcp.json",
         marketplace_root / ".claude-plugin" / "marketplace.json",
+        marketplace_root / ".agents" / "plugins" / "marketplace.json",
     ]
 
     hits: list[str] = []
@@ -16340,6 +16343,9 @@ _RECHECK_SHEET_NUMBER_CURRENT_RE = re.compile(r"names\s+a\s+`sheetNumber`\s+and\
 _RECHECK_DISPATCH_LINES = (
     "subagent_type: plumlayer:scope-rechecker",
     "run_in_background: false",
+    "Rules: <scripts path>/../agents/scope-rechecker.md. Where your instructions do not already carry the line",
+    "\"Plumlayer helper rules: scope-rechecker.\", read that file whole, in as many reads as it takes, and follow",
+    "it before anything else.",
     "Project: <projectId>. Window: r. Pass: <pass id>. Unit: <unit id>. Mode: <sheet or retire>.",
     "Read: <the number of this read, as pass mode's step 2 gives it>.",
     "Delivery: <deliveryId>, label <label>.",
@@ -16380,7 +16386,9 @@ def _recheck_text_errors(texts: dict[str, str]) -> list[str]:
         lines = [l.strip() for l in dispatch if l.strip()]
         if lines[:len(_RECHECK_DISPATCH_LINES)] != list(_RECHECK_DISPATCH_LINES):
             errors.append(f"the runner's rechecker dispatch reads {lines}, not the pinned shape")
-    for line in _RECHECK_DISPATCH_LINES[2:]:
+    # The first five lines start the helper and point it at its rules file; the rest are the
+    # fields of its unit, each of which its definition names.
+    for line in _RECHECK_DISPATCH_LINES[5:]:
         field = line.split(":", 1)[0] + ":"
         if f"`{field}`" not in rechecker and field not in rechecker:
             errors.append(f"{RECHECKER} names no `{field}` its dispatch carries")
@@ -25637,17 +25645,17 @@ _PACKAGE_SPLIT_PAGING = (
 _PACKAGE_LIST_PAGED_WITHIN = 120
 # Orientation's exception to its gates for the client with no agent dispatch, and the split's own.
 _ORIENTATION_SPLIT_FALLBACK = (
-    "Where the Agent tool cannot dispatch the package split, as where this file runs in the "
-    "conversation because the client ships the skills without the agents, read `package-split.md` "
+    "Where you cannot start the package split, as where this file runs in the conversation "
+    "because the app cannot start helpers, or lets no helper start another, read `package-split.md` "
     "and run its draft and then its create in this context",
-    "outside step 8's last case: where the Agent tool cannot dispatch the package split, you run "
+    "outside step 8's last case: where you cannot start the package split, you run "
     "`package-split.md` in this context, and read `draft.md`, the manual readers' result files and "
     "the manual pages its own fallback names",
     "and the pages `package-split.md`'s fallback reads where step 8's last case runs it in this context.",
 )
 _PACKAGE_SPLIT_FALLBACK = (
-    "Where the Agent tool cannot dispatch the manual reader, as in a client that ships the skills "
-    "without the agents",
+    "Where you cannot start the manual reader, as in an app that cannot start helpers or lets no "
+    "helper start another",
     "read at most 15 in all, sub-step 6 included.",
 )
 
@@ -25844,8 +25852,8 @@ def check_package_split(plugin_path: Path, marketplace_root: Path) -> Result:
              mutated(_PACKAGE_SPLIT, split.replace("since one call returns one page.", "since one call is enough."))),
             ("orientation's gates without the fallback exception",
              mutated("orientation", orientation.replace(
-                 ",\n  outside step 8's last case: where the Agent tool cannot dispatch the package split",
-                 ".\n  Where the Agent tool cannot dispatch the package split"))),
+                 ",\n  outside step 8's last case: where you cannot start the package split",
+                 ".\n  Where you cannot start the package split"))),
             ("orientation's manual page gate without the fallback's pages",
              mutated("orientation", orientation.replace(
                  " and the pages `package-split.md`'s\n  fallback reads where step 8's last case runs it in this context.", "."))),
@@ -28913,7 +28921,20 @@ def check_replan_reports(plugin_path: Path, marketplace_root: Path) -> Result:
 
 
 from own_steps_check import check_own_steps  # noqa: E402
+import apps_check  # noqa: E402
 import chain_check  # noqa: E402
+
+
+def _codex_text_checks(marketplace_root: Path) -> list[Result]:
+    """The banned-string and retired-vocabulary scans over Codex's package, which ships the same
+    text with Codex's fill-ins in it, each result named for that package."""
+    codex = marketplace_root / "plugins" / "plumlayer-codex"
+    found = []
+    for check in (check_banned_strings, check_retired_vocabulary):
+        r = check(codex, marketplace_root)
+        r.name = f"codex-{r.name}"
+        found.append(r)
+    return found
 
 
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
@@ -28990,6 +29011,8 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_replan_reports(plugin_path, marketplace_root),
         check_removal_asked(plugin_path, marketplace_root),
         *(check(plugin_path, marketplace_root, Result) for check in chain_check.CHECKS),
+        *apps_check.check_apps(plugin_path, marketplace_root, Result),
+        *_codex_text_checks(marketplace_root),
     ]
     all_passed = all(r.passed for r in results)
     return results, all_passed

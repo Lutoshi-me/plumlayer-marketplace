@@ -984,8 +984,8 @@ again, and its runner picks up at the unit it stopped on.
 A runner this session started keeps running across a compaction and reports when it ends, and a
 runner of another session ended with that session. So on every start of this skill, a resume
 included, and after a compaction in this same session, where the conversation goes on from a
-summary of itself, before you list the passes or dispatch anything, read `started.txt` with the
-Grep tool and find every runner file this session started with the Glob tool on
+summary of itself, before you list the passes or dispatch anything, read `started.txt` with
+the Grep tool and find every runner file this session started with the Glob tool on
 `<run folder>/runners/<session>/`. Judge each runner by the session that started it and by its
 runner file, `<run folder>/runners/<session>/<pass id>.<stamp>.txt` off its `out` line, never by
 the ledger's unit lines and never by how long a runner that made its file has run. A runner file
@@ -996,8 +996,8 @@ and judge it as below. So a failed append never leads to a second dispatch.
 - Out under another session's id, or under `none` on a start of this skill with no memory in this
   conversation of having dispatched it: it is dead. Append its `back` line under this session's
   id, and plan its pass or its boundary as the ledger shows, as any pass not finished.
-- Out under this session's id, or under `none` after a compaction: read its runner file with the
-  Read tool, and go by what it holds.
+- Out under this session's id, or under `none` after a compaction: read its runner file with
+  the Read tool, and go by what it holds.
   - `ended`: the runner has ended, and the lines after `ended` are its hand-back. Where the listing
     no longer names the pass after `to dispatch:`, or for a boundary the ledger carries its phase
     line, the hand-back was acted on before the compaction: append the `back` line. Otherwise act
@@ -2290,6 +2290,9 @@ once, only when it finds orientation needs to run.
 ```text
 subagent_type: plumlayer:scope-round-runner
 run_in_background: false
+Rules: ${CLAUDE_PLUGIN_ROOT}/agents/scope-round-runner.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-round-runner.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: <1, 2, or 3>.
 Pass: <pass id, or "review-<pass id>", or "boundary">.
 Run folder: <path>. Scripts: <path to the plugin's scripts directory>.
@@ -2313,6 +2316,9 @@ a pass whose delivery was rechecked and at stage 8):
 ```text
 subagent_type: plumlayer:scope-package-folder
 run_in_background: false
+Rules: ${CLAUDE_PLUGIN_ROOT}/agents/scope-package-folder.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-package-folder.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <fold or recheck>.
 Run folder: <path>. Plugin root: <path to the plugin directory>.
 Run your mode as your definition says.
@@ -2338,6 +2344,10 @@ report: <run folder>/reports/fold.md
 ```text
 subagent_type: <plumlayer:scope-vocabulary-reader in window 1, plumlayer:scope-reader in window 2>
 run_in_background: false
+Rules: <scripts path>/../agents/<scope-vocabulary-reader in window 1, scope-reader in window 2>.md,
+written out in full. Where your instructions do not already carry the line "Plumlayer helper rules:
+<that same name>.", read that file whole, in as many reads as it takes, and follow it before
+anything else.
 Project: <projectId>. Window: <n>. Pass: <pass id>. Unit: <unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2360,6 +2370,10 @@ line ends with `, repeated lines read in set <version>`, and `not read` on every
 ```text
 subagent_type: plumlayer:scope-reviewer
 run_in_background: false
+Rules: <scripts path>/../agents/scope-reviewer.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-reviewer.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2381,6 +2395,10 @@ runs.
 ```text
 subagent_type: plumlayer:scope-manual-reader
 run_in_background: false
+Rules: <scripts path>/../agents/scope-manual-reader.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-manual-reader.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <manual part unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.
@@ -2404,6 +2422,10 @@ carries `, standard lines after `):
 ```text
 subagent_type: plumlayer:scope-standard-lines
 run_in_background: false
+Rules: <scripts path>/../agents/scope-standard-lines.md, written out in full.
+Where your instructions do not already carry the line
+"Plumlayer helper rules: scope-standard-lines.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Window: 3. Pass: <pass id>. Unit: <standard lines unit id>.
 Read: <the number of this read of the unit, its own dispatch line counted>.
 Owed: <run folder>/owed/<unit id>.read-<k>.md on a read after the first, or none.

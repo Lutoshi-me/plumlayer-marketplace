@@ -27,7 +27,9 @@ you installed Plumlayer.
 ## Setup: Codex
 
 Codex uses the repo-local marketplace file at `.agents/plugins/marketplace.json` and the
-Codex plugin manifest at `plugins/plumlayer/.codex-plugin/plugin.json`.
+Codex plugin manifest at `plugins/plumlayer-codex/.codex-plugin/plugin.json`. Codex installs its
+own package, `plugins/plumlayer-codex`, built from the same source as Claude Code's (see
+"Changing the plugin" below).
 
 From a local checkout of this repo:
 
@@ -153,28 +155,59 @@ Push changes here, then in Claude Code:
 During local Codex iteration, validate the Codex manifest and reinstall from the local marketplace:
 
 ```powershell
-python "$env:USERPROFILE\.codex\skills\.system\plugin-creator\scripts\validate_plugin.py" plugins\plumlayer
+python "$env:USERPROFILE\.codex\skills\.system\plugin-creator\scripts\validate_plugin.py" plugins\plumlayer-codex
 codex plugin add plumlayer@plumlayer
 ```
 
 If Codex does not pick up a same-version local edit, add a Codex cachebuster to
-`plugins/plumlayer/.codex-plugin/plugin.json`, reinstall, and start a fresh thread:
+`plugins/plumlayer-codex/.codex-plugin/plugin.json`, reinstall, and start a fresh thread:
 
 ```powershell
-python "$env:USERPROFILE\.codex\skills\.system\plugin-creator\scripts\update_plugin_cachebuster.py" plugins\plumlayer
+python "$env:USERPROFILE\.codex\skills\.system\plugin-creator\scripts\update_plugin_cachebuster.py" plugins\plumlayer-codex
 codex plugin add plumlayer@plumlayer
 ```
+
+## Changing the plugin
+
+Every skill, agent rule and helper program is written once, under `src/`, the same for every app.
+`python build.py` writes one package per app from it: Claude Code's at `plugins/plumlayer`, where it
+has always been, and Codex's at `plugins/plumlayer-codex`. Never edit a package by hand: the harness
+fails on any file a package holds that the source does not build.
+
+Each app's folder under `apps/` holds what differs between apps, and nothing else:
+
+- `apps/<app>/app.json`: where the app's package goes, and each agent's settings lines for that app
+  (its model and tool list), which the build adds to the agent's frontmatter.
+- `apps/<app>/files/`: the app's configuration, copied into its package as it is: its manifest, its
+  server connection, and for Claude Code its hooks.
+- `apps/<app>/fills/`: one file per fill-in. Where a rule has to name an app's own tool or its own
+  way of starting a helper, the source writes `{{name}}` or `{{name:value}}`, and the build puts that
+  app's `fills/<name>.md` in its place. Write a rule in words any app can follow first; a fill-in is
+  for what cannot be said that way.
+
+`VERSION` holds the plugin's version. The build writes it into every manifest and into both version
+fields of `.claude-plugin/marketplace.json`, so a release bumps one file and runs the build.
+
+Every dispatch template starts its helper through a fill-in and then carries a `Rules:` line naming
+the helper's own file under `agents/`, so an app that does not load the plugin's agent files still
+hands each helper its rules. Every agent file opens its body with `Plumlayer helper rules: <name>.`,
+the line a helper that already holds its rules finds, so it does not read them twice.
 
 ## Structure
 
 ```
 .claude-plugin/marketplace.json     # Claude marketplace manifest (lists the plugin)
-.agents/plugins/marketplace.json    # Codex marketplace manifest (lists the plugin)
+.agents/plugins/marketplace.json    # Codex marketplace manifest (lists Codex's package)
+VERSION                             # the plugin's version, written into every manifest by the build
+build.py                            # writes each app's package from src/ and apps/
 docs/                               # authoring contracts for this repo's shipped text
+apps/claude-code/, apps/codex/      # each app's configuration and fill-ins
+src/                                # the skills, agent rules and helper programs, written once
+plugins/plumlayer/                  # Claude Code's package, built: never edit by hand
+plugins/plumlayer-codex/            # Codex's package, built: never edit by hand
 plugins/plumlayer/
   .claude-plugin/plugin.json        # Claude plugin manifest
-  .codex-plugin/plugin.json         # Codex plugin manifest
-  .mcp.json                         # the hosted MCP connector shared by both surfaces
+  .mcp.json                         # the hosted MCP connector
   skills/
     project-setup/SKILL.md
     learn-project/SKILL.md

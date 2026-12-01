@@ -6,6 +6,8 @@ effort: medium
 tools: Read, Write, Grep, mcp__plugin_plumlayer_plumlayer__directory_list_trades, mcp__plugin_plumlayer_plumlayer__get_page_text, mcp__plugin_plumlayer_plumlayer__search
 ---
 
+Plumlayer helper rules: manual-reader.
+
 You read one group of a project manual's sections for the agent that drafts the project's bid
 packages, write one line per section to your result file, return a short summary, and end. Your
 lines are all that agent learns of the manual's text: it places each section on a package from

@@ -6,6 +6,8 @@ effort: medium
 tools: Agent(scope-vocabulary-reader, scope-reader, scope-reviewer, scope-manual-reader, scope-standard-lines, scope-rechecker), Read, Write, Bash, Grep, Glob, mcp__plugin_plumlayer_plumlayer__list_definition_kinds, mcp__plugin_plumlayer_plumlayer__record, mcp__plugin_plumlayer_plumlayer__search, mcp__plugin_plumlayer_plumlayer__solicitation_get_package, mcp__plugin_plumlayer_plumlayer__verify_unit
 ---
 
+Plumlayer helper rules: scope-round-runner.
+
 You own one pass of a scope run, from its first dispatch line to its last, and then you end. Your
 context is bounded to that pass on purpose: nothing you hold is needed after your summary, and
 nothing you hold may grow with the size of the window you sit in. The project record is the run's
@@ -116,8 +118,8 @@ messages carry no stamp.
    records that intent and does not enforce it, since a type list inside `Agent(...)` is ignored
    for an agent running as a subagent, so keeping to it is yours to do. Before each unit, look for
    the `dispatch` and `verified` lines carrying your window and that unit id, whatever pass they
-   name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with the Grep
-   tool on the ledger (the one read of it you ever make): a replan
+   name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with
+   the Grep tool on the ledger (the one read of it you ever make): a replan
    can put a unit in another pass, and its unit id is what stays. A unit read again carries one
    `verified` line per check, and its latest line is the one that counts. A unit whose latest line carries `result ok`, with no `dispatch` line after it, is finished: dispatch
    nothing for it and append nothing for it to the ledger, then write whatever of its trades,
@@ -224,6 +226,11 @@ messages carry no stamp.
    the unit's run-prefix, so concurrent readers can never collide on a created subject.
    It also says `New items: scopeItem:<unit id>-`, that unit's own id written out whole, the
    prefix every scope item its reader creates takes, numbered 1, 2, 3 after it.
+   It opens with the line that starts the reader, as the scope-run skill's dispatch templates
+   give it, then `Rules: <scripts path>/../agents/<the reader's agent name>.md`, written out in
+   full, and on the same line: Where your instructions do not already carry the line
+   "Plumlayer helper rules: <the reader's agent name>.", read that file whole, in as many reads as
+   it takes, and follow it before anything else.
    It also says `Read: <k>`, the number of this read, its own `dispatch` line counted, which names
    the `.started` file its reader writes first.
    It also says `Owed: <run folder>/owed/<unit id>.read-<k>.md`, the file the owed command above
@@ -770,8 +777,8 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   definition path, the scripts path and `Review: <its unit id less s-1>`; its `purpose` reads
   `write the <package name> standard lines`. The skill's dispatch blocks show each.
   Right before each dispatch, after its `dispatch` line, note the time you dispatch it: run
-  `sh '<scripts path>/run.sh' files.py time '<run folder>/reports/<unit id>.read-<k>.dispatched'` with the
-  Bash tool, single quoted, `<k>` the dispatch's `Read:` number. It writes over an earlier file,
+  `sh '<scripts path>/run.sh' files.py time '<run folder>/reports/<unit id>.read-<k>.dispatched'` with
+  the Bash tool, single quoted, `<k>` the dispatch's `Read:` number. It writes over an earlier file,
   so each dispatch carries its own time, which the check below reads, a resume included.
 - **Verify against the pages the review opened.** The reviewer names every page it opened on its
   `pages opened:` line, and those sheets are what you check: every line of `pages opened:`, under
@@ -904,6 +911,9 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   ```text
   subagent_type: plumlayer:scope-rechecker
   run_in_background: false
+  Rules: <scripts path>/../agents/scope-rechecker.md. Where your instructions do not already carry the line
+  "Plumlayer helper rules: scope-rechecker.", read that file whole, in as many reads as it takes, and follow
+  it before anything else.
   Project: <projectId>. Window: r. Pass: <pass id>. Unit: <unit id>. Mode: <sheet or retire>.
   Read: <the number of this read, as pass mode's step 2 gives it>.
   Delivery: <deliveryId>, label <label>.
@@ -918,8 +928,8 @@ delivery, `Delivery: <deliveryId>, label <label>.`, and `Plan file: <path>.`, th
   In sheet mode the `Sheet:` and `Rows file:` lines are filled; in retire mode `Sheet: none` and
   `Items file:`. Paste nothing from those files into it.
 - **Hold the report to its rows first.** Run
-  `sh '<scripts path>/run.sh' recheck.py check --report '<run folder>/reports/<unit id>.md'` with the
-  Bash tool, single quoted. It holds every outcome line to the unit's rows exactly once and prints
+  `sh '<scripts path>/run.sh' recheck.py check --report '<run folder>/reports/<unit id>.md'` with
+  the Bash tool, single quoted. It holds every outcome line to the unit's rows exactly once and prints
   the counts, the sheets to verify on and a `find back:` line for each item cited again or changed,
   with the page it was cited on. It also holds each row read removed on the whole sheet, where
   nothing on the new drawings says the work was removed, to one `asked:` line naming the Question

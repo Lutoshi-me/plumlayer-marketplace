@@ -183,6 +183,9 @@ agent. A dispatch carries pointers and nothing else:
 ```text
 subagent_type: plumlayer:sheet-checker
 run_in_background: false
+Rules: ${CLAUDE_PLUGIN_ROOT}/agents/sheet-checker.md. Where your instructions do not already carry the line
+"Plumlayer helper rules: sheet-checker.", read that file whole, in as many reads as it takes, and follow
+it before anything else.
 Project: <projectId>. Mode: <earlier, set, pages, index, or left>.
 Delivery: <deliveryId>, label <issue label>, issued <issuedOn>, sequence <sequence>, issue <set, addendum, or none>.
 Jobs: <for set, each recognition jobId with the fileId of the drawing file it reads, as "<jobId> on <fileId>", one per drawing file; otherwise "none">.
@@ -197,15 +200,15 @@ Check your unit as your definition says, write your report to that path, then re
 Read the report that comes back and nothing else: the record holds what the unit wrote. Dispatch
 page units one after another, never two at once, since two units can reach the same sheet. Before
 a unit's first dispatch, write the time to the file `<report path>.dispatched` beside its report,
-with `sh '<plugin root>/scripts/run.sh' files.py time '<report path>.dispatched'`, run with the Bash
-tool, single quoted. Where a unit's report did not arrive in the message, its report file is the
+with `sh '<plugin root>/scripts/run.sh' files.py time '<report path>.dispatched'`, run with
+the Bash tool, single quoted. Where a unit's report did not arrive in the message, its report file is the
 report: open that file rather than dispatching the unit again. Where the file is absent too,
 dispatch that unit once more, against the live record, with `Since:` set to the time its
 `.dispatched` file holds, read with the Read tool: the first copy's
 writes may already have landed, and the second copy counts them off the record as its own, so its
 report carries the whole unit. A second miss stops the run here, reported with the pages it covered.
 
-A client that ships this plugin's skills without its agents has no agent to dispatch. There, read
+An app that cannot start a helper at all has no agent to dispatch. There, read
 `agents/sheet-checker.md` from the plugin's own folder, beside its `skills/` folder, and run each
 unit yourself in this conversation, exactly as the definition says, writing the same report file.
 Say once in the closing report that the pages were read in this conversation.

@@ -106,8 +106,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import app  # noqa: E402
+
 LINES_FOLDER = HERE.parent / "skills" / "scope-run" / "standard-lines"
-PLUGIN_MANIFEST = HERE.parent / ".claude-plugin" / "plugin.json"
+PLUGIN_MANIFEST = app.manifest()
 
 KINDS = ("Pricing", "Incidental", "Convention", "Which Trade")
 HEADER = "| Kind | Line | Condition | Where to Look | Row Name |"

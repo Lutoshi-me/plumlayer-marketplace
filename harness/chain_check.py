@@ -182,10 +182,10 @@ def top_errors(texts: dict[str, str]) -> list[str]:
     if "A chain an earlier session left." not in setup or setup.find("A chain an earlier session left.") > existing:
         errors.append("project-setup does not look for a chain an earlier session left before the existing-project check")
     takeover = flat.find("**A chain an earlier session left.**")
-    guard = flat.find("Only in Claude Code, where the pointer path in the section at the top of this file names a session id")
+    guard = flat.find("Only where the pointer path in the section at the top of this file names a session id")
     look = flat.find("the Grep tool, path `<runs root>/setup`")
     if not (0 <= takeover < guard < look) or "skip this item and take no journal over" not in flat:
-        errors.append("project-setup takes a journal over outside Claude Code")
+        errors.append("project-setup takes a journal over where the app gives the session no id")
     return errors
 
 
@@ -595,13 +595,13 @@ def check_chain_top(plugin_path: Path, marketplace_root: Path, result_cls):
         ("the pointer written after the Skill call", top_errors(_swap(
             texts, "project-setup", POINTER_BEFORE, "and the pointer once step 5's\n   Skill call returns."))),
         ("a journal taken over in any client", top_errors(_swap(
-            texts, "project-setup", "Only in Claude Code, where the pointer path", "Where the pointer path"))),
+            texts, "project-setup", "Only where the pointer path", "Where the pointer path"))),
     ]
     return _shown("chain-top-section", errors, mutations,
                   "the chain section opens project-setup, drawing-upload, learn-project and scope-run alike, as "
                   "the first section and inside the first 14,000 characters, with the arguments, the session's pointer and "
-                  "chain.md; setup writes the pointer before its first Skill call, and takes a journal over only in "
-                  "Claude Code", result_cls)
+                  "chain.md; setup writes the pointer before its first Skill call, and takes a journal over only where "
+                  "the app gives the session an id", result_cls)
 
 
 def check_chain_journal(plugin_path: Path, marketplace_root: Path, result_cls):

@@ -1,0 +1,33 @@
+{
+  "name": "plumlayer",
+  "version": "0.203.0",
+  "description": "Connect your agent to your Plumlayer project record and the precon skills that work it: upload and index drawing sets, build one cited scope list for the job and split it into trade packages, level sub bids, and place takeoffs. Everything recorded carries its author, the time, and the sheet it came from.",
+  "author": {
+    "name": "Plumlayer"
+  },
+  "homepage": "https://plumlayer.com",
+  "repository": "https://github.com/Lutoshi-me/plumlayer-marketplace",
+  "keywords": [
+    "construction",
+    "mcp",
+    "precon"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Plumlayer",
+    "shortDescription": "Work with Plumlayer projects from Codex.",
+    "longDescription": "Read, search, and record construction project entries through the hosted Plumlayer MCP, with the full Plumlayer precon workflow skills: drawing upload, project setup, scope-run, takeoff, and bid intake.",
+    "developerName": "Plumlayer",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "brandColor": "#7A4E5D",
+    "defaultPrompt": [
+      "Show me my Plumlayer projects",
+      "Search this project's records",
+      "Record what I read into the project"
+    ]
+  }
+}
