@@ -11,11 +11,16 @@ app. Each app is one folder under `apps/`:
     apps/<app>/app.json   where its package goes, and each agent's settings lines for that app
     apps/<app>/files/     its configuration, copied into the package as it is (its manifest, its
                           server connection, and for Claude Code its hooks)
-    apps/<app>/fills/     one file per fill-in: the words a rule needs that differ between apps,
-                          such as the app's name or how it starts a helper
+    apps/<app>/fills/     the app's own words for a fill-in, only where the app works differently
+                          from the default: how it starts and waits on a helper, what it cannot do
 
 A fill-in is written in the source as `{{name}}`, or `{{name:value}}` where the fill's text
-carries `{value}`. The build puts that app's `fills/<name>.md` in its place, less the file's last
+carries `{value}`. `fills/<name>.md` at the repo root holds its default, plain words any app can
+follow, and an app's `apps/<app>/fills/<name>.md`, where there is one, takes its place for that
+app. Three fill-ins have no default and every app gives them: `app` (its name), `version-cmd` (the
+command that prints its version) and `version-number` (the oldest version the plugin runs on). A
+fill's text may itself carry fill-ins, so a default can leave one small piece, such as how the app
+waits on a helper, to each app. The build puts the fill's text in its place, less the file's last
 newline. A fill-in alone on its line whose text is empty takes the line with it, and the blank
 line after it; one alone on an indented line indents each of its own lines the same. A fill's lines
 take the line ending of the file they go into. A fill-in the app has no file for stops the build,
@@ -44,6 +49,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "src"
 APPS = ROOT / "apps"
+DEFAULT_FILLS = ROOT / "fills"
+# Fill-ins every app gives, since no words would do for all of them.
+REQUIRED_FILLS = ("app", "version-cmd", "version-number")
+# How deep a fill-in may sit inside another's text.
+FILL_DEPTH = 3
 VERSION_FILE = ROOT / "VERSION"
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
 
@@ -82,29 +92,59 @@ def _apps() -> list[tuple[str, dict]]:
     return found
 
 
-def _fills(app: str) -> dict[str, str]:
+def _read_fills(folder: Path) -> dict[str, str]:
     fills = {}
-    for path in sorted((APPS / app / "fills").glob("*.md")):
+    for path in sorted(folder.glob("*.md")):
         text = path.read_text(encoding="utf-8")
         fills[path.stem] = text[:-1] if text.endswith("\n") else text
     return fills
+
+
+def defaults() -> dict[str, str]:
+    return _read_fills(DEFAULT_FILLS)
+
+
+def own_fills(app: str) -> dict[str, str]:
+    return _read_fills(APPS / app / "fills")
+
+
+def _fills(app: str) -> dict[str, str]:
+    """Every fill-in for one app: the defaults, with the app's own words in place of any it gives."""
+    shared = defaults()
+    for name in REQUIRED_FILLS:
+        if name in shared:
+            raise BuildError(f"fills/{name}.md: {name} has no default; every app gives its own")
+    fills = {**shared, **own_fills(app)}
+    missing = [name for name in REQUIRED_FILLS if name not in fills]
+    if missing:
+        raise BuildError(f"apps/{app}/fills/ gives no {', '.join(missing)}")
+    return fills
+
+
+def _fill_text(name: str, value: str | None, fills: dict[str, str], app: str, where: str, depth: int = 0) -> str:
+    """One fill-in's words for the app, with any fill-in inside them filled in too."""
+    if name not in fills:
+        raise BuildError(f"{where}: fill-in {{{{{name}}}}} has no fills/{name}.md and no apps/{app}/fills/{name}.md")
+    fill = fills[name]
+    if value is not None:
+        if "{value}" not in fill:
+            raise BuildError(f"{where}: fill-in {name} takes no value, and is given {value!r}")
+        fill = fill.replace("{value}", value)
+    elif "{value}" in fill:
+        raise BuildError(f"{where}: fill-in {name} needs a value, as {{{{{name}:<value>}}}}")
+    if TOKEN_RE.search(fill):
+        if depth >= FILL_DEPTH:
+            raise BuildError(f"{where}: fill-in {name} sits more than {FILL_DEPTH} deep in other fill-ins")
+        fill = TOKEN_RE.sub(
+            lambda m: _fill_text(m.group(1), m.group(2), fills, app, f"{where} in {name}", depth + 1), fill)
+    return fill
 
 
 def expand(text: str, fills: dict[str, str], app: str, where: str) -> str:
     """The text with each fill-in replaced by the app's words for it."""
 
     def one(match: re.Match) -> str:
-        name, value = match.group(1), match.group(2)
-        if name not in fills:
-            raise BuildError(f"{where}: fill-in {{{{{name}}}}} has no apps/{app}/fills/{name}.md")
-        fill = fills[name]
-        if value is not None:
-            if "{value}" not in fill:
-                raise BuildError(f"{where}: fill-in {name} takes no value, and is given {value!r}")
-            fill = fill.replace("{value}", value)
-        elif "{value}" in fill:
-            raise BuildError(f"{where}: fill-in {name} needs a value, as {{{{{name}:<value>}}}}")
-        return fill.replace("\n", newline)
+        return _fill_text(match.group(1), match.group(2), fills, app, where).replace("\n", newline)
 
     # A fill's own lines take the line ending of the file they go into.
     newline = "\r\n" if "\r\n" in text else "\n"

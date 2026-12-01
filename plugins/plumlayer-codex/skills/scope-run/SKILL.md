@@ -18,7 +18,7 @@ Arguments: the words this skill was started with, if any.
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-none.txt`, the home directory written out, is
-there: read it with one shell command that prints it before your first step. Its one line is the journal's path. A
+there: read it with your app's tool for reading files before your first step. Its one line is the journal's path. A
 journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
 chain, read `<plugin root>/skills/project-setup/chain.md` before your next step, append
 the journal lines it names for this skill as you go, and after a compaction pick up as its table
@@ -630,7 +630,7 @@ record files, never recorded as project entries:
   Nothing else goes in the ledger: no headings, no bullets, no paragraphs, no re-telling of a
   report, except the `anomaly` notes, each a report's line copied whole, as the runner definition
   says. It is appended, never rewritten and never reformatted, and never read whole by anyone:
-  the lead reads its `phase:` and `pass:` lines with `rg` (a search on the line
+  the lead reads its `phase:` and `pass:` lines with a text search (a search on the line
   prefix), the closing report's script reads it whole (stage 9), and a runner reads only its own filtered look
   for a unit's `verified` line and `anomaly` notes, as the runner definition says. A unit carries
   one `verified` line, or after a mismatch one per check, the runner having read the unit again
@@ -648,7 +648,7 @@ record files, never recorded as project entries:
   just before the append, 0 where the file is not there yet, such as `20260131-140509-14`, so no
   two dispatches share one. A runner whose last line here reads `out` is out, started by the
   session that line names. Only the lead writes it, with `files.py append`, and it is read with
-  `rg`. Audience: machine.
+  a text search. Audience: machine.
 - `runners/<session>/<pass id>.<stamp>.txt`: one runner's own file, named off its `out` line and
   handed to it on its dispatch's `Mark:` line. The runner's first act makes it holding `begun`,
   and the runner starts nothing where the file is already there; its last act, in every ending,
@@ -793,7 +793,7 @@ record files, never recorded as project entries:
   against each unit's verified item count and matched for overlaps by `names_scan.py`, in the pass
   and across passes at the window boundary. Audience: machine.
 - `kinds/`: one file per pass, the definition kinds each unit's reader named, one per line,
-  appended a unit at a time, and the window boundary takes their union with `rg` to
+  appended a unit at a time, and the window boundary takes their union with a text search to
   find every kind a reader named without holding any of them itself. Audience: machine.
 - `trades/`: one file per pass, the trades each unit's own verification read, written a unit at a
   time by the report script's `trades` command, which replaces the unit's earlier lines with its
@@ -871,12 +871,11 @@ own pass and appends the ledger without reading it. Nothing from those files is 
 dispatch, because whatever is pasted stays in the dispatcher's context for the rest of the run.
 
 A dispatch starts one helper: the template's first line says how, and its other lines are the
-helper's message. `spawn_agent` comes back at once, and the helper's final answer, its report,
-arrives later as its own message. Make every dispatch the plan allows now, then wait with
-`wait_agent`, `timeout_ms` 3600000, calling it again each time it returns, until a final answer
+helper's message. Where starting a
+helper comes back at once, the helper's final answer, its report, arrives later as its own message. Make every dispatch the plan allows now, then wait with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns, until a final answer
 arrives. Wherever this skill says to end the turn while agents run, or speaks of what wakes you,
 that is this wait and what it returns: never end your turn while a helper you started is running.
-Wait on an agent with `wait_agent` and nothing else: no sleep, no shell loop, no look in
+Wait with `wait_agent` and nothing else: no sleep, no shell loop, no look in
 `reports/` or at a helper's files, no message to the helper, never a second helper to wait for
 the first, and never a placeholder helper to fill a turn.
 
@@ -895,7 +894,7 @@ or once the closing report is given.
 Several dispatches sit partway through a stage: the copy of the delivery list (precondition 3),
 orientation (stage 2 step 2), the copy of the packages (stage 2 step 4), the grid fetch and a fetch
 sent again (stage 3 step 2), the package folder (stage 6 step 5), and the copy of the packages at
-window 3 (stage 7 step 1). Wait for that helper's final answer with `wait_agent` and continue at
+window 3 (stage 7 step 1). Wait for that helper's final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived, and continue at
 the next step when it arrives.
 
 Where a runner has ended and its hand-back did not arrive in the message, as with a completion
@@ -941,7 +940,7 @@ window's read plan now carries. A part a replan folded into another pass after i
 line was written is counted in the pass that took it in, and never twice.
 
 On every start, and whenever the estimator says go on after a stop or a pause, read the ledger's
-`phase:` and `pass:` lines first, with `rg`, never the file, and pick up from what is on
+`phase:` and `pass:` lines first, with a text search, never the file, and pick up from what is on
 disk. An older ledger's `checkin:` lines are read past, and its `phase: plan approved` is the
 reading started line. Where the active window, the operation in flight and the operations
 finished stand:
@@ -972,7 +971,7 @@ finished stand:
 
 "Its plan again" is that window's plan script, run exactly as its stage wrote it, with the same
 arguments: window 1's `--include` and `--exclude` and a slice's `--only`, each with its reason, are
-on that window's `plan/window-<n>.json`, taken off it with `rg`. The script keeps every
+on that window's `plan/window-<n>.json`, taken off it with a text search. The script keeps every
 id the ledger and the plan file already hold and marks the units already settled. Then judge the
 runners out as the next paragraph says, and take the one `lead_pass.py passes` call stage 4 step 1
 gives, with `--running` naming each pass whose runner that paragraph finds live, and carry on from
@@ -983,7 +982,7 @@ A runner this session started keeps running across a compaction and reports when
 runner of another session ended with that session. So on every start of this skill, a resume
 included, and after a compaction in this same session, where the conversation goes on from a
 summary of itself, before you list the passes or dispatch anything, read `started.txt` with
-`rg` and find every runner file this session started with `rg --files` on
+a text search and find every runner file this session started with a file search on
 `<run folder>/runners/<session>/`. Judge each runner by the session that started it and by its
 runner file, `<run folder>/runners/<session>/<pass id>.<stamp>.txt` off its `out` line, never by
 the ledger's unit lines and never by how long a runner that made its file has run. A runner file
@@ -995,7 +994,7 @@ and judge it as below. So a failed append never leads to a second dispatch.
   conversation of having dispatched it: it is dead. Append its `back` line under this session's
   id, and plan its pass or its boundary as the ledger shows, as any pass not finished.
 - Out under this session's id, or under `none` after a compaction: read its runner file with
-  one shell command that prints it, and go by what it holds.
+  your app's tool for reading files, and go by what it holds.
   - `ended`: the runner has ended, and the lines after `ended` are its hand-back. Where the listing
     no longer names the pass after `to dispatch:`, or for a boundary the ledger carries its phase
     line, the hand-back was acted on before the compaction: append the `back` line. Otherwise act
@@ -1113,9 +1112,9 @@ The messages, each with what you finished named in plain words and the link to t
   script printed>. I stopped after <what finished>. Tell me to go on once that is settled."
 <!-- /user-facing -->
 
-At the plan's usage limit, Codex stops the turn. Once the user tells you to go on after the limit
-resets, pick up as a resume does: that is no stop of the run's own, and you say nothing about it
-before it happens. Where the estimator says stop or
+At the plan's usage limit, where Codex stops the turn, pick up as a resume does once the user
+tells you to go on after the limit resets: that is no stop of the run's own, and you say nothing
+about it before it happens. Where the estimator says stop or
 pause, start nothing new, record each pass already out as it reports, and say in one sentence what
 the run does next. A pause writes no line: his go-ahead, or the skill started again, is the resume.
 
@@ -1275,7 +1274,7 @@ goes on and is named in the closing message.
    places and the run stops until they are moved into one, and hand over. The folders stay in the script's line; never say a folder path.
    - `resume <run folder>`: a pass is in flight, and it finishes before another starts, whatever
      has landed since; a later delivery gets a pass of its own once this one closes out. Read the
-     `phase:` and `pass:` lines of that folder's `ledger.md` with `rg` on the line
+     `phase:` and `pass:` lines of that folder's `ledger.md` with a text search on the line
      prefix; never open the file whole, and pick up where the windows section's table says, so
      nothing already settled is read again. Where the ledger carries no `phase:` line yet, reading
      never started: run preconditions 4 to 7 and stage 2 again, each of whose steps reads or runs
@@ -1342,9 +1341,9 @@ goes on and is named in the closing message.
    compaction, context, or usage with the user, at run start or at any point after it.
 7. **The plan the user approved for the delivery.** On `start <deliveryId>`, and on a resume whose
    ledger carries no `phase: reading started`, nor an older `phase: plan approved`, yet, look for the delivery's plan file,
-   `<runs root>/<projectId>/upload/<deliveryId>/plan.md`, with `rg --files`, the file
+   `<runs root>/<projectId>/upload/<deliveryId>/plan.md`, with a file search, the file
    `drawing-upload`'s step 9a writes and appends to as its `size-delivery.md` says. Read its
-   `status:`, `carry:`, `carried:` and `stopped:` lines with `rg` on the line prefix and
+   `status:`, `carry:`, `carried:` and `stopped:` lines with a text search on the line prefix and
    never the file whole (Audience: agent).
    - Its last `status:` line reads `approved`, and a `carried:` line follows it or its `carry:`
      line reads `left out`: go on. The pass reads what the plan says, and the recheck runs after
@@ -1449,10 +1448,10 @@ lines.
    No line goes on the ledger before `run.json` is there, since the plan script refuses a run
    folder holding a ledger and no `run.json`, and a restart would then never reach the resume.
    Each line the preconditions or stage 2 would append, each `unplaced:` line among them, is held
-   in `<run folder>/plan/before-run.txt`, written whole with apply_patch each time stage 2
+   in `<run folder>/plan/before-run.txt`, written whole with your app's tool for writing files each time stage 2
    runs, so a stage 2 run again replaces it and never holds a line twice. Right after `run.json` is
    written the first time, read that file and append, through `ledger.py append`, each of its lines
-   the ledger does not already carry, looked for with `rg`, so a stage run again adds
+   the ledger does not already carry, looked for with a text search, so a stage run again adds
    nothing twice.
 2. **Send one agent for the grid.** Dispatch a fresh general agent, whose whole job is this and
    which then ends, with the fetch below. It pages the grid, puts it on disk under
@@ -1472,7 +1471,7 @@ lines.
       `sh '<plugin root>/scripts/run.sh' files.py copy '<that file>' '<run folder>/grid/page-000.json'`. Copy it. Never retype it: a model retyping a grounded read is an unrecorded
       rewrite of it.
    3. Where a call's result came back inline instead, write the whole response object to the same
-      place yourself with apply_patch, as JSON, and say so in your returned line.
+      place yourself with your app's tool for writing files, as JSON, and say so in your returned line.
    4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for
       each page. No account of what the sheets are, no sheet numbers, no titles.
    5. Where a call cannot be made, because Codex refused it, your sign-in failed, or
@@ -1574,7 +1573,7 @@ The first message, in a few plain sentences, never a table:
   family, or say stop, and what you already started finishes first.
 - That the closing report comes as a file, with a short version here.
 - That the run stops only if their Plumlayer sign-in expires, Plumlayer stops answering, or the
-  next part cannot be planned, and that at the usage limit Codex stops until they tell it to go on
+  next part cannot be planned, and that at the usage limit Codex may stop until they tell it to go on
   once the limit resets.
 - Every run, this plain sentence: "Keep this computer on and awake until the run finishes, since a
   sleeping computer stops it." Never tell them to change a setting, choose a mode, or approve a
@@ -1673,7 +1672,7 @@ nothing else:
 3. **Take a pass's count when it reports, then record it.** A runner returns one short hand-back
    (shape below) that names the pass's summary file and, on its first line, the stamp of the
    dispatch it answers. First make sure it is the one you are waiting for: read the pass's lines on
-   `started.txt` with `rg`. Act on the hand-back only where its stamp is the stamp of the
+   `started.txt` with a text search. Act on the hand-back only where its stamp is the stamp of the
    pass's latest `out` line and no `back` line follows that `out` line. Skip any other: record
    nothing, say nothing, dispatch nothing, and go on as the listing says. A hand-back an earlier
    dispatch sent late, or one the resume section already took off its runner file, then neither
@@ -2142,7 +2141,7 @@ again what was skipped says in its step 2, and closes out again.
    3. Where a call's result came back as a path to a file on disk, copy that file to
       `<run folder>/plan/close/<file name>` with `sh '<plugin root>/scripts/run.sh' files.py copy '<that file>'
       '<run folder>/plan/close/<file name>'`. Copy it. Never retype it. Where it came back inline,
-      write the whole response object there yourself with apply_patch, as JSON, and say so in
+      write the whole response object there yourself with your app's tool for writing files, as JSON, and say so in
       your returned line.
    4. Where a call cannot be made, because Codex refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, skip it and go on to the next.

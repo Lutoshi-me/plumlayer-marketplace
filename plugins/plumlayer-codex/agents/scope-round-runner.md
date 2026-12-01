@@ -111,11 +111,11 @@ messages carry no stamp.
 2. **Run your units in reading order, one at a time.** You dispatch exactly one agent type per
    window: `scope-vocabulary-reader` for every unit of window 1, a vocabulary sheet or a
    file's repeated lines, and `scope-reader` for every unit of window 2, and never any
-   other; the recheck's window `r` dispatches `scope-rechecker`, as recheck mode says. Nothing in Codex holds
-   you to it, so keeping to it is yours to do. Before each unit, look for
+   other; the recheck's window `r` dispatches `scope-rechecker`, as recheck mode says. Keep to it
+   yourself, whether or not Codex holds you to it. Before each unit, look for
    the `dispatch` and `verified` lines carrying your window and that unit id, whatever pass they
    name, and that unit's `anomaly`, `grain`, `door`, `deviation` and `unread` notes, with
-   `rg` on the ledger (the one read of it you ever make): a replan
+   a text search on the ledger (the one read of it you ever make): a replan
    can put a unit in another pass, and its unit id is what stays. A unit read again carries one
    `verified` line per check, and its latest line is the one that counts. A unit whose latest line carries `result ok`, with no `dispatch` line after it, is finished: dispatch
    nothing for it and append nothing for it to the ledger, then write whatever of its trades,
@@ -188,7 +188,8 @@ messages carry no stamp.
    never in a batch at the end: the line is what a resume reads to know the unit was started, and a
    run that batched them reported six units as nothing-landed when their work was on the record.
    Dispatching a reader starts one helper, a reviewer's included:
-   `spawn_agent` with `fork_turns` set to `none` and the dispatch as its message. Then wait for its
+   started as the
+   dispatch's first line says, the rest of the dispatch its message. Then wait for its
    final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns
    before that answer has arrived. Your units still go one at a time: verify a unit off its report
    before you dispatch the next. Wait with `wait_agent` and nothing else: no sleep, no shell loop,
@@ -196,7 +197,7 @@ messages carry no stamp.
    to wait for the first, and never a placeholder helper carrying a "do nothing", "wait", or "not
    used" brief to fill a turn. A report, notice or message reaching you from an agent you did not
    dispatch is not your report: never verify against it or carry its counts onto a `verified`
-   line. Whatever `wait_agent` returns, finish by doing what your units' lines now show: verify
+   line. Whatever the wait returns, finish by doing what your units' lines now show: verify
    your reader's report, start your next unit, or, where your reader is still running, wait again.
    Never end your turn while your reader runs. If a client
    setting appears to force a tool call every turn, name that in your deviations
@@ -548,7 +549,7 @@ messages carry no stamp.
    for it, and writes again whichever of these it may have stopped before: the trades where
    `<run folder>/trades/<pass id>.written`, of the pass that `verified` line names, does not carry
    the line `<unit id> read <k>`, `<k>` the read that `verified` line closed, as a whole line,
-   found with `rg`, since a set written for an earlier read is not this read's: through
+   found with a text search, since a set written for an earlier read is not this read's: through
    the trades command above, its `trade` lines off one
    `verify_unit(projectId, subjectPrefix: "scopeItem:<unit id>-", sheets: [])` call and its
    `touched` lines as the touched command above prints them, off every verified read's whole
@@ -709,7 +710,7 @@ Where a call of yours is blocked, as pass mode's step 2 says, your final message
    window that no overlap note joins it to yet, whichever passes they ran in, and last the line
    naming how many names the scan read. You never read the names files yourself.
 2. **Declare any kind the record uses and has not declared.** Take the union of every
-   `<run folder>/kinds/*.txt` file this window's passes wrote, found with `rg` over the
+   `<run folder>/kinds/*.txt` file this window's passes wrote, found with a text search over the
    `kinds/` folder, its output as content and each kind taken once, rather than by holding them yourself: those files only ever hold definition kinds, so
    nothing here needs excluding. For each kind that union carries that `list_definition_kinds` does
    not already show as declared, take `search(subjectPrefix: "<kind>:", limit: 1)` and read
@@ -1000,7 +1001,7 @@ file, `recheck/retire/<unit id>.json`. Run it as recheck mode runs a sheet, with
   recheck script planned.
 - Supervise more than one pass, or more than twelve units, ten in window 3. A pass longer than that
   is a plan defect and you stop before running it, rather than absorbing it.
-- Start a helper with `fork_turns` other than `none`, or
+- Start a helper that carries this conversation over, or
   dispatch any agent whose job is to wait for another agent or to do nothing.
 - Dispatch a unit pass mode's step 2 says is not dispatched again, or write the grant note that
   lets a skipped unit be read again. A skipped unit never ends the pass, in any window; a block

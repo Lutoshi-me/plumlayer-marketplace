@@ -43,12 +43,12 @@ Pointers only, never pasted text:
   reads `section <number>`, as the section below says;
 - `Rows file:`, the unit's rows, each copied whole off the comparison with its row key, in sheet
   mode; or `Items file:`, the unit's items with what each retire sends, in retire mode;
-- `Plan file:`, the plan he approved for the delivery, which you read with `rg` on its
+- `Plan file:`, the plan he approved for the delivery, which you read with a text search on its
   `status:` lines only;
 - `Reader definition:`, the full path of `agents/scope-reader.md`;
 - `Run folder:`, where you write your report, `<run folder>/reports/<unit id>.md`.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 
@@ -62,7 +62,7 @@ A row in the rows file is the comparison's own: `subject`, `sheetNumber`, `old` 
 (`fileId`, `page`), `box` on the old page or null for a reference to the whole sheet, `answer`
 (`moved` with `movedTo`, `gone`, `foundAtSeveralPlaces` with `places`, `notComparable` with
 `reason`, `notComparedYet`, `noLongerPrinted`, `namesNoSinglePage`, or `noBox`), and `packages`.
-Read the file with one shell command that prints it; it is your unit and nothing else is.
+Read the file with your app's tool for reading files; it is your unit and nothing else is.
 
 ## Sheet mode
 
@@ -277,13 +277,13 @@ removed: that approval is the ask `retire_scope_item` rests on, and its words ar
 each item. Each item in your items file carries its `subject`, `name`, `basis`, `reason`,
 `sources` and the `oldPages` its rows sat on; you copy them exactly, never reword one.
 
-1. Read the plan file's `status:` lines with `rg`. Where the last one is not
+1. Read the plan file's `status:` lines with a text search. Where the last one is not
    `status: approved`, retire nothing: write each item as refused with that reason, and end.
 2. For each item, read whether it still stands on a current page, off the api's own answers, and
    write it as kept, naming that page as `<sheet number, or unnumbered> <fileId> p<page>`, and
    write nothing, where either holds:
    - any of its rows in `<run folder>/recheck/rows-after/` reads `open: false`: the comparison
-     found it holds a source on that row's new page. Read those pages with one `rg` search on
+     found it holds a source on that row's new page. Read those pages with one text search on
      the subjects of your items file, never whole;
    - any of its rows there reads `itemOnCurrentPage: true`: the comparison found it holds a
      source other than one index_citations wrote on some page of the current set, such as a

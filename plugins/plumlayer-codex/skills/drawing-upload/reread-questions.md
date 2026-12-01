@@ -44,7 +44,7 @@ adds to these counts. The sheet checker's files stay where "Who reads the pages"
    limit: 0)` again. Its `closedCount` is the count before plus the `closed` figures the questions
    units reported. Where they differ, name both counts in the closing report.
 6. **The closing report.** Once every questions unit has reported, read it off the reports with
-   `rg`, never from memory: path the re-read folder's `reports/`, glob `questions-*.md`,
+   a text search, never from memory: path the re-read folder's `reports/`, glob `questions-*.md`,
    its output as content. Take the lines that start `closed |` for every close, with its title or
    RFI number and its note, and the lines that start `rewritten |` for every rewrite, by its new
    title. Take each unit's `read <n>` and `closed <n>` count lines and add each figure up across the
@@ -61,12 +61,11 @@ of the file, and they only read the pages. Before each unit's first dispatch, wr
 `<report path>.dispatched` with `sh '<plugin root>/scripts/run.sh' files.py time '<that file>'`. `Asked before:` is the time you noted before step 9's
 `reconcile_set(projectId, record: true)`. Start each unit as
 the template's first line says, its other lines the helper's message, then wait for the
-helpers' final answers with `wait_agent`, `timeout_ms` 3600000, calling it again each time it
-returns. Each final answer is that unit's report, and as each one arrives you start the next
+helpers' final answers with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns. Each final answer is that unit's report, and as each one arrives you start the next
 unit, keeping up to four running. Where a unit's report did not
 arrive, its report file in the re-read folder is the report; where the file is absent too, send
 that unit once more with `Since:` set to the time its `.dispatched` file holds, read with
-one shell command that prints it. A second
+your app's tool for reading files. A second
 miss of any unit stops the re-read there: dispatch no new unit, let the units still running finish
 and take their reports, and name in the closing report each unit's lines and which of them missed
 twice.

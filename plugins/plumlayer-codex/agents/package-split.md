@@ -48,7 +48,7 @@ result file whole. Then run step 8's sub-steps 5 to 7 off it: create and change 
 packages its blocks name, place every section, write `summary.md` and `packages-section.md` in
 the split folder as "Your summary lines" and "The packages section" give them, return the summary
 lines, and end. Sub-step 6 uses the manual folder `draft.md` names, its `groups.md` and its
-`trades.md`, and takes a section's line out of that folder's result files with `rg` on its six
+`trades.md`, and takes a section's line out of that folder's result files with search on its six
 digits.
 
 - Where `draft.md` is not in the split folder, create nothing, write `summary.md` with every split
@@ -141,7 +141,7 @@ until `truncated` comes back false, since one call returns one page. `manualSect
 the whole project's on every page.
 
 At sub-step 1, where `before.txt` is not in the split folder, write the id of every package its
-read shows to `before.txt` with apply_patch, one per line, before anything is created; where it is there, an
+read shows to `before.txt` with your app's tool for writing files, one per line, before anything is created; where it is there, an
 earlier attempt of this same run wrote it, so leave it as it is. Before each `solicitation_create_package` call, in sub-step 5 or in sub-step 6 of a split,
 append the `tradeCode` it sends to `creating.txt` in the split folder with
 `sh '<plugin root>/scripts/run.sh' files.py append '<split folder>/creating.txt'` and the line in a quoted
@@ -183,7 +183,7 @@ beside it.
    - This run's manual folder is `<project folder>/manual-read/<stamp>/`, `<stamp>` the time you
      make it, `YYYYMMDD-HHMMSS` as the last word `sh '<plugin root>/scripts/run.sh' files.py now`
      prints, so no file an earlier run left
-     is ever read as this run's. Write the groups with apply_patch to `groups.md` in it, which
+     is ever read as this run's. Write the groups with your app's tool for writing files to `groups.md` in it, which
      makes the folder, `Audience: agent`, one
      block per group: a line `<group id>. <the divisions it covers>`, then one line per section,
      `<six digits> <the section's title as step 3 read it>`.
@@ -191,8 +191,7 @@ beside it.
      `trades`, which copies the company's trade list to `trades.md` in this run's manual folder
      for sub-step 4. Start up to four helpers, one after another, the trade list's among the first
      four, and the next four once those have returned. Start each as the dispatch's
-     first line says, its other lines its message, then wait for their final answers with
-     `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns, until each one's
+     first line says, its other lines its message, then wait for their final answers with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns, until each one's
      has arrived. Wait with `wait_agent` and nothing else: no sleep, no shell loop, and no look at
      a result file while its reader runs.
 
@@ -211,7 +210,7 @@ beside it.
 
    - Once a section group's reader has returned, read its result file. Never read `trades.md`
      whole: the trade list reader's returned first line says whether it finished, and sub-step 4
-     takes single rows out of it with `rg`. Each call a reader's returned lines or its
+     takes single rows out of it with search. Each call a reader's returned lines or its
      `refused:` line name as refused goes on your `steps:` line under the package split, and a
      section it could not read for that reason reads `title only` and is placed by its title. A
      reader whose returned lines name a refused call, such as the write of its result or for the
@@ -483,7 +482,7 @@ beside it.
    package on your summary as no catalog trade, not created; where it carries no temporary
    facilities and controls trade, create the package with no `codes`.
 4. **Resolve every package to the trade catalog** through the trade list sub-step 2 copied:
-   `rg` `trades.md` in this run's manual folder for the exact code first, then for the trade's
+   search `trades.md` in this run's manual folder for the exact code first, then for the trade's
    name or an alias, case-insensitive. A line there is one row of `directory_list_trades`, and its
    first field is the catalog trade id. Never page the whole list with `directory_list_trades`
    yourself; where `trades.md` is missing or its first line says `stopped:`, look each trade up
@@ -659,7 +658,7 @@ the split created none. Orientation appends it to its packet unread.
 - **Complete sub-step 6's placement check before reporting the split.**
 - **Never call `directory_list_trades` without a `code` or a `query`.** The whole list runs to
   about a thousand rows, and they would stay in your context for the rest of the run: the trade
-  list reader copies it to a file, and you take single rows from that file with `rg`.
+  list reader copies it to a file, and you take single rows from that file with search.
 - **No manual page in your own context.** The manual readers read the manual; you read their
   lines, outside the fallback sub-step 2 names.
 - **Packages are match-or-create; a re-run never duplicates one.** Read

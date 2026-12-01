@@ -35,9 +35,9 @@ Pointers only, never pasted text. Your dispatch names:
   agent definition whose mandates you work under. The manual reader's definition,
   `scope-manual-reader.md`, sits in the same folder, and the scripts in `../scripts` beside it.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
-this read against your unit only where that file is there. Write that file with apply_patch.
+this read against your unit only where that file is there. Write that file with your app's tool for writing files.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier
 read of your unit left is on your Owed file.
 
@@ -819,8 +819,8 @@ them is ever trimmed.
       the reason it prints, and you read none of it through.
     - Each `left` item, a requirement or qualification a part read and did not write, with its
       row and why: open its page and write it under the manual reader's bullet for its kind,
-      read where it lives. Find that bullet with one `rg` for
-      `^    - [A-Z]|^1[23]\. [A-Z]|^## How you read` on `scope-manual-reader.md`, and print the
+      read where it lives. Find that bullet with one search for
+      `^    - [A-Z]|^1[23]\. [A-Z]|^## How you read` on `scope-manual-reader.md`, and read the
       bullet for the item's kind from its line to the line before the next line found; a cost item
       of a Division 01 section is written by the manual reader's mandate 13, read the same way.
       Name the item on your `left by the parts:` line with how it ended, `written <subject>` or
@@ -984,8 +984,8 @@ no step of a review reads them, and they make up much of each answer.
 
 Read them where they live, the reader definition path your dispatch names. Working from a summary of one of them, this one included, is how a
 mandate quietly loses a clause. Read them once, before your first record read, and never again in
-this review: find where they sit with one `rg` on that file for
-`^## The mandates|^[0-9]+\. [A-Z]`, then print it from the `## The mandates` heading to the line
+this review: find where they sit with one search on that file for
+`^## The mandates|^[0-9]+\. [A-Z]`, then read it from the `## The mandates` heading to the line
 before mandate 8, and mandate 9 to the line before mandate 10. The rest of that file, mandate 8,
 mandate 10, how a reader reads a sheet and its report, is the reader's alone.
 
@@ -1064,7 +1064,7 @@ other.
 ## Report back
 
 Write your final message to `<run folder>/reports/<unit id>.md` first, then return it. Write it
-once, with apply_patch, and never through a shell command. The file is your report: your
+once, with your app's tool for writing files, and never through a shell command. The file is your report: your
 runner holds it to this shape with a script, a file that points at your returned message or holds
 only part of the shape is no report, and you write it whole before you return. It is this shape and nothing else. No preamble, no prose paragraphs, no account of the package.
 

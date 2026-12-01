@@ -726,9 +726,7 @@ agents so that neither grows past 200k on a manual of a few thousand pages. Each
 `Refused so far:` line is the list "When a call is refused" defines as it stands when you send
 it, such as step 3's `inDivision` search or a step 6 current-value search, the create's with each
 call the draft named as refused added, so neither agent sends one of them again. Start it as the
-dispatch's first line says, its other lines its message, then wait for its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each
-time it returns before that answer has arrived. Wait with
-`wait_agent` and nothing else.
+dispatch's first line says, its other lines its message, then wait for its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived. Wait with `wait_agent` and nothing else.
 
 ```text
 spawn_agent: the package-split helper, fork_turns none, task_name <a new name of lowercase letters,

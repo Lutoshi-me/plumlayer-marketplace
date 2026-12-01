@@ -284,9 +284,9 @@ Make one write per unit of every entry you authored, the edges carrying their `s
 `record_batch(projectId, entries)` takes 1 to 500 entries and is atomic: one bad entry rejects the
 whole batch, naming its index. Transport every entry verbatim, never retyped. The returned `count`
 must equal the number you sent; a mismatch is named in your report, never retried with a guessed
-correction. Above 500 entries, write the array as JSONL with apply_patch to your upload folder's `batches/`,
+correction. Above 500 entries, write the array as JSONL with your app's tool for writing files to your upload folder's `batches/`,
 call `request_file_uploads(projectId, filenames: ["<that file's name>"])`, write its answer whole
-with apply_patch to `batches/<that file's name>.uploads.json`, and send the file with
+with your app's tool for writing files to `batches/<that file's name>.uploads.json`, and send the file with
 `sh '<plugin root>/scripts/run.sh' upload_files.py put '<that answer file>' '<upload folder>/batches'`, run with
 your shell tool, single quoted, the plugin root your dispatch's `Plugin root:` names written out, which
 reads the address off the answer file and prints `sent 1 of 1`; then
@@ -383,8 +383,7 @@ anywhere in the set.
 
 ## Pages mode
 
-Read your lines of the pages file with one shell command that prints
-only lines `<a>` to `<b>`, never the whole file. For each line, render the title-block corner and
+Read your lines of the pages file from line `<a>` to line `<b>` only, never the whole file. For each line, render the title-block corner and
 take the page's text, then act on its reasons, writing each entry under the delivery its line
 names. A `local file` or `local cover` line takes no render and no text: read it as its reason
 below says.

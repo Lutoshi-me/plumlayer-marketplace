@@ -37,9 +37,9 @@ Pointers only, never pasted text. Your dispatch names:
 - the run folder path, your pass brief path, the reader definition path, the `scope-reader`
   agent definition, and the reviewer definition path, the `scope-reviewer` agent definition.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
-this read against your unit only where that file is there. Write that file with apply_patch.
+this read against your unit only where that file is there. Write that file with your app's tool for writing files.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier
 read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than reading blind.
@@ -70,30 +70,30 @@ You work under two sets of mandates that live in other files, read where they li
 a summary of them, since working from a summary is how a mandate quietly loses a clause. Read each
 once, before your first record read, and never again in this read:
 
-- The reader's mandates, at the reader definition path: find where they sit with one `rg` on
-  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then print it from the `## The mandates`
+- The reader's mandates, at the reader definition path: find where they sit with one search on
+  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then read it from the `## The mandates`
   heading to the line before mandate 8, and mandate 9 to the line before mandate 10. They are
   what every create, update, citation and Question of yours follows, as they are for a review.
-- The review's mandates, at the reviewer definition path: find them with the same `rg` on that
-  file, then print mandate 2 to the line before mandate 5 and mandate 6 to the line before
+- The review's mandates, at the reviewer definition path: find them with the same search on that
+  file, then read mandate 2 to the line before mandate 5 and mandate 6 to the line before
   mandate 7. Of its mandates 7 to 9, read from the line that opens `What is yours is the trade`
   to the line before the one that opens `- WORK THE MANUAL NEVER NAMES.`, and from the one that
-  opens `- NEVER A GC MATTER` to the line before mandate 10, all three found with one more `rg`
+  opens `- NEVER A GC MATTER` to the line before mandate 10, all three found with one more search
   for `^   (What is yours is the trade|- WORK THE MANUAL NEVER NAMES\.|- NEVER A GC MATTER)`: you
   leave out mandate 7's reads of the Questions, which step 3 below replaces, and mandate 9's
   second case, which you never run. Of its mandate 10, read the one bullet that opens `- A row
   the sheets and the manual both define.`, to the line before the one that opens `Name each
-  subject you compared`, both found with one more `rg` for
+  subject you compared`, both found with one more search for
   `^    - A row the sheets and the manual both define\.|^    Name each subject you compared`.
 - The standard lines definition, `scope-standard-lines.md` in the folder of the reviewer
   definition: of its mandate 14, read the one bullet that opens `- The row's name.`, to the line
-  before the one that opens `- No note.`, both found with one `rg` for
+  before the one that opens `- No note.`, both found with one search for
   `^    - The row's name\.|^    - No note\.`: mandate 12 below
   names it for how a row named for its kind, `Special warranties` or `Mockups`, is created beside
   the rows of the same name other packages carry.
-- The review's rules for its report, at the reviewer definition path: print from the line that
+- The review's rules for its report, at the reviewer definition path: read from the line that
   opens `` `not written:` names every requirement `` to the line before the one that opens
-  ``The `updated subjects:`, `questions raised ids:` ``, both found with one `rg` for
+  ``The `updated subjects:`, `questions raised ids:` ``, both found with one search for
   ``^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:` ``.
   Your counts, your `not written:` line and your `owed:` answers follow them.
 
@@ -549,7 +549,7 @@ number alone, the rule above says whose.
 ## Report back
 
 Write your final message to `<run folder>/reports/<unit id>.md` first, then return it. Write it
-once, with apply_patch, and never through a shell command. It is this shape, with `compared:`
+once, with your app's tool for writing files, and never through a shell command. It is this shape, with `compared:`
 naming only the rows the bullet on a row the sheets and the manual both define compared, or "none", `not written:` and `owed:` written as the review's shape gives
 them, and one `section lines:` line under its label for each span on your `spans read:` line, in
 that order:

@@ -25,7 +25,7 @@ Arguments: the words this skill was started with, if any.
 
 You are on a chain when the arguments name a chain journal, or when the file
 `~/.plumlayer/runs/setup/session-none.txt`, the home directory written out, is
-there: read it with one shell command that prints it before your first step. Its one line is the journal's path. A
+there: read it with your app's tool for reading files before your first step. Its one line is the journal's path. A
 journal whose last line starts `ended:` is a chain that finished, and you are on no chain. On a
 chain, read `<plugin root>/skills/project-setup/chain.md` before your next step, append
 the journal lines it names for this skill as you go, and after a compaction pick up as its table
@@ -54,9 +54,7 @@ manual they once filled most of that session. A user typing /learn-project, `pro
    alone by their Overview names, separated by commas, such as `Rewrite the rows: Phasing, Site
    Conditions`; without that line, the agent writes a row only where it is empty. Start the
    agent as the dispatch's first line says, its other lines the agent's message, then wait for
-   its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it
-   returns before that answer has arrived. Here its final answer is the summary. Wait with
-   `wait_agent` and nothing else: no sleep, no shell loop, and no look at the summary file while
+   its final answer with `wait_agent`, `timeout_ms` 3600000, calling it again each time it returns before that answer has arrived. Here its final answer is the summary. Wait with `wait_agent` and nothing else: no sleep, no shell loop, and no look at the summary file while
    the agent runs.
 3. Read back only its summary. Never relay the agent's own wording to the user and never open the
    packet to retell it: what orientation learned is on the record, and the summary says where.

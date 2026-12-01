@@ -37,7 +37,7 @@ Pointers only, never pasted text. Your dispatch names:
   `Opens as: <key>`, the key the page opens as, or `Opens as: none`;
 - the run folder path and your pass brief path.
 
-Before anything else, write the one word `started`, with apply_patch, to
+Before anything else, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there.
 

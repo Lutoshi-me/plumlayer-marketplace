@@ -39,7 +39,7 @@ path and the plugin root, the plugin's own directory. Under the run folder:
   there in fold mode, a fold sent before stopped partway: keep its lines, read them first, and
   append only acts it does not carry, as fold mode's step 1 says.
 - `ledger.md` is the run ledger, which you append to once, at the end of fold mode, and never read
-  beyond one `rg` search for its `phase: packages folded` line.
+  beyond one text search for its `phase: packages folded` line.
 
 Every file step here is one of Plumlayer's own, run with your shell tool, single quoted, the plugin
 root written out. Add lines to a file, the report and `trades/fold.txt` included, with
@@ -47,7 +47,7 @@ root written out. Add lines to a file, the report and `trades/fold.txt` included
 `sh '<plugin root>/scripts/run.sh' files.py copy '<from>' '<to>'`, make a file empty with
 `sh '<plugin root>/scripts/run.sh' files.py empty '<file>'`, and read a package list file with
 `sh '<plugin root>/scripts/run.sh' files.py packages '<file>'`, which prints its package count and then one
-line per package. Write a whole file with apply_patch.
+line per package. Write a whole file with your app's tool for writing files.
 
 Under the plugin root, `agents/orientation.md` step 8 draws what a package is and carries the
 default carries named below, and the plugin's fold report script, `fold_report.py`, prints your hand-back.
@@ -101,7 +101,7 @@ why we need the answer.
    hand-back's `before`. Where `<run folder>/reports/fold.md` is not there, this is the fold's
    first start: write that answer to `<run folder>/plan/packages-at-fold.json`. Where it came
    back saved to a file, copy that file there with `files.py copy`; otherwise write its
-   `packages` array there with apply_patch as it came back, every package's `id`, `name`, `tradeCode`, `codes` and
+   `packages` array there with your app's tool for writing files as it came back, every package's `id`, `name`, `tradeCode`, `codes` and
    `manualSections` included. Then run `files.py packages` over the new file: its package
    count and its ids must equal the answer's. Then make the report:
    create it empty now with `files.py empty`, before any act, so a fold that folds nothing still hands back. Where the

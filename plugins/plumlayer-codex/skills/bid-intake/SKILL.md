@@ -168,7 +168,7 @@ check:
 1. `request_file_uploads(projectId, filenames)` → `{count, uploads}`, one `{filename, fileId,
    signedUrl, ...}` per file, for the proposals that sit in one folder. The server creates each
    `fileId` and storage path; you never supply either.
-2. Write the answer whole with apply_patch to
+2. Write the answer whole with your app's tool for writing files to
    `~/.plumlayer/runs/<projectId>/proposals/uploads-<n>.json`, the home directory written out,
    `<n>` one more than the last such file there, and send the bytes with the plugin's upload
    script, run with your shell tool, single quoted, with a timeout of ten minutes (the bytes never

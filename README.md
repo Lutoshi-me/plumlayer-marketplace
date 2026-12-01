@@ -180,10 +180,25 @@ Each app's folder under `apps/` holds what differs between apps, and nothing els
   (its model and tool list), which the build adds to the agent's frontmatter.
 - `apps/<app>/files/`: the app's configuration, copied into its package as it is: its manifest, its
   server connection, and for Claude Code its hooks.
-- `apps/<app>/fills/`: one file per fill-in. Where a rule has to name an app's own tool or its own
-  way of starting a helper, the source writes `{{name}}` or `{{name:value}}`, and the build puts that
-  app's `fills/<name>.md` in its place. Write a rule in words any app can follow first; a fill-in is
-  for what cannot be said that way.
+- `apps/<app>/fills/`: the app's own words for a fill-in, only where the app works differently.
+
+Write a rule in words any app can follow first. Where a rule cannot be written that way, the source
+writes a fill-in, `{{name}}` or `{{name:value}}`, and `fills/<name>.md` at the repo root holds its
+default: plain words any app can follow, naming no app and no app's own tool. An app's
+`apps/<app>/fills/<name>.md` takes the default's place for that app alone, and only where the app
+really does something its own way: how it starts a helper and waits for it, what it cannot do, a
+limit it sets. A default may leave a small piece to each app through a fill-in of its own, as the
+waits leave `wait-call` and `wait-only`.
+
+To add an app, give it a folder under `apps/` with its `app.json`, its manifest and server
+connection under `files/`, and three fill-ins no default covers: `app.md` (its name), `version-cmd.md`
+(the command that prints its version) and `version-number.md` (the oldest version the plugin runs
+on). The defaults make a whole package from that. Then give it its own words where the defaults do
+not fit it, such as the `start` and `wait-call` fill-ins for how it starts and waits on a helper.
+
+Claude Code still gives its own words for nearly every fill-in: the exact wording its scope runs were
+measured on. Move it onto a default only once a Claude Code scope run on the default's words matches
+the last one.
 
 `VERSION` holds the plugin's version. The build writes it into every manifest and into both version
 fields of `.claude-plugin/marketplace.json`, so a release bumps one file and runs the build.
@@ -201,7 +216,8 @@ the line a helper that already holds its rules finds, so it does not read them t
 VERSION                             # the plugin's version, written into every manifest by the build
 build.py                            # writes each app's package from src/ and apps/
 docs/                               # authoring contracts for this repo's shipped text
-apps/claude-code/, apps/codex/      # each app's configuration and fill-ins
+fills/                              # each fill-in's default, plain words for any app
+apps/claude-code/, apps/codex/      # each app's configuration and its own fill-ins
 src/                                # the skills, agent rules and helper programs, written once
 plugins/plumlayer/                  # Claude Code's package, built: never edit by hand
 plugins/plumlayer-codex/            # Codex's package, built: never edit by hand
