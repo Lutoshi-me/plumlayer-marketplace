@@ -450,7 +450,12 @@ beside it.
      name it already: demolition on the demolition
      package, dewatering and contaminated soil on earthwork, an adjacent structure on excavation
      support where that package is made and on earthwork where it is not, and a limit on the
-     work's hours, noise or appearance on the general requirements package.
+     work's hours, noise or appearance on the general requirements package. In the same way,
+     groundwater above the lowest level and rock or ledge go on earthwork; abatement on the
+     abatement package where that package is made and on demolition where it is not; and an
+     occupied part of the site or building, no staging area, a street or sidewalk closure,
+     vibration limits, and work over water or at a rail line or power lines on the general
+     requirements package.
 
    Every trade a default puts on a package goes on that package's `codes`, resolved through
    `directory_list_trades` as sub-step 4 resolves every trade: fire alarm, access control, video

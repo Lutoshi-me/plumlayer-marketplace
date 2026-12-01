@@ -51,7 +51,8 @@ the path your summary goes to, and the plugin root, the plugin's own directory. 
 folder does not exist, make it with `sh '<plugin root>/scripts/run.sh' files.py folder '<project folder>'`,
 run with the Bash tool, single quoted, the plugin root written out. A dispatch may end with
 `Rewrite the description: yes`, sent only where the user asked for a new project description;
-step 9 says what it changes.
+step 9 says what it changes. It may also end with `Rewrite the rows: <Structure, Phasing, Site
+Conditions, each the user asked for anew>`; step 6 says what it changes.
 
 ## When a call is refused
 
@@ -359,7 +360,7 @@ predicate, and a second one is refused:
 | `phasingNote` | a short value, only where the set states phasing or sequencing (e.g. "Phased by wing; east wing first, then west wing.") |
 | `setShapeObservation` | free text (e.g. "schedules live on the A-10 series") |
 | `missingScopeFamily` | free text (e.g. "no Division 31 Earthwork/SOE sections in the TOC"), cited to the table of contents |
-| `hazardFlag` | a short list of clauses, one per site condition the estimator prices (e.g. "Demolition of the existing building; adjacent building on the north property line; dewatering.") |
+| `hazardFlag` | a short list of clauses, one per site condition the estimator prices (e.g. "Demolition of the existing gas station; adjacent building at the north property line; groundwater above the basement floor.") |
 
 Before the batch, read each predicate's current value: `search(projectId, predicate:
 "<predicate>")`, keep the rows whose subject is exactly `project`, drop every row another of them
@@ -370,8 +371,12 @@ write onto a slot that holds a value without it.
 
 - `structuralSystem`, `phasingNote`, `hazardFlag`: the estimator reads and rewrites these on the
   project's Details card, as Structure, Phasing and Site Conditions. One that already holds a
-  value stays out of the batch, whoever wrote it, and goes on the summary's `left in place` line.
-  You write onto it only when the user asks, naming the current value's `id` in `supersedesId`.
+  value stays out of the batch, whoever wrote it, and goes on the summary's `left in place` line,
+  unless your dispatch's `Rewrite the rows:` line names its row. Who last wrote a value never
+  tells you whose words they are: every write made through Plumlayer's tools is marked as an
+  agent's, including the words a person told his own agent to put there. A row the dispatch names
+  you write anew from the documents and the record, by the rules below, never using the current
+  value as a draft, naming its `id` in `supersedesId`; it goes on the summary's `replaced` line.
   This pass writes no `envelopeSystem`: the cladding, windows and roofing packages and the
   project description carry the envelope.
 - `scopeArea`, `setShapeObservation`, `missingScopeFamily`: these are working context for later
@@ -394,47 +399,220 @@ and whether a sheet labels it or you inferred it from what the drawings show, go
 
 ### The Details card rows
 
-The estimator reads Structure, Phasing and Site Conditions at a glance and checks each against the
-set, so each is a short value he could put in a bid write-up: the system or condition, and where
-on the job it applies when that matters. One short clause per system, phase or condition, never a
-paragraph.
+The project's Overview shows Structure, Phasing and Site Conditions in the Construction group of
+its Details card. The estimator reads each row at a glance, checks it against the set and rewrites
+it where it sits, and a teammate opening the project cold reads the same rows to learn how the
+building is built, how the work is split up and what about the site changes the price. The package
+split reads Site Conditions to put each condition on the package whose firm prices it. Write each
+row as the estimator would put it in a bid write-up, from what the documents state. A detail that
+matters to one trade alone belongs on that trade's package, which the scope run writes.
+
+Write each part of a row only where the documents state it. Leave out any part they do not
+state, and never fill a part from what a job of this kind usually has. A row with nothing stated
+gets no entry: an empty row is the right answer. Where your dispatch names a row to rewrite and
+nothing is stated for it, leave its current value as it stands and put it on the summary's
+`left in place` line as asked for anew with nothing stated.
+
+### What each row holds
+
+**Structure** (`structuralSystem`) names how the building is built, from the top down, each
+system in a short clause of its own:
+
+1. The frame above the podium, or of the whole building where it has no podium, with the levels it
+   carries: wood frame, light-gauge metal framing, steel frame, cast-in-place concrete, precast
+   plank on bearing walls. Add the floor framing where the set names one, such as floor trusses
+   or composite deck. Give the levels as a page you read labels them, such as "Levels 2 to 6", or
+   the story count where none does.
+2. A podium or transfer level, with its levels and its kind of concrete, such as post-tensioned.
+3. The levels below grade and the foundations: spread footings, a mat, piles, caissons or ground
+   improvement under them.
+4. Steel beams and columns inside a building of another frame, a concrete core, or braced or
+   moment frames, in a few words, only where the set shows them as a system of their own.
+
+On work to an existing building, name the existing frame and floors that stay first, then the new
+structural work in a few words, such as new steel framing at the new stair and elevator openings,
+and the foundations only where the job adds to them. Where the job has separate buildings, name
+each the way the drawings name it and give its systems in turn.
+
+**Phasing** (`phasingNote`) says how the documents split this job's work into phases or a sequence
+the contractor has to follow: how many phases, what each holds, in order, and a part turned over
+early, where the documents state one. A part of the building that stays occupied goes in Site
+Conditions; Phasing names it only where what is occupied changes from one phase to the next.
+
+**Site Conditions** (`hazardFlag`) lists the conditions on and around the site that the estimator
+prices and that a job of this kind does not always carry, each a short clause naming the condition:
+
+- demolition of an existing building, named the way the drawings or the manual label it, by its
+  use or its tenant, such as "demolition of the existing gas station"; where no page labels it,
+  "demolition of the existing building";
+- abatement of hazardous materials, where a survey, or a sentence in a section of the manual,
+  names this job's material and where it is; a section's title alone states no abatement;
+- contaminated soil, rock or ledge, or groundwater above the lowest level;
+- an adjacent building at the property line, with its side where a page you read states it, and
+  underpinning or support of excavation the drawings show;
+- a part of the site or building that stays occupied or in use through the work;
+- no staging area, a street or sidewalk closure, or limits on work hours, noise, vibration or
+  appearance, from a historic district, the owner or the city;
+- work over water, or at a rail line or under power lines at the property line.
+
+A condition goes in only where the documents state it for this job: a note on a plan, a sentence
+in the summary of work, a finding in the geotechnical report or the hazardous materials survey.
+Words a specification or a general note carries on every job, such as "dewatering as required",
+"underpin where required" or "protect adjacent structures", state no condition. The test: a note
+states a condition only where it names something on this job, a place, a building, a level or a
+measured finding, such as groundwater at a stated depth above the basement floor. Step 8 puts each
+condition on the package whose firm prices it.
+
+### What stays out of the rows
+
+- Code construction types and words such as "noncombustible" (name each system by its material),
+  fire ratings, fire-retardant treatment, design loads, soil bearing pressures, concrete
+  strengths, member sizes and connections.
+- Who designs a part of the structure, such as post-tensioning, trusses or ground improvement
+  designed by the trade or its engineer. Name the system itself; its delegated design belongs on
+  that trade's package.
+- Pricing instructions and allowances the documents ask bidders to carry. The estimator writes
+  the ones every bidder needs into the invitation.
+- The ordinary order of work every job follows, such as demolition before new construction or
+  foundations before framing. That is no phase. A larger plan this whole job is one phase of
+  belongs in the description.
+- Statements every set carries, such as existing dimensions to be verified in the field or
+  existing information taken from site visits. They are no site condition.
+- How to handle a condition, the means and methods, and any advice.
+- Dates and durations. The Dates card carries them.
+- Which sheet, series, detail, section, report or consultant shows or names a thing, and how the
+  documents were read. That goes in the entry's `evidence`. A row says "asbestos abatement", never
+  "the manual carries an asbestos abatement section".
+- Your own hedges, such as "appears to" or "My reading". A conditional word the documents print,
+  such as "where required", stays only where the condition itself is stated for this job.
+
+Put each fact in the one row it belongs to, and say it once: a foundation system in Structure,
+demolition in Site Conditions, a phase in Phasing.
+
+### How the rows read
+
+- One line each, with no list marks and no line breaks: the card shows each row as one value.
+- Structure is one sentence, its systems separated by semicolons, in 35 words or fewer, and in 45
+  where the job has separate buildings or is work to an existing building. Phasing is one or two
+  short sentences, in 30 words or fewer. Site Conditions is short clauses separated by
+  semicolons, each condition once, in 40 words or fewer. Where a row runs long, give each part in
+  fewer words before leaving a part out.
+- Plain words an estimator writes. Capitalize the first word, proper nouns and the names of
+  levels and buildings, such as "Level 3" and "Building A", and end with a period. Never copy the
+  capital letters the drawings print every word in.
+- Levels, counts and names as the documents print them.
+- No em dashes, no bold, and no words in capital letters for emphasis.
+
+### Where the rows come from
+
+Every statement in a row traces to one of these:
+
+- a page you read this run, a render or a `get_page_text` read; a report bound into the manual
+  or filed with the project as its own file, such as the geotechnical report or the hazardous
+  materials survey, is a page like any other, and its pages count against the six manual pages
+  below;
+- a hit from `search_set_text` in a drawing, the manual, an addendum or such a report whose own
+  words state the fact; a hit in an earlier manual, a proposal or any other file is never a
+  source;
+- a manual section's title from the spec-section index step 3 read, for naming a material or
+  system the manual specifies;
+- a field `get_project` returned other than the description, a fact step 2 read, or an entry
+  recorded in step 5, each only where its own evidence is a page read or a search hit.
+
+A sheet's title in the sheet list, read without opening the page, is never the source of a
+statement, and neither is a sheet's title entry or a search hit that lands only in a title block:
+both count as the sheet list. A label printed in the drawing area of a page you read, such as the
+level a framing plan's own title names, is page text like any other. Where the project holds more than one manual, read the one
+filed last; an addendum's change stands over the manual's words. Where one document defers to
+another, such as "unless otherwise required by the Contract Documents", the two do not disagree:
+take the one it defers to.
 
 - **Only what the set states.** Where the drawings or specifications name one material or system,
   write that one. Where they give the contractor the choice, write the choice as they give it
   ("I-joists or dimensional lumber at the contractor's option"). Never choose between materials
-  the set leaves open, and never write two of them as a guess: leave that part out of the value.
-  Where the estimator needs that part to price the work, and you have read the pages that would
-  state it (the structural general notes, the governing spec section) and none does, raise the
-  Question below for it.
+  the set leaves open, and never write two of them as a guess: leave that part out of the row.
+  Where two documents disagree on a part, leave that part out and raise the disagreement as a
+  Question below. Where the estimator needs a part the set leaves open to price the work, and you
+  have read the pages that would state it (the structural general notes, the governing spec
+  section) and none does, raise the Question below for it.
 - **A few pages, no more, by text alone.** The rows take at most six manual pages and at most
-  six drawing sheets beyond step 5's renders, all read with `get_page_text` and never rendered:
-  the Division 01 pages for Phasing and Site Conditions, the governing section's pages for an open
-  material, and the sheets that state the rows, such as the structural and civil general notes,
-  the phasing plan, an existing conditions plan and the lowest-numbered demolition plan. Every
-  other manual page, outside the ten step 9 may read for the description, is step 8's manual
-  readers' to read. Where the pages run out
-  before you reach the part of a section that would state a material, raise no Question for it:
-  leave that part out of the value.
+  six drawing sheets beyond step 5's renders and reads, all read with `get_page_text` and never
+  rendered: the summary of work wherever it sits, as its own section, inside the general
+  requirements section, or in Division 00's request for proposal or instructions to bidders,
+  found by title or by a search hit; any phasing, sequencing or work restrictions section; the
+  geotechnical report's findings; the governing section's pages for an open material; and the
+  sheets that state the rows, such as the structural and civil general notes, the foundation
+  plan, the phasing plan, an existing conditions plan and the lowest-numbered demolition plan.
+  Search before you read, with `search_set_text(projectId, query: "<words>", kind: "<kind>",
+  limit: 5)`, for words such as "phasing", "phase 2", "sequence of work", "occupied", "to be
+  demolished", "abatement", "asbestos", "contaminated", "groundwater", "ledge", "underpinning",
+  "adjacent building", "staging", "work hours", "footing", "mat foundation", "piles",
+  "post-tensioned". Where a word prints in every title block, such as a phase in the job's name,
+  its hits show only title blocks: search a longer phrase instead. Every other manual page,
+  outside the ten step 9 may read for the description, is step 8's manual readers' to read.
+  Where the pages run out before you reach the part of a section that would state a material,
+  raise no Question for it: leave that part out of the row.
 - **Never from a rendering.** Read a material or system from notes, schedules, plans, sections,
   details and the specifications. An architectural rendering, a picture of the finished building
   on the cover or anywhere in the set, is never the source of a value or a citation. A page you
   read with `render_page` is a source like any other.
-- **Structure** (`structuralSystem`) names every structural system and where each applies, from
-  the S sheets and their general notes. Good: "Wood frame over a concrete podium; steel beams and
-  composite deck at Level 2." Bad: "My reading, inferred from the structural sheets rather than
-  labeled as one system: wood framing, I-joist or dimensional lumber, over a podium."
-- **Phasing** (`phasingNote`) is read from Division 01 as well as the drawings: find the summary
-  of work and any phasing, sequencing or work restrictions section among step 3's sections by
-  title, read the page of each that states the phases, and read the phasing plan where the set
-  has one. Good: "Two phases: the garage and podium first, then both towers." Where
-  neither the manual nor the drawings state a phase or a sequence, write no `phasingNote`; an
-  empty row is the right answer.
-- **Site Conditions** (`hazardFlag`) lists the conditions on and around the site that the
-  estimator prices, each a short clause, separated by semicolons: demolition of an existing
-  building, an adjacent structure at the property line, dewatering, contaminated soil, a historic
-  district's limits on the work. Read them from the existing conditions and demolition sheets, the
-  civil and structural notes, and Division 01. Name each condition once, with no advice on how to
-  handle it. Step 8 puts each one on the package whose firm prices it.
+
+### Good and bad rows
+
+These describe made-up jobs.
+
+Structure, good:
+
+```text
+Wood frame with floor trusses at Levels 2 to 5; post-tensioned concrete podium at Level 1; one level of concrete parking below grade on a mat foundation.
+```
+
+```text
+Existing steel frame and concrete floors stay; new steel framing at the new stair, elevator and shaft openings.
+```
+
+Structure, bad:
+
+```text
+Cast-in-place concrete foundations; Type VA construction with fire-retardant-treated wood walls; foundations bear on 4,000 psf soil; steel and masonry details on the structural sheets.
+```
+
+It gives a code construction type, a treatment, a design value and a remark about the sheets, and
+never says what frame carries the floors.
+
+Phasing, good:
+
+```text
+Two phases: the garage and podium first, then both towers.
+```
+
+```text
+Two phases: the west wing renovated first while the east wing stays occupied, then the east wing once tenants move into the west wing.
+```
+
+Phasing, bad:
+
+```text
+Phase 2 of the campus master plan. The existing buildings are demolished before new construction.
+```
+
+The master plan belongs in the description, and demolition first is the ordinary order of work.
+With no phase or sequence stated, the row stays empty, and the demolition goes in Site Conditions.
+
+Site Conditions, good:
+
+```text
+Demolition of the existing two-story bank; asbestos abatement; adjacent building at the east property line; groundwater above the basement floor; no staging on the street side.
+```
+
+Site Conditions, bad:
+
+```text
+The manual carries an asbestos abatement section, and a geotechnical engineer is listed on the cover. Existing dimensions are to be verified in the field. Dewatering as required.
+```
+
+It names where the documents mention a hazard instead of the work, names a consultant, and
+carries statements every set carries.
 
 The Question for an open part of a row asks the one thing the set leaves open, cited to the pages
 you read for it. It never asks the design team to confirm what you wrote.
@@ -900,7 +1078,7 @@ steps: <each of these, one per line, as done, refused + each refused call and wh
 seeds present: <each field or predicate step 2 found filled, or "none">; seeds absent: <each one it did not, or "none">
 disciplines: <each discipline code the sheet inventory covered + its sheet count>; inventory read <whole, by sampled searches per discipline, or by the discipline search, the sheet list refused>; or "not read, the sheet list and the discipline search refused"
 learned: <each fact recorded in step 6, its predicate and its value as recorded, cut at 200 characters, one per line>
-left in place: <each step 6 predicate that already held a value on the project and was not written, or "none">
+left in place: <each step 6 predicate that already held a value on the project and was not written, the three Details card rows each + "not asked for anew" or "asked for anew, nothing stated", or "none">
 replaced: <each step 6 predicate whose value this run replaced + who wrote the value it replaced, or "none">
 Overview fields: <each of Phase, Project Type, Total Area, Units and Market, one per line, as filled + the sheet it was read from, already set + left as it stands, left blank + why, not read + the refused call it depends on, or not written + its refused call>
 fields filled: <the address, if step 5 filled it, and each firm or person on the contacts step 5 put on + the sheet it was read from, or "none">; not filled: <each other thing a sheet states that step 5 left off + why, or "none">

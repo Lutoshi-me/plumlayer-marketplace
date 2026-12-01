@@ -48,7 +48,11 @@ manual they once filled most of that session. A user typing /learn-project, `pro
    way `drawing-upload` step 1 does, and dispatch nothing.
 2. Dispatch the orientation agent with the dispatch below. Only where the user asked in this
    conversation for a new project description, add one line at its end, `Rewrite the description:
-   yes`; without that line, the agent writes a description only into an empty field. Where the
+   yes`; without that line, the agent writes a description only into an empty field. Only where
+   the user asked in this conversation for a new Structure, Phasing or Site Conditions row, add
+   one line at its end, `Rewrite the rows: <each row the user asked for anew>`, naming those rows
+   alone by their Overview names, separated by commas, such as `Rewrite the rows: Phasing, Site
+   Conditions`; without that line, the agent writes a row only where it is empty. Where the
    Agent tool takes
    `run_in_background`, as in a headless session, send it `false`, as the dispatch does: the call
    is then the wait, because a headless session stops a background agent after ten idle minutes.
@@ -89,7 +93,8 @@ agents has no agent to dispatch: there, read that definition and run its steps 1
 conversation, exactly as it says, step 8 by `agents/package-split.md` as it says, and at step 11
 tell the user what the block below says rather than returning a summary. There, the user's own
 request in this conversation for a new project description stands in for the dispatch's
-`Rewrite the description: yes` line at step 9.
+`Rewrite the description: yes` line at step 9, and the user's own request for a new Structure,
+Phasing or Site Conditions row stands in for its `Rewrite the rows:` line at step 6.
 
 The summary comes back in the shape the definition's "Your summary" section gives, counts and
 named items only (Audience: agent; you word it for the user). Its first line is the counts, where
@@ -118,7 +123,10 @@ Where a user typed /learn-project, tell them, in plain terms, off that summary:
   the disciplines covered, whether the project manual's table of contents was read, and any read
   or write that failed.
 - **What was learned**, by kind: structure, phasing, site conditions, scope areas, set shape. Name any value already
-  on the project that you left as it stands, and any you replaced, with who wrote it.
+  on the project that you left as it stands, and any you replaced, with who wrote it. Where a
+  Structure, Phasing or Site Conditions row they did not ask for anew was left as it stands, say
+  they can ask for a new one written from the documents; where they asked for a new one and the documents state nothing for
+  it, say so, and that they can rewrite the row on the Overview themselves.
 - **What was filled on Overview** from the cover sheet and title blocks, with the sheet, each firm
   and person put on the contacts among it; each firm added to the Network, given a type or given a
   detail; each person added to a firm or given a detail; and anything a sheet states that you left
