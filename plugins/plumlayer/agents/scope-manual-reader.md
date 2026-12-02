@@ -429,6 +429,30 @@ number alone, the rule above says whose.
     - A `not read:` note is for a section whose manual was removed and for nothing else; your
       runner copies it to the ledger for the close-out. A section with no page range, listed in
       the table of contents only, is one the read plan names, and you write nothing for it.
+    - What you leave on your section lines. Write in this read every requirement or qualification
+      of your pages whose row you found, or that the bullets above have you create, unless it
+      takes the first or second shape below; carry what the bullet on a span that stops early has
+      you carry. A test, a warranty, a service or a deliverable, and a requirement on part of a
+      row's work, is a row of its own, as the bullets above say, and is never left for `no room`.
+      An item you leave on a section line's `left:` field, and on your `not written:` line, takes
+      one of these five shapes and no other:
+      - `<what> for <the row's full subject> because no room`, for a requirement on the whole of a
+        row, a maker list or a qualification that the row's `description` cannot hold within 600
+        characters;
+      - `<what> for <the row's full subject> because open Question <the Question's full id>`, for
+        a requirement on a row whose Question is open, named by the id `ask_question` returned;
+      - `<what> for no row because <why>`, where the page puts no row in scope, and where you
+        found no row for it, as with a qualification you carry to the next part or a requirement
+        a later page settles;
+      - `retire for <the row's full subject> because <why>`;
+      - `split into <the work of each new row, in a few words> for <the row's full subject>
+        because <why>`.
+
+      The row in the first two shapes may sit on another package or under another unit's prefix.
+      Write no semicolon inside an item: write a comma. A section you could not judge goes on the
+      `silence:` field, a row whose home is here but which carries other work goes on `door-owned
+      suggestions:`, and a span you did not read goes on `sections not checked:`; none of them is
+      a left item.
     A row this mandate or mandate 13 creates is created as mandate 4 says, after reader mandate 1's
     search and with your batch's own rows held against each other by its test. A Question either
     one raises clears reader mandate 1's bar, as mandate 7 says. Three of its cases come up most
@@ -652,13 +676,13 @@ unspecified work: none
 compared: <subject + the sources compared + what you found + how it ended, one per line, or "none">
 general notes compared: <each note the notes script printed, as mandate 12's bullet on a general note against your sections names it, one per line, or "none">
 spans read: <each span the `Reads:` line names, as written there, one per line, less a span of a section named below as "manual removed", "manual changed" or "not on the package">
-section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, and each row these pages show that a passage written out below would have you retire or split, as the line there on a retire or a split says, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
+section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, in one of the five shapes mandate 12's bullet on what you leave gives, and each row these pages show that a passage written out below would have you retire or split, as the line there on a retire or a split says, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
 context pages: <section code + page, each opening page you read for a span that starts partway into its section, one per line, or "none">
 carried: <the items your carry file names, as `<code> | <kind> | p<page> | <what>`, one per line, or "none">
 sections not checked: <one per line, the section code + the reason: "manual removed", "manual changed", "not on the package"; or "none">
 families not checked: none
 door-owned suggestions: <one line each, or "none">
-not written: <each requirement your pages give this package that you did not write, as `<section code + page> | <what the page gives> | <the subject of the row it belongs on, or no row> | <why>`, one per line, or "none">
+not written: <each requirement your pages give this package that you did not write, as `<section code + page> | <what the page gives> | <the subject of the row it belongs on, or no row> | <why: no room, open Question <its full id>, or for no row the reason>`, one per line, or "none">
 owed: <each `not written by read` line of your Owed file, copied whole, then ` | ` and `written <subject>` or `not written, <why>`, and each `check read` line of an update, a field update, a Question on a row, a manual update or a page citation, copied whole, then ` | ` and `written <subject>` or `not needed, <why>`, one per line, or "none">
 ```
 

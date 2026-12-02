@@ -44,9 +44,12 @@ line to the line before the `end` line, its trailing blank lines dropped. The fi
 holds the line `{{copied-rules}}` once, alone, and the build puts in its place, for each entry in
 order, the heading, a blank line, the passage, and a blank line between one entry and the next.
 The copy is taken from the source text before its fill-ins are filled in, so each app's package
-carries that app's own words in both places. A pattern that matches no line or several, an `end`
-at or before its `start`, a marker left in a file the table does not name, and a marker inside a
-passage or a source each stop the build.
+carries that app's own words in both places. A file may be both a source and a file copied into,
+as the manual reader and the review copy passages from each other: a passage is always cut from
+its source's own text as written under `src/`, the marker line still in it and no copied passage
+put in, so nothing is copied twice and the order the files are built in changes nothing. A pattern
+that matches no line or several, an `end` at or before its `start`, a marker left in a file the
+table does not name, and a marker inside a passage each stop the build.
 
 `VERSION` holds the plugin's version. The build writes it into every manifest it copies that
 carries a `version` field, and into both version fields of `.claude-plugin/marketplace.json`.
@@ -290,8 +293,9 @@ def with_copies(rel: str, text: str, entries: list[dict], sources: dict[str, str
     for entry in entries:
         if entry["from"] not in sources:
             raise BuildError(f"{where}: {entry['from']} is no file of the source")
-        if COPY_MARK in sources[entry["from"]]:
-            raise BuildError(f"{where}: {entry['from']} itself holds {COPY_MARK}")
+        # A source that is itself a file copied into is cut from its own raw text, its marker line
+        # in place and no passage put in (`sources` is raw), and `passage` refuses a cut that holds
+        # the marker, so no passage is copied twice.
         if block:
             block.append("")
         block += [entry["heading"], ""] + passage(sources[entry["from"]], entry, where)

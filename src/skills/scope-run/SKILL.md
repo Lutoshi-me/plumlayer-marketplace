@@ -2553,10 +2553,11 @@ report: <run folder>/reports/<pass id>.md
 ```text
 unit: <unit id>   package: <package name>   trade: <catalog id>   window: 3
 role: <`first`, or `second, ` and the handoff script's mode: `none left`, `continue` or `whole`>
-harvested: rows <n>, definition codes <n>, spec sections <n>, aliases <n>
+harvested: rows <n> of <matched>, definition codes <read> of <on the kinds>, spec sections <n>, aliases <n>, notes items <n>
+headings read with fields: <each heading the review read with its fields, as <heading> | <the rows this read returned that no earlier read had> rows | <each row on the package's trades it created, or whose name, description or note it wrote, under it>; each heading too large for what was left, as heading <h> | <n> rows | not read, <k> rows with fields left; one per line, or "none">
 notes read: <each item the package notes name + the row that carries it, created or found, or `shown nowhere`, one per line, or "none">
 searches: <n> run, <n> returned nothing
-allowance: <`drawing searches <n>, drawing pages <n>` as the allowance script printed them, or "none" where the review made no harvest>
+allowance: <`drawing searches <n>, drawing pages <n>, rows with fields <n>, items <n>` as the allowance script printed them, or "none" where the review made no harvest>
 terms: <`<n> listed, searched <the line numbers of the terms file searched, as ranges>`; on a second review in mode continue, `<n> listed, searched before <the first review's ranges>, searched <its own>`; or "none" where the review made no harvest>
 terms too general: <term + its page count, one per line, or "none">
 pages opened: <sheet number + fileId + page + the term that sent it + what it did, one per line, or "none">
@@ -2577,7 +2578,7 @@ grain questions: <one line each, naming the grain and the rows, or "none">
 silent sections: <section code + the Question id, or `left open` + its reason, `the sheets select none of it` or `closed Question <id>`, + the words searched, one per line, or "none">
 unspecified work: <row family + the Question id, or `left open, closed Question <id>`, + the words searched, one per line, or "none">
 compared: <subject + the sources compared + what you found + how it ended: Question <id>, `agree`, `closed Question <id>`, `not settled`, or `not reached`, one per line, or "none">
-left by the parts: <each `left` item the notes script printed, + `written <subject>` or `not written, <why>`, one per line, or "none">
+left by the parts: <each item the notes script numbered, as `item <k>: <outcome>` with one of the outcomes "The bounds of one review" lists, one per line, or "none">
 sections not checked: <one per line, the section code + the reason: "not read" or "not known" with the reason the notes script printed, "searches spent", "notes not read", "the owner's work", "no manual sections on this package", "the manual was not read in"; or "none">
 families not checked: <row family + the reason, one per line, or "none">
 standard lines found later: <each line as `<the line's row name> | <sheet and page, or section and page> | <what you found>`, one per line, or "none">

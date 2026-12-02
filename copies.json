@@ -13,5 +13,15 @@
     {"heading": "### The review's mandate 10, its bullet on a row both sources define", "from": "agents/scope-reviewer.md", "start": "^    - A row the sheets and the manual both define\\.", "end": "^    Name each subject you compared"},
     {"heading": "### The review's rules for its report", "from": "agents/scope-reviewer.md", "start": "^`not written:` names every requirement", "end": "^The `updated subjects:`, `questions raised ids:`"},
     {"heading": "### The standard lines unit's bullet on a row's name, on a name other packages carry", "from": "agents/scope-standard-lines.md", "start": "^      Other packages write the same lines under the same names", "end": "^      Every create follows mandate 4's search for a row on this package"}
+  ],
+  "agents/scope-reviewer.md": [
+    {"heading": "### The sheet reader's mandates 1 to 7", "from": "agents/scope-reader.md", "start": "^1\\. CREATE a new scope item", "end": "^8\\. VOCABULARY SHEETS"},
+    {"heading": "### The sheet reader's mandate 9", "from": "agents/scope-reader.md", "start": "^9\\. THE SHEET.S OWN READING", "end": "^10\\. YOUR NEW ROWS SIT UNDER"},
+    {"heading": "### The sheet reader's corpus bullet", "from": "agents/scope-reader.md", "start": "^- \\*\\*The corpus for where\\.\\*\\*", "end": "^- \\*\\*Render only what text cannot give\\.\\*\\*"},
+    {"heading": "### The manual part's mandate 12, its opening", "from": "agents/scope-manual-reader.md", "start": "^12\\. EACH SECTION READ WHOLE", "end": "^    - Which pages you read\\."},
+    {"heading": "### The manual part's mandate 12, on a product Part 2 names", "from": "agents/scope-manual-reader.md", "start": "^    - A material, product or system Part 2 names", "end": "^    - Work your section specifies whose row sits on another package"},
+    {"heading": "### The manual part's mandate 12, on requirements, services and what Parts 1 and 3 add", "from": "agents/scope-manual-reader.md", "start": "^    - A requirement a section puts on work this package's rows carry", "end": "^    - A general note against your sections\\."},
+    {"heading": "### The manual part's mandate 13", "from": "agents/scope-manual-reader.md", "start": "^13\\. THE GENERAL REQUIREMENTS", "end": "^## How you read"},
+    {"heading": "### The standard lines unit's bullet on a row's name, on a name other packages carry", "from": "agents/scope-standard-lines.md", "start": "^      Other packages write the same lines under the same names", "end": "^      Every create follows mandate 4's search for a row on this package"}
   ]
 }

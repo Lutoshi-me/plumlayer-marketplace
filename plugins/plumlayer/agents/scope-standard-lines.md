@@ -83,10 +83,13 @@ first record write only once you have read them:
   before every create and the comparison before every citation of a row that already stands, the
   citation shape, store resolution, the trade on the row and the exclusion row, the row's fields
   and its grain, and how you record and verify what landed.
-- The review's mandates, at the reviewer definition path: find them with the same `Grep` on that
-  file, then `Read` mandate 2 to the line before mandate 5, mandate 6 to the line before mandate
-  7, and mandate 8 to the line before mandate 9. Where they name "mandate <n>", they mean the
-  review's own mandate of that number, and "reader mandate <n>" the reader's.
+- The review's mandates, at the reviewer definition path: find them with one `Grep` on that
+  file for `^## The mandates|^[0-9]+\. [A-Z]|^## The mandates of other units`, then `Read`
+  mandate 2 to the line before mandate 5, mandate 6 to the line before mandate 7, and mandate 8 to
+  the line before mandate 9. Where they name "mandate <n>", they mean the review's own mandate of
+  that number, and "reader mandate <n>" the reader's. In the reviewer definition, read only the
+  lines above its heading `## The mandates of other units, written out`: what follows it is
+  copied there from other units' files.
 - The review's rules for its report, at the reviewer definition path: `Read` from the line that
   opens `` `not written:` names every requirement `` to the line before the one that opens
   ``The `updated subjects:`, `questions raised ids:` ``, both found with one `Grep` for

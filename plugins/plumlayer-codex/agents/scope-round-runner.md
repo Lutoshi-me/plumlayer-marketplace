@@ -877,7 +877,9 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   ```
 
   `manualUpdates` takes one entry per `manual updates:` line, its subject, section, page, and file
-  where the line names one; the record holds each row to a current entry, one no later entry
+  where the line names one, and one per `item <k>: already written <subject>, section <code>
+  p<page> of <fileId>` line of the review's `left by the parts:`, its subject, section, page and
+  file; the record holds each row to a current entry, one no later entry
   replaces and no removal took, whose evidence names that section on that page. `fieldUpdates`
   takes one entry per `field updates:` line: its subject, the predicate the line names, `since`
   the time this read's `.dispatched` file holds, as written there, and the `fileId` and the page
@@ -887,8 +889,11 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   a line reading `no page` asks nothing of the evidence. A read with no `.dispatched` file sends
   no `fieldUpdates`, and every line of its `field updates:` is a mismatch: an entry written before
   you dispatched the review is never its write. `headings` takes one entry per row on the review's
-  `headings written:` line after its first, its subject and the heading the line gives it; the
-  record holds the row's current `category` entry to carrying that heading. The Question
+  `headings written:` line after its first, its subject and the heading the line gives it, except
+  a row the line names `not moved, one-row reads 30 reached`, which takes none; and one entry for
+  each subject on the review's `created subjects:` line that an entry of its `headings read with
+  fields:` line names and `headings written:` does not, its subject and the heading of that entry.
+  The record holds the row's current `category` entry to carrying that heading. The Question
   lists are the report's `questions raised ids:`, `questions replied ids:`, `questions linked:`
   and `questions alone:` lines. Always send `questionsAlone`, as `[]` where the line reads none:
   with it, the record also holds every raised and replied id to a `questions linked:` line or the

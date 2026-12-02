@@ -13002,9 +13002,12 @@ def _manual_part_text_errors(texts: dict[str, str]) -> list[str]:
     """What the reviewer, the manual reader, the runner and the skill are missing of manual parts."""
     errors: list[str] = []
     flat = {label: _collapsed(text) for label, text in texts.items()}
+    # The reviewer's own text: the manual part's mandates are copied in below it on purpose, and its
+    # lines settling them name a part's `Reads:` line as what a part reads.
+    retired = dict(flat, reviewer=_collapsed(_own_text(texts["reviewer"])))
     for label in ("reviewer", "runner", "skill"):
-        errors += [f"the {label} still carries `{p}`" for p in _RETIRED_SECTION_READS if p in flat[label]]
-    errors += [f"the reviewer still carries `{p}`" for p in _REVIEWER_RETIRED_MANUAL if p in flat["reviewer"]]
+        errors += [f"the {label} still carries `{p}`" for p in _RETIRED_SECTION_READS if p in retired[label]]
+    errors += [f"the reviewer still carries `{p}`" for p in _REVIEWER_RETIRED_MANUAL if p in retired["reviewer"]]
     for label, phrases in (
         ("reviewer", _REVIEWER_MANUAL_PHRASES), ("manual reader", _MANUAL_READER_PHRASES),
         ("runner", _RUNNER_MANUAL_PHRASES), ("skill", _SKILL_MANUAL_PHRASES),
@@ -13102,11 +13105,14 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
     texts = {label: path.read_text(encoding="utf-8") for label, path in paths.items()}
     errors = _manual_part_text_errors(texts)
 
+    # A line added to the reviewer's own text, above the passages the build copies in.
+    own = _own_text(texts["reviewer"])
+    copied = texts["reviewer"][len(own):]
     mutations = {
-        "the review reading a span again": dict(texts, reviewer=texts["reviewer"] + "\nspans read: <each span>\n"),
+        "the review reading a span again": dict(texts, reviewer=own + "\nspans read: <each span>\n" + copied),
         "the part's silence judged before the last page": dict(texts, **{"manual reader": texts["manual reader"].replace(
             "never before it.", "in any unit.")}),
-        "a continuation mode written back": dict(texts, reviewer=texts["reviewer"] + "\n## Continuation mode\n"),
+        "a continuation mode written back": dict(texts, reviewer=own + "\n## Continuation mode\n" + copied),
         "a copied passage left out": dict(texts, **{"manual reader": re.sub(
             r"^### The review's mandate 6\n.*?(?=^### )", "", texts["manual reader"], count=1, flags=re.M | re.S)}),
         "the runner not holding a part to its spans": dict(texts, runner=texts["runner"].replace(
@@ -18063,8 +18069,8 @@ _ROWS_PINS: tuple[tuple[str, str], ...] = (
     # settles every heading and the rows' order once, at its end, off a fresh read.
     (_ROWS_MANUAL, "You settle no heading: you save no heading order and order no rows, since the "
      "review settles both."),
-    (_ROWS_REVIEWER, "Read the package's rows whole again at this step, as mandate 1 does, whatever "
-     "you read before"),
+    (_ROWS_REVIEWER, "Read the package's rows by their names again at this step, as mandate 1 does, "
+     "whatever you read before"),
     (_ROWS_SKILL, _ROWS_SHAPE),
     (_ROWS_SKILL, "puts the rows under every heading in the order the estimator reads the work"),
     (_ROWS_SKILL, "and puts the rows under every heading in the order the estimator reads the work."),
@@ -23376,7 +23382,7 @@ def slim_manual_notes_case(plugin_path: Path, root: Path) -> tuple[str, dict]:
     if code != 0:
         raise ValueError(f"manual_notes refused: {err}")
     return out, {"ok": ok, "restored": restored, "mismatch": mismatch, "skipped": skipped,
-                 "spans": spans, "standard": standard}
+                 "spans": spans, "standard": standard, "where": where, "review": chain["review"], "notes_mod": notes_mod}
 
 
 def slim_section_line_cases(plugin_path: Path) -> dict[str, list[str]]:
@@ -23478,10 +23484,20 @@ def check_slim_review(plugin_path: Path, marketplace_root: Path) -> Result:
         for want in want_head:
             if want not in head:
                 errors.append(f"manual_notes does not print `{want}` before the sections: {head}")
-        if not any(l.startswith(f"left: {ids['ok']} | ") and "invented deflection limit" in l for l in head):
-            errors.append(f"manual_notes does not print the verified part's left item first: {head}")
-        if f"part {ids['ok']}: ok" not in lines or not any(l.startswith("  section line: ") for l in lines):
-            errors.append("manual_notes does not print the verified part's section line")
+        # The index counts the verified part's item by its shape and prints no item's text; the item
+        # comes off the saved list by its number.
+        if not any(l.startswith("items: 1 left, 0 silence, by shape outside 1; list ") for l in head):
+            errors.append(f"manual_notes does not count the verified part's item first: {head}")
+        if any("invented deflection limit" in l for l in lines):
+            errors.append("manual_notes prints an item's text in the index")
+        if f"part {ids['ok']}: ok" not in lines or (
+                f"  section line {ids['spans'][ids['ok']][0]} | puts: invented board types | rows: 0 | items 1" not in lines):
+            errors.append(f"manual_notes does not print the verified part's section line with its item's number: {lines}")
+        code, out, err = _run_script_main(ids["notes_mod"], ["--run", str(ids["where"]), "--review", ids["review"],
+                                                              "--items", "1"])
+        if code != 0 or out.splitlines() != [f"item 1: outside | {ids['ok']} | {ids['spans'][ids['ok']][0]} | invented "
+                                             f"deflection limit for scopeItem:i1-A2-1-1 because the row was not yet written"]:
+            errors.append(f"manual_notes --items 1 prints {out!r} {err!r}")
         if any("section line" in l and ids["restored"] in l for l in lines):
             errors.append("manual_notes reads a restored report's lines")
         if f"standard lines: written by {ids['standard']}" not in lines or "  Invented line, condition not found, invented words" not in lines:
@@ -23610,12 +23626,14 @@ class _RepairRun:
             return
         for unit in self.units(second):
             mode = self.report_mod.handoff(self.where, unit)["mode"]
-            values = {"role": f"second, {mode}", "harvested": "rows 0, definition codes 0, spec sections 0, aliases 0",
-                      "searches": "0 run, 0 returned nothing"}
+            values = {"role": f"second, {mode}", "harvested": _HARVESTED_NONE, "searches": "0 run, 0 returned nothing"}
             if mode == "whole":
-                searches, pages = self.report_mod.allowance(0, 0)
-                values.update(allowance=f"drawing searches {searches}, drawing pages {pages}", terms="0 listed, searched none")
+                _codes, searches, pages, fields, items = self.report_mod.allowance(0, 0, 0)
+                values.update(allowance=f"drawing searches {searches}, drawing pages {pages}, rows with fields {fields}, "
+                                        f"items {items}", terms="0 listed, searched none")
                 (self.where / "reports" / f"{self.report_mod.review_id_of(unit)}-terms.txt").write_text("", encoding="utf-8")
+                # A review that harvests runs the notes script, which saves the package's list of items.
+                self.notes(self.report_mod.review_id_of(unit))
             elif mode != "none left":
                 raise ValueError(f"the handoff gives {unit} mode {mode}, where its first review left nothing")
             code, out = self.settle(second, unit, _repair_review_report(
@@ -23691,6 +23709,10 @@ def _repair_part_report(run: _RepairRun, unit: str, read: list[str] | None = Non
     if not spans:
         text = text.replace("spans read:\n", "spans read: none\n").replace("section lines:\n", "section lines: none\n")
     return text
+
+
+# A review's `harvested:` line where it harvested nothing.
+_HARVESTED_NONE = "rows 0 of 0, definition codes 0 of 0, spec sections 0, aliases 0, notes items 0"
 
 
 def _repair_review_report(report_mod, unit: str, package: str, trade: str, **values: str) -> str:
@@ -24025,7 +24047,11 @@ def _repair_w5_whole_path(plugin_path: Path, root: Path) -> list[str]:
                         "write the standard lines")
                 elif unit == dw:
                     notes = run.notes(dw)
-                    for want in (f"left: {dw_1} | {run.reads(dw_1)} | {left}", "section 092116: Invented board, pages 1 to 3 of file-m1",
+                    items_said = run.notes_mod.item_said(next(i for i in run.notes_mod.items(run.where, dw) if i["number"] == 1))
+                    if items_said != f"item 1: no row | {dw_1} | {run.reads(dw_1)} | {left}":
+                        errors.append(f"F40: the review's first item is `{items_said}`")
+                    for want in (f"  section line {run.reads(dw_1)} | puts: invented board types | rows: 0 | items 1",
+                                 "section 092116: Invented board, pages 1 to 3 of file-m1",
                                  "section 092216: Invented sheathing, pages 4 to 7 of file-m1", f"standard lines: written by {dw_s}",
                                  "  Invented bracing, condition not found, invented bracing", "not read: none"):
                         if want not in notes:
@@ -24033,7 +24059,7 @@ def _repair_w5_whole_path(plugin_path: Path, root: Path) -> list[str]:
                     code, out = run.settle(pass_id, unit, _repair_review_report(run.report_mod, unit, "Invented drywall", "09 21 16", **{
                         "created": "1   updated: 0   questions raised: 0   questions replied: 0",
                         "created subjects": f"scopeItem:{dw}-1", "trades": "09 21 16 1",
-                        "left by the parts": f"{left} | written scopeItem:{dw}-1"}), "review Invented drywall",
+                        "left by the parts": f"item 1: written scopeItem:{dw}-1"}), "review Invented drywall",
                         fields="created 1 items 1 updated 0 questions 0 replied 0 sent 1 landed 1 conflicts 0",
                         trades=f"{dw} trade 09 21 16 1\n")
                 else:
@@ -24362,9 +24388,10 @@ def _cut_passage(text: str, start: str, end: str, label: str) -> tuple[str, list
     return "\n".join(lines[starts[0]:ends[0]]), []
 
 
-# The reader's mandates as the reviewer reads them, its own sentence for the read, and the passages
-# the reviewer held a second copy of and no longer does: each found whole in that reading.
-_CUT_REVIEWER_READS = (("^## The mandates", r"^8\. [A-Z]"), (r"^9\. [A-Z]", r"^10\. [A-Z]"))
+# The passages the reviewer held a second copy of and no longer does: each found whole in the
+# reader's mandates the build copies into the reviewer, and never in the reviewer's own text. The
+# reviewer read those mandates by path until the build copied them in; its sentence bounding that
+# read is held out.
 _CUT_REVIEWER_READ_SENTENCE = (
     "then `Read` it from the `## The mandates` heading to the line before mandate 8, and mandate 9 to "
     "the line before mandate 10."
@@ -24397,23 +24424,15 @@ _CUT_X3_POINTERS = (
 )
 
 
-def _cut_reviewer_reading(reader: str) -> tuple[str, list[str]]:
-    parts, errors = [], []
-    for start, end in _CUT_REVIEWER_READS:
-        text, bad = _cut_passage(reader, start, end, "the reviewer's read of the reader's mandates")
-        parts.append(text)
-        errors += bad
-    return "\n".join(parts), errors
-
-
 def _cut_x3_errors(reviewer: str, reader: str) -> list[str]:
-    reading, errors = _cut_reviewer_reading(reader)
-    flat_reading, flat_reviewer = _collapsed(reading), _collapsed(reviewer)
-    if _CUT_REVIEWER_READ_SENTENCE not in flat_reviewer:
-        errors.append("X3: the reviewer no longer bounds its read of the reader's mandates as the arm reads them")
+    errors: list[str] = []
+    flat_copied = _collapsed("\n".join(_copied_block(reviewer)))
+    flat_reviewer = _collapsed(_own_text(reviewer))
+    if _CUT_REVIEWER_READ_SENTENCE in flat_reviewer:
+        errors.append("X3: the reviewer still reads the reader's mandates by path")
     for passage in _CUT_X3_REMOVED:
-        if passage not in flat_reading:
-            errors.append(f"X3: `{passage[:60]}...` is not whole in the reader's mandates the reviewer reads")
+        if passage not in flat_copied:
+            errors.append(f"X3: `{passage[:60]}...` is not whole in the reader's mandates copied into the reviewer")
         if passage in flat_reviewer:
             errors.append(f"X3: the reviewer holds `{passage[:60]}...` a second time")
     errors += [f"X3: the reviewer does not carry the pointer `{p}`" for p in _CUT_X3_POINTERS if p not in flat_reviewer]
@@ -24428,21 +24447,24 @@ def _cut_mutated(text: str, passage: str) -> str:
 
 
 def _cut_x3(texts: dict[str, str], reader: str) -> list[str]:
-    """Every passage the reviewer no longer holds twice is found whole in the reader's mandates it
-    reads, and an edit to the reader that changes one, or moves it past the read's end, fails."""
-    errors = _cut_x3_errors(texts["reviewer"], reader)
+    """Every passage the reviewer no longer holds twice is found whole in the reader's mandates the
+    build copies into it and never in its own text, and the reviewer reads no mandate by path; a
+    passage changed in the copy, one put back in the reviewer's own text and the by-path read put
+    back each fail. That the copy equals the reader is copied-rules' to hold."""
+    reviewer = texts["reviewer"]
+    errors = _cut_x3_errors(reviewer, reader)
+    own, copied = _own_text(reviewer), reviewer[len(_own_text(reviewer)):]
     for passage in _CUT_X3_REMOVED:
-        mutated = _cut_mutated(reader, passage)
-        if mutated == reader or not _cut_x3_errors(texts["reviewer"], mutated):
-            errors.append(f"X3: a change to the reader's `{passage[:40]}...` passes")
-    # The lines that hold one passage moved past the read's end, to the foot of the file.
-    lines = reader.splitlines()
-    at = next((i for i, line in enumerate(lines) if "How finely" in line and re.match(r"^\s", line)), None)
-    if at is None:
-        return errors + ["X3: the reader holds no line of `How finely our own scope sheet splits`"]
-    moved = "\n".join(lines[:at] + lines[at + 2:] + lines[at:at + 2])
-    if not _cut_x3_errors(texts["reviewer"], moved):
-        errors.append("X3: a passage moved past the end of the reviewer's read passes")
+        mutated = own + _cut_mutated(copied, passage)
+        if mutated == reviewer or not _cut_x3_errors(mutated, reader):
+            errors.append(f"X3: a change to the copied `{passage[:40]}...` passes")
+    breaks = {
+        "a passage put back in the reviewer's own text": own + "\n" + _CUT_X3_REMOVED[2] + "\n" + copied,
+        "the by-path read put back": own + "\n" + _CUT_REVIEWER_READ_SENTENCE + "\n" + copied,
+    }
+    for label, broken in breaks.items():
+        if not _cut_x3_errors(broken, reader):
+            errors.append(f"X3: {label} passes")
     return errors
 
 
@@ -24528,7 +24550,9 @@ def _cut_x4(plugin_path: Path, texts: dict[str, str], root: Path) -> list[str]:
 # Repair 3 (Z2) put back the whole of reader mandates 1 to 7 and 9: mandate 1 applies the Question
 # bar's cases when it compares a row's sources before a citation, and mandates 1, 4, 5 and 6 point
 # into NOTES, mandate 6's tests and lists, and mandate 9, so no part of them is left out.
-_CUT_SL_READS = _CUT_REVIEWER_READS
+# The standard lines unit still reads the reader's mandates by path; these are its own, since the
+# review now carries them copied into its own file and reads none of them by path.
+_CUT_SL_READS = (("^## The mandates", r"^8\. [A-Z]"), (r"^9\. [A-Z]", r"^10\. [A-Z]"))
 _CUT_SL_LEFT = {
     "reader mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "1498262a18af4393"),
     "reader mandate 10": (r"^10\. [A-Z]", r"^## How you read", "62c7507958efa65c"),
@@ -24536,7 +24560,10 @@ _CUT_SL_LEFT = {
 # The headings of the reader's mandates the standard lines unit leaves out on purpose, by the words
 # each opens with; mandates 8 and 10 are the sheet readers' alone.
 _CUT_SL_LEFT_HEADINGS = ("VOCABULARY SHEETS", "YOUR NEW ROWS SIT UNDER")
-_CUT_SL_READ_SENTENCE = _CUT_REVIEWER_READ_SENTENCE
+_CUT_SL_READ_SENTENCE = (
+    "then `Read` it from the `## The mandates` heading to the line before mandate 8, and mandate 9 to "
+    "the line before mandate 10."
+)
 _CUT_SL_GREP = "`Grep` on that file for `^## The mandates|^[0-9]+\\. [A-Z]`, then `Read` it"
 # The manual reader no longer reads the review's mandates by path: the build copies them in, and
 # copied-rules holds the copy to the reviewer. What X6 reads is that copy, the passages written out at
@@ -24623,7 +24650,8 @@ def _cut_x5_errors(sl: str, reader: str) -> list[str]:
 
 
 def _cut_x6_errors(mr: str, reviewer: str) -> list[str]:
-    _left, errors = _cut_reading_errors(reviewer, (), _CUT_MR_LEFT, "the manual reader")
+    # The review's own text: the reader's mandates copied below its own share their numbering.
+    _left, errors = _cut_reading_errors(_own_text(reviewer), (), _CUT_MR_LEFT, "the manual reader")
     errors = [f"X6: {e}" for e in errors]
     if _collapsed(_CUT_MR_LEFT_SENTENCE) not in _collapsed(mr):
         errors.append("X6: the manual reader does not say it leaves out the review's mandate 7 reads, mandate 8 and mandate 9 second case")
@@ -24774,7 +24802,8 @@ def check_review_size_cuts(plugin_path: Path, marketplace_root: Path) -> Result:
         "X1 the reviewer, the manual reader and the standard lines unit each write the `.started` file with the "
         "Write tool and list no folder of the run, said once where the dispatch is given; X2 each writes its report "
         f"once with the Write tool; X3 {len(_CUT_X3_REMOVED)} passages the reviewer no longer holds twice each found "
-        "whole in the reader's mandates it reads, a change to one and one moved past the read's end refused; X4 a "
+        "whole in the reader's mandates the build copies into it and in none of its own text, the by-path read gone, "
+        "a change to one in the copy, one put back in its own text and the by-path read put back refused; X4 a "
         "create batch of three rows at most, each whole, only the refused batch sent again, in all three, and the "
         "review's write bound in rows created and citations written, a review reaching it passing the report check "
         "and named by its bound in the closing report; X5 the standard lines unit's read of the reader's mandates "
@@ -25436,15 +25465,15 @@ def _three_z3(plugin_path: Path) -> list[str]:
 # lines of its target file with LF endings and with a carriage return before each line's end, as a
 # Windows checkout writes them and ripgrep reads them.
 _THREE_MANDATES_GREP = r"^## The mandates|^[0-9]+\. [A-Z]"
+# The review's own branch for the heading its copied passages sit under, which the standard lines unit
+# reads above alone.
+_THREE_REVIEW_GREP = r"^## The mandates|^[0-9]+\. [A-Z]|^## The mandates of other units"
 _THREE_GREPS: dict[str, dict[str, tuple[str, ...]]] = {
-    "scope-reviewer.md": {
-        _THREE_MANDATES_GREP: ("scope-reader.md",),
-        # The manual reader's bullets of its mandate 12, its mandates 12 and 13, and the heading after them.
-        r"^    - [A-Z]|^1[23]\. [A-Z]|^## How you read": ("scope-manual-reader.md",),
-    },
-    # The manual reader gives no Grep pattern: the build copies in what it read by path (copied-rules).
+    # The manual reader and the review give no Grep pattern: the build copies in what each read by
+    # path (copied-rules).
     "scope-standard-lines.md": {
-        _THREE_MANDATES_GREP: ("scope-reader.md", "scope-reviewer.md"),
+        _THREE_MANDATES_GREP: ("scope-reader.md",),
+        _THREE_REVIEW_GREP: ("scope-reviewer.md",),
         r"^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:`": ("scope-reviewer.md",),
     },
 }
@@ -25545,10 +25574,13 @@ def _three_z4(plugin_path: Path) -> list[str]:
         # The manual reader no longer reads this bound line by path; the standard lines unit still does.
         "a bound line its pattern no longer finds": dict(shipped, **{"scope-reviewer.md": shipped["scope-reviewer.md"].replace(
             "\n`not written:` names every requirement", "\n`not written:` lists every requirement", 1)}),
-        # The review's search for the manual reader's bullet as it read before it had a pattern.
-        "the bullet's search by its first words put back": dict(shipped, **{"scope-reviewer.md": re.sub(
-            r"one `Grep` for\s+`\^    - \[A-Z\]\|\^1\[23\]\\\. \[A-Z\]\|\^## How you read` on `scope-manual-reader\.md`",
-            "one `Grep` on `scope-manual-reader.md` for the bullet's first words", shipped["scope-reviewer.md"], count=1)}),
+        # The review's own search for the manual reader's bullet, which the build's copy replaced.
+        "the review's search for the manual reader's bullet put back": dict(shipped, **{"scope-reviewer.md":
+            shipped["scope-reviewer.md"] + "\nFind that bullet with one `Grep` for `^    - [A-Z]|^1[23]\\. [A-Z]|^## How "
+            "you read` on `scope-manual-reader.md`.\n"}),
+        # The standard lines unit's read of the review losing the branch for its copied passages' heading.
+        "the review's pattern without its branch for the copied passages' heading": dict(shipped, **{
+            "scope-standard-lines.md": sl.replace("|^## The mandates of other units`", "`", 1)}),
         "a search with no pattern added to the manual reader": dict(shipped, **{"scope-manual-reader.md":
             shipped["scope-manual-reader.md"] + "\nFind it with one `Grep` on that file for its first words.\n"}),
     }
@@ -25593,7 +25625,8 @@ def check_slim_review_repair_3(plugin_path: Path, marketplace_root: Path) -> Res
         f"{sum(len(t) for t in _THREE_GREPS.values())} Grep patterns the shipped texts give, found in the text and held "
         "to the table both ways, none using `$`, every branch matching the same lines of its file with LF and CRLF "
         "endings, every `Grep` of the review, the manual part and the standard lines unit giving its pattern or "
-        "reading the same `Grep`, five breaks refused; bound: invented run folders and the definitions' text, not a "
+        "reading the same `Grep`, the review giving none since its rules are copied in, six breaks refused; bound: "
+        "invented run folders and the definitions' text, not a "
         "live run"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
@@ -30903,10 +30936,14 @@ import chain_check  # noqa: E402
 COPIED_RULES_HEADING = "## The mandates of other units, written out"
 _COPIED_INTRO = "Each passage below is copied by the build from the file its heading names, word for word."
 _COPIED_TARGET = "agents/scope-manual-reader.md"
+_COPIED_REVIEWER = "agents/scope-reviewer.md"
+# The files the build copies passages into, in copies.json's order. Each is cut from as a source by
+# its own text alone (`_own_text`), its copied passages left off, as the build cuts it raw.
+_COPIED_TARGETS = (_COPIED_TARGET, _COPIED_REVIEWER)
 _COPIED_PACKAGES = ("plumlayer", "plumlayer-codex")
-# What the manual reader leaves out of the mandates it copies, each pinned by a digest of its words
-# in Claude Code's package: (its file, start, end, digest).
-_COPIED_LEFT = {
+# What each file copied into leaves out of the mandates it copies, each pinned by a digest of its
+# words in Claude Code's package: (its file, start, end, digest).
+_COPIED_LEFT_MR = {
     "the sheet reader's count on a riser or a one-line diagram": (
         "agents/scope-reader.md", r"^   A count printed on a riser or a one-line diagram",
         r"^   Drawn work with no detail and no section is a product", "3c9986e5efe1e4c3"),
@@ -30929,9 +30966,37 @@ _COPIED_LEFT = {
         "agents/scope-standard-lines.md", r"^      Every create follows mandate 4's search for a row on this package",
         r"^    - No note\.", "c3a7197201d81706"),
 }
+# What the review leaves out of the mandates it copies: the sheet reader's mandates 8 and 10 and its
+# "How you read" but the corpus bullet, and the manual part's bullets on which pages it reads and a
+# span stopping early, on moving a row to another package, on a general note, and on a `not read:`
+# note with the bullet on what a part leaves and mandate 12's closing paragraph.
+_COPIED_LEFT_REVIEWER = {
+    "the sheet reader's mandate 8": ("agents/scope-reader.md", r"^8\. [A-Z]", r"^9\. [A-Z]", "1498262a18af4393"),
+    "the sheet reader's mandate 10": ("agents/scope-reader.md", r"^10\. [A-Z]", r"^## How you read", "62c7507958efa65c"),
+    "the sheet reader's How you read, before its corpus bullet": (
+        "agents/scope-reader.md", r"^## How you read", r"^- \*\*The corpus for where\.\*\*", "396478b222409017"),
+    "the sheet reader's How you read, after its corpus bullet": (
+        "agents/scope-reader.md", r"^- \*\*Render only what text cannot give\.\*\*", r"^## Report back",
+        "2b85380a1d6b2484"),
+    "the manual part's bullets on which pages it reads and a span stopping early": (
+        "agents/scope-manual-reader.md", r"^    - Which pages you read\.",
+        r"^    - A material, product or system Part 2 names", "b7714237cc48b7dc"),
+    "the manual part's bullet on moving a row to another package": (
+        "agents/scope-manual-reader.md", r"^    - Work your section specifies whose row sits on another package",
+        r"^    - A requirement a section puts on work this package's rows carry", "e8740ead54f301f2"),
+    "the manual part's bullet on a general note": (
+        "agents/scope-manual-reader.md", r"^    - A general note against your sections\.", r"^    - A `not read:` note",
+        "f9fc692e16d95be5"),
+    "the manual part's `not read:` bullet, its bullet on what it leaves and mandate 12's closing paragraph": (
+        "agents/scope-manual-reader.md", r"^    - A `not read:` note", r"^13\. [A-Z]", "5b4f8fef673ddb48"),
+}
+_COPIED_LEFT: dict[str, dict[str, tuple[str, str, str, str]]] = {
+    _COPIED_TARGET: _COPIED_LEFT_MR,
+    _COPIED_REVIEWER: _COPIED_LEFT_REVIEWER,
+}
 # Each copied passage's first and last line as text, which copies.json cannot move: a pattern changed
 # there shortens or lengthens a passage in the build and in the check above alike, and fails here.
-_COPIED_BOUNDS: dict[str, tuple[str, str]] = {
+_COPIED_BOUNDS_MR: dict[str, tuple[str, str]] = {
     "### The sheet reader's mandate 1, up to its count on a riser or a one-line diagram": (
         "1. CREATE a new scope item for work not on the list; UPDATE an existing item (new citation, corrected",
         "     clears it only where the set does not answer it."),
@@ -30973,23 +31038,89 @@ _COPIED_BOUNDS: dict[str, tuple[str, str]] = {
         "      Other packages write the same lines under the same names, and the record takes",
         "      row's pointer only ever names another exclusion row of its own name."),
 }
+_COPIED_BOUNDS_REVIEWER: dict[str, tuple[str, str]] = {
+    "### The sheet reader's mandates 1 to 7": (
+        "1. CREATE a new scope item for work not on the list; UPDATE an existing item (new citation, corrected",
+        "   than reporting success."),
+    "### The sheet reader's mandate 9": (
+        "9. THE SHEET'S OWN READING, WRITTEN ONCE: what you learn about a sheet that is not a scope item is",
+        "   above reads `sheet:<opens as>` on that page."),
+    "### The sheet reader's corpus bullet": (
+        "- **The corpus for where.** A code, tag, phrase, or detail callout is located across the set with",
+        "  on the set's."),
+    "### The manual part's mandate 12, its opening": (
+        "12. EACH SECTION READ WHOLE. A section's Part 1 says who may bid the work, what is warranted and",
+        "    package's share, as below."),
+    "### The manual part's mandate 12, on a product Part 2 names": (
+        "    - A material, product or system Part 2 names that a bidder prices and no row on this package",
+        "      never another package's share."),
+    "### The manual part's mandate 12, on requirements, services and what Parts 1 and 3 add": (
+        "    - A requirement a section puts on work this package's rows carry is scope wherever no sheet",
+        "      says."),
+    "### The manual part's mandate 13": (
+        "13. THE GENERAL REQUIREMENTS. Every Division 01 section on this package, whether it sits on the",
+        "    mandate says what is read off them."),
+    "### The standard lines unit's bullet on a row's name, on a name other packages carry": (
+        "      Other packages write the same lines under the same names, and the record takes",
+        "      row's pointer only ever names another exclusion row of its own name."),
+}
+_COPIED_BOUNDS: dict[str, dict[str, tuple[str, str]]] = {
+    _COPIED_TARGET: _COPIED_BOUNDS_MR,
+    _COPIED_REVIEWER: _COPIED_BOUNDS_REVIEWER,
+}
 # The review's mandate 6 entry with its end moved up a paragraph, the mutation an outside review named:
 # built and checked from one table it agrees with itself, and only the pinned last line refuses it.
 _COPIED_SHORTENED = ("### The review's mandate 6", r"^   A page you did not open")
-# Mandates left out whole, by the lines that bound them: the sheet readers' vocabulary sheets, and
-# the review's one row per product, which needs the package's whole row set a manual part never holds.
-_COPIED_LEFT_WHOLE = {
-    "agents/scope-reader.md": ((r"^8\. [A-Z]", r"^9\. [A-Z]"),),
-    "agents/scope-reviewer.md": ((r"^5\. [A-Z]", r"^6\. [A-Z]"),),
+# Mandates left out whole, by the lines that bound them, for each file copied into: for the manual
+# reader, the sheet readers' vocabulary sheets, and the review's one row per product, which needs
+# the package's whole row set a manual part never holds.
+_COPIED_LEFT_WHOLE: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
+    _COPIED_TARGET: {
+        "agents/scope-reader.md": ((r"^8\. [A-Z]", r"^9\. [A-Z]"),),
+        "agents/scope-reviewer.md": ((r"^5\. [A-Z]", r"^6\. [A-Z]"),),
+    },
+    # The review leaves out the sheet reader's vocabulary sheets whole.
+    _COPIED_REVIEWER: {
+        "agents/scope-reader.md": ((r"^8\. [A-Z]", r"^9\. [A-Z]"),),
+    },
 }
-# The range of each source whose every heading is copied, pinned or left out whole.
-_COPIED_HEADING_RANGES = {
-    "agents/scope-reader.md": (r"^1\. [A-Z]", r"^10\. [A-Z]"),
-    "agents/scope-reviewer.md": (r"^2\. [A-Z]", r"^10\. [A-Z]"),
+# The range of each source whose every heading is copied, pinned or left out whole, for each file
+# copied into.
+_COPIED_HEADING_RANGES: dict[str, dict[str, tuple[str, str]]] = {
+    _COPIED_TARGET: {
+        "agents/scope-reader.md": (r"^1\. [A-Z]", r"^10\. [A-Z]"),
+        "agents/scope-reviewer.md": (r"^2\. [A-Z]", r"^10\. [A-Z]"),
+    },
+    _COPIED_REVIEWER: {
+        "agents/scope-reader.md": (r"^1\. [A-Z]", r"^10\. [A-Z]"),
+        "agents/scope-manual-reader.md": (r"^12\. [A-Z]", r"^## How you read"),
+    },
 }
-# Words the manual reader's source no longer carries: it reads no other agent's file by path.
-_COPIED_RETIRED = ("{{grep}}", "at the reader definition path", "at the reviewer definition path",
-                   "in the folder of the reviewer definition")
+# Words each source copied into no longer carries: it reads no other agent's file by path.
+_COPIED_RETIRED: dict[str, tuple[str, ...]] = {
+    _COPIED_TARGET: ("{{grep}}", "at the reader definition path", "at the reviewer definition path",
+                     "in the folder of the reviewer definition"),
+    _COPIED_REVIEWER: ("{{grep}}", "Read them where they live", "Find that bullet with one", "read where it lives",
+                       "the mandates you work under whole, once"),
+}
+# The manual reader's copied passages as the build made them before the review carried copies of
+# its own, by package, a digest of the block's exact text: a passage of the review the manual reader
+# copies changes only on purpose, with this pin.
+_COPIED_MR_BLOCK: dict[str, str] = {"plumlayer": "d7d4a0363f66aa1b", "plumlayer-codex": "cd49fe7dffbc1a97"}
+
+
+def _own_text(text: str) -> str:
+    """A built file's own text: every line above its copied passages' heading, the whole text where
+    it has none. A file the build copies into is cut from as a source by this text alone, as the
+    build cuts it raw, so a pattern matching a line of its copied passages is never matched twice."""
+    lines = text.split("\n")
+    if COPIED_RULES_HEADING not in lines:
+        return text
+    return "\n".join(lines[:lines.index(COPIED_RULES_HEADING)])
+
+
+def _copied_block_digest(text: str) -> str:
+    return hashlib.sha256("\n".join(_copied_block(text)).encode("utf-8")).hexdigest()[:16]
 
 
 def _copied_table(marketplace_root: Path) -> dict[str, list[dict]]:
@@ -30998,8 +31129,9 @@ def _copied_table(marketplace_root: Path) -> dict[str, list[dict]]:
 
 def _copied_cut(source: str, entry: dict) -> tuple[list[str], list[str]]:
     """One passage cut from its source as the build cuts it: the `start` line to the line before
-    the `end` line, each matching exactly once, its trailing blank lines dropped."""
-    text, bad = _cut_passage(source, entry["start"], entry["end"], f"`{entry['heading']}`")
+    the `end` line, each matching exactly once in the source's own text, its trailing blank lines
+    dropped. A source the build also copies into is cut from its own text alone (`_own_text`)."""
+    text, bad = _cut_passage(_own_text(source), entry["start"], entry["end"], f"`{entry['heading']}`")
     lines = text.splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
@@ -31046,7 +31178,7 @@ def _copied_want(sources: dict[str, str], entries: list[dict], label: str) -> tu
     return want, errors
 
 
-def _copied_bound_errors(target: str, label: str) -> list[str]:
+def _copied_bound_errors(target: str, label: str, bounds: dict[str, tuple[str, str]]) -> list[str]:
     """Each passage of a built file's copied block opens and ends on the lines pinned for it, and
     the block holds exactly the pinned headings."""
     errors: list[str] = []
@@ -31058,9 +31190,9 @@ def _copied_bound_errors(target: str, label: str) -> list[str]:
             found[heading] = []
         elif heading is not None:
             found[heading].append(line)
-    for extra in sorted(set(found) - set(_COPIED_BOUNDS)):
+    for extra in sorted(set(found) - set(bounds)):
         errors.append(f"{label}: `{extra}` is copied with no first and last line pinned for it")
-    for heading, (first, last) in _COPIED_BOUNDS.items():
+    for heading, (first, last) in bounds.items():
         lines = [line for line in found.get(heading, []) if line.strip()]
         if not lines:
             errors.append(f"{label}: no passage is copied under `{heading}`")
@@ -31078,7 +31210,7 @@ def _copied_errors(target: str, sources: dict[str, str], entries: list[dict], la
     errors: list[str] = []
     lines = target.splitlines()
     if lines.count(COPIED_RULES_HEADING) != 1:
-        return [f"{label}: the manual reader holds `{COPIED_RULES_HEADING}` {lines.count(COPIED_RULES_HEADING)} times, not once"]
+        return [f"{label}: the file holds `{COPIED_RULES_HEADING}` {lines.count(COPIED_RULES_HEADING)} times, not once"]
     at = lines.index(COPIED_RULES_HEADING)
     if any(line.startswith("## ") for line in lines[at + 1:]):
         errors.append(f"{label}: a `## ` heading follows `{COPIED_RULES_HEADING}`, so its passages are not the file's end")
@@ -31096,13 +31228,12 @@ def _copied_errors(target: str, sources: dict[str, str], entries: list[dict], la
     return errors
 
 
-def _copied_heading_errors(sources: dict[str, str], entries: list[dict]) -> list[str]:
-    """Every heading line of each source's mandate range lies in a copied passage, a pinned
-    passage left out, or a mandate left out whole."""
+def _copied_heading_errors(sources: dict[str, str], entries: list[dict], target: str = _COPIED_TARGET) -> list[str]:
+    """Every heading line of each source's mandate range lies in a passage copied into `target`, a
+    pinned passage it leaves out, or a mandate it leaves out whole, each source read by its own text."""
     errors: list[str] = []
-    for name, (first, last) in _COPIED_HEADING_RANGES.items():
-        source = sources.get(name, "")
-        lines = source.splitlines()
+    for name, (first, last) in _COPIED_HEADING_RANGES.get(target, {}).items():
+        lines = _own_text(sources.get(name, "")).splitlines()
         covered: set[int] = set()
 
         def cover(start: str, end: str) -> None:
@@ -31114,10 +31245,10 @@ def _copied_heading_errors(sources: dict[str, str], entries: list[dict]) -> list
         for entry in entries:
             if entry["from"] == name:
                 cover(entry["start"], entry["end"])
-        for what, (where, start, end, _digest) in _COPIED_LEFT.items():
+        for what, (where, start, end, _digest) in _COPIED_LEFT.get(target, {}).items():
             if where == name:
                 cover(start, end)
-        for start, end in _COPIED_LEFT_WHOLE.get(name, ()):
+        for start, end in _COPIED_LEFT_WHOLE.get(target, {}).get(name, ()):
             cover(start, end)
         s = [i for i, l in enumerate(lines) if re.match(first, l)]
         e = [i for i, l in enumerate(lines) if re.match(last, l)]
@@ -31126,19 +31257,20 @@ def _copied_heading_errors(sources: dict[str, str], entries: list[dict]) -> list
             continue
         for i in range(s[0], e[0]):
             if _CUT_HEADING_RE.match(lines[i]) and i not in covered:
-                errors.append(f"{name} line {i + 1} `{lines[i].strip()[:50]}` is neither copied into the manual reader, "
+                errors.append(f"{name} line {i + 1} `{lines[i].strip()[:50]}` is neither copied into {target}, "
                               f"left out with its words pinned, nor in a mandate left out whole")
     return errors
 
 
-def _copied_left_errors(sources: dict[str, str]) -> list[str]:
+def _copied_left_errors(sources: dict[str, str], target: str = _COPIED_TARGET) -> list[str]:
+    """Each passage `target` leaves out on purpose, cut from its source's own text, still reads as pinned."""
     errors: list[str] = []
-    for what, (name, start, end, digest) in _COPIED_LEFT.items():
-        text, bad = _cut_passage(sources.get(name, ""), start, end, what)
+    for what, (name, start, end, digest) in _COPIED_LEFT.get(target, {}).items():
+        text, bad = _cut_passage(_own_text(sources.get(name, "")), start, end, what)
         errors += bad
         if not bad and _cut_digest(text) != digest:
-            errors.append(f"{what}, which the manual reader leaves out on purpose, changed ({_cut_digest(text)}): check a "
-                          f"manual part applies nothing there, then pin the new words")
+            errors.append(f"{what}, which {target} leaves out on purpose, changed ({_cut_digest(text)}): check the "
+                          f"agent applies nothing there, then pin the new words")
     return errors
 
 
@@ -31148,8 +31280,58 @@ def _copied_package_errors(marketplace_root: Path, table: dict[str, list[dict]],
     for package, files in texts.items():
         for target, entries in table.items():
             errors += _copied_errors(files.get(target, ""), files, entries, f"{package}/{target}")
-            errors += _copied_bound_errors(files.get(target, ""), f"{package}/{target}")
+            errors += _copied_bound_errors(files.get(target, ""), f"{package}/{target}", _COPIED_BOUNDS.get(target, {}))
     return errors
+
+
+def _copied_reviewer_breaks(claude: dict[str, str], table: dict[str, list[dict]]) -> dict[str, list[str]]:
+    """The breaks of the review's copied passages: each must be refused."""
+    breaks: dict[str, list[str]] = {}
+    entries = table.get(_COPIED_REVIEWER, [])
+    reviewer = claude.get(_COPIED_REVIEWER, "")
+    if not entries or not reviewer:
+        return breaks
+    block = "\n".join(_copied_block(reviewer))
+    word = re.search(r"\b(row|page|sheet)\b", block)
+    if word:
+        at = reviewer.index(block[:200]) + word.start()
+        breaks["one word changed in the review's copied block"] = _copied_errors(
+            reviewer[:at] + "invented " + reviewer[at:], claude, entries, "break")
+    reader = claude.get("agents/scope-reader.md", "")
+    five = _cut_passage(reader, r"^5\. [A-Z]", r"^6\. [A-Z]", "reader mandate 5")[0]
+    if five:
+        changed = reader.replace(five, five.replace(" row ", " invented row ", 1), 1)
+        breaks["one word changed in reader mandate 5 alone"] = _copied_errors(
+            reviewer, dict(claude, **{"agents/scope-reader.md": changed}), entries, "break")
+    # The reader's mandates 1 to 7 entry ending at mandate 4: built and checked from one table, it
+    # agrees with itself, and only the pinned last line refuses it.
+    short = [dict(e, end=r"^4\. [A-Z]") if e["heading"] == "### The sheet reader's mandates 1 to 7" else dict(e)
+             for e in entries]
+    if short != entries:
+        cut, _bad = _copied_want(claude, short, "break")
+        built = reviewer.splitlines()
+        at = built.index(COPIED_RULES_HEADING)
+        first = next((i for i in range(at, len(built)) if built[i].startswith("### ")), len(built))
+        shortened = "\n".join(built[:first] + cut) + "\n"
+        breaks["the review's entry for reader mandates 1 to 7 ending at mandate 4, built and checked from one "
+               "table"] = _copied_bound_errors(shortened, "break", _COPIED_BOUNDS.get(_COPIED_REVIEWER, {}))
+    # A manual reader entry whose end only the review's copied block holds.
+    mr_entries = table.get(_COPIED_TARGET, [])
+    reaching = [dict(e) for e in mr_entries]
+    for e in reaching:
+        if e["from"] == _COPIED_REVIEWER:
+            e["end"] = r"^### The sheet reader's mandate 9"
+            break
+    breaks["a manual reader entry reaching into the review's copied block"] = _copied_errors(
+        claude.get(_COPIED_TARGET, ""), claude, reaching, "break")
+    # A word changed in the manual part's step 0 bullet, which the review leaves out, with no new digest.
+    mr = claude.get(_COPIED_TARGET, "")
+    bullet = "    - What you leave on your section lines."
+    if bullet in mr:
+        broken = dict(claude, **{_COPIED_TARGET: mr.replace(bullet, bullet + " Invented words.", 1)})
+        breaks["one word changed in the manual part's bullet on what it leaves, its digest not moved"] = (
+            _copied_left_errors(broken, _COPIED_REVIEWER))
+    return breaks
 
 
 def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
@@ -31159,20 +31341,33 @@ def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
         table = _copied_table(marketplace_root)
     except Exception as e:
         return Result(name, False, detail=f"copies.json does not read: {e}")
-    if list(table) != [_COPIED_TARGET]:
-        errors.append(f"copies.json copies into {sorted(table)}, where the check holds {_COPIED_TARGET} alone")
+    if list(table) != list(_COPIED_TARGETS):
+        errors.append(f"copies.json copies into {list(table)}, where the check holds {list(_COPIED_TARGETS)}")
     entries = table.get(_COPIED_TARGET, [])
-    names = {_COPIED_TARGET} | {e["from"] for e in entries} | {v[0] for v in _COPIED_LEFT.values()}
+    names = set(table) | {e["from"] for es in table.values() for e in es} | {
+        v[0] for left in _COPIED_LEFT.values() for v in left.values()} | {"agents/scope-reader.md"}
     texts: dict[str, dict[str, str]] = {}
     for package in _COPIED_PACKAGES:
         root = marketplace_root / "plugins" / package
         texts[package] = {n: (root / n).read_text(encoding="utf-8") if (root / n).is_file() else "" for n in sorted(names)}
     errors += _copied_package_errors(marketplace_root, table, texts)
     claude = texts["plumlayer"]
-    errors += _copied_left_errors(claude)
-    errors += _copied_heading_errors(claude, entries)
-    source = (marketplace_root / "src" / _COPIED_TARGET).read_text(encoding="utf-8")
-    errors += [f"src/{_COPIED_TARGET} still carries `{p}`" for p in _COPIED_RETIRED if p in source]
+    for target in table:
+        errors += _copied_left_errors(claude, target)
+        errors += _copied_heading_errors(claude, table[target], target)
+        source = (marketplace_root / "src" / target).read_text(encoding="utf-8")
+        errors += [f"src/{target} still carries `{p}`" for p in _COPIED_RETIRED.get(target, ()) if p in source]
+    # The manual reader's copied passages are as the build made them before the review carried
+    # copies of its own, and none of them is a line the review's copied block holds.
+    for package, digest in _COPIED_MR_BLOCK.items():
+        got = _copied_block_digest(texts[package].get(_COPIED_TARGET, ""))
+        if got != digest:
+            errors.append(f"{package}: the manual reader's copied passages changed ({got}): a passage of the review "
+                          f"it copies changed, which needs this pin moved on purpose")
+    mr_block = _copied_block(claude.get(_COPIED_TARGET, ""))
+    review_only = {e["heading"] for e in table.get(_COPIED_REVIEWER, [])} - {e["heading"] for e in entries}
+    if COPIED_RULES_HEADING in mr_block or review_only & set(mr_block) or _COPIED_INTRO in mr_block:
+        errors.append("the manual reader's copied passages carry a line of the review's own copied passages")
 
     # Each break below is refused.
     refused = 0
@@ -31184,16 +31379,16 @@ def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
         at = mr.index(block[:200]) + word.start()
         breaks["one word changed in a copied passage of the built manual reader"] = _copied_errors(
             mr[:at] + "invented " + mr[at:], claude, entries, "break")
-    four = _cut_passage(claude.get("agents/scope-reviewer.md", ""), r"^4\. WHAT COUNTS AS WORK NO ROW CARRIES",
+    reviewer = claude.get(_COPIED_REVIEWER, "")
+    four = _cut_passage(_own_text(reviewer), r"^4\. WHAT COUNTS AS WORK NO ROW CARRIES",
                         r"^5\. ONE ROW PER PRODUCT", "the review's mandate 4")[0]
-    reviewer = claude.get("agents/scope-reviewer.md", "")
     if four:
         changed = reviewer.replace(four, four.replace(" hit ", " invented hit ", 1), 1)
         breaks["one word changed in the review's built mandate 4 alone"] = _copied_errors(
-            mr, dict(claude, **{"agents/scope-reviewer.md": changed}), entries, "break")
+            mr, dict(claude, **{_COPIED_REVIEWER: changed}), entries, "break")
     moved = [dict(e) for e in entries]
     if moved:
-        source_lines = claude.get(moved[-1]["from"], "").splitlines()
+        source_lines = _own_text(claude.get(moved[-1]["from"], "")).splitlines()
         end_at = next((i for i, l in enumerate(source_lines) if re.match(moved[-1]["end"], l)), None)
         if end_at is not None and end_at + 1 < len(source_lines):
             moved[-1]["end"] = "^" + re.escape(source_lines[end_at + 1])
@@ -31211,21 +31406,24 @@ def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
             errors.append("the review's mandate 6 shortened in copies.json is refused by the table check, "
                           "so the break below shows nothing of the pinned lines")
         breaks["the review's mandate 6 ending early, `end` moved in copies.json, built and checked from one table"] = (
-            _copied_bound_errors(shortened, "break"))
+            _copied_bound_errors(shortened, "break", _COPIED_BOUNDS[_COPIED_TARGET]))
     breaks["the marker left in a file copies.json does not name"] = _copied_marker_break(marketplace_root)
+    breaks.update(_copied_reviewer_breaks(claude, table))
     for label, found in breaks.items():
         if found:
             refused += 1
         else:
             errors.append(f"the check passes with {label}")
+    counts = ", ".join(f"{len(es)} into {target}" for target, es in table.items())
+    left = sum(len(v) for v in _COPIED_LEFT.values())
     detail = (
-        f"{len(entries)} passages copied into {_COPIED_TARGET}, each cut again from each of "
-        f"{len(_COPIED_PACKAGES)} packages' built sources with its own patterns and held to the built file exactly, "
-        f"in order, at its end, each opening and ending on its pinned first and last line; {len(_COPIED_LEFT)} "
-        f"passages left out on purpose pinned by their words; every heading "
-        f"of the sheet reader's mandates 1 to 9 and the review's 2 to 9 copied, pinned or in a mandate left out whole; "
-        f"the source reading no other agent's file by path; {refused} of {len(breaks)} breaks refused; bound: the "
-        f"definitions' text, not what a running agent reads"
+        f"passages copied, {counts}, each cut again from each of {len(_COPIED_PACKAGES)} packages' built sources, "
+        f"each source by its own text, with its own patterns and held to the built file exactly, in order, at its "
+        f"end, each opening and ending on its pinned first and last line; {left} passages left out on purpose pinned "
+        f"by their words; every heading of each copied source's mandate range copied, pinned or in a mandate left out "
+        f"whole; the manual reader's copied passages as the build made them before the review carried copies, by "
+        f"digest; each source copied into reading no other agent's file by path; {refused} of {len(breaks)} breaks "
+        f"refused; bound: the definitions' text, not what a running agent reads"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
 
@@ -31265,17 +31463,89 @@ _COPIED_SETTLED_PINS: tuple[tuple[str, str], ...] = (
          "on, as that bullet says, whatever an earlier part named."),
     (_COPIED_TARGET, "From the first call refused with `too many requests`, send one search per message to the end of "
          "your read, as the review's mandate 3 says;"),
+    # The review's twelve settling lines, each pinned whole: the sentences the review cannot follow as
+    # the sheet reader, the manual part or the standard lines unit wrote them.
+    (_COPIED_REVIEWER, "- 'Your sheet' and 'your page' in the sheet reader's passages are the page you opened: a page "
+         "a hit, a `left` item, a row's citation or a manual page sent you to. 'Your unit' is your review. In the "
+         "manual part's passages, 'your section', 'your span', 'your pages' and your `Reads:` line are the section "
+         "and page of the `left` item you take. -"),
+    (_COPIED_REVIEWER, "- Where a passage acts on what the context read gives a row, read that row with "
+         "`list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)` and act on what it shows. "
+         "Where it takes a heading from the context read, take it from the headings of the rows you harvested and "
+         "from `categoryOrder` on `solicitation_get_package`. Where it reads a sheet's `reading`, read it with "
+         "`search(subject: \"sheet:<sheet number>\", limit: 20)`. Where it writes over a value, take the entry it "
+         "names as this file's rule on the standing entry says. -"),
+    (_COPIED_REVIEWER, "- The sheet reader's mandate 3 says the context read has already resolved a code the page "
+         "prints. Nothing has resolved one for you: before you write on a row a code that a page you opened prints, "
+         "read that one code's definition with `search(subject: \"<kind>:<code>\", limit: 20)`, its kind being the "
+         "name at the front of its definition's subject, which `list_definition_kinds(projectId)` names where no "
+         "subject you have read shows it. Where that mandate reads a kind's codes with `list_definitions`, read only "
+         "the codes you need this way: the codes `list_definitions` gives you are mandate 1's harvest, read to its "
+         "count. -"),
+    (_COPIED_REVIEWER, "- You write no sheet `reading`, and append nothing to one: the sheet reader's mandate 9 is "
+         "written out here for what a reading holds, which you read. Where a page you opened shows what that mandate "
+         "would append, name it on your `anomalies:` line, ending `run only`. -"),
+    (_COPIED_REVIEWER, "- Where a passage has you split a row into two, or retire one, you do neither by that passage: "
+         "mandate 5 of this file alone names the rows you retire, and you never split one. Name a row you would "
+         "split on your `grain questions:` line. -"),
+    (_COPIED_REVIEWER, "- The sheet reader's mandate 7 has you take a citation off with `sourceInstrument: "
+         "\"scope-reader\"`. Send `sourceInstrument: \"scope-reviewer\"` in its place: Plumlayer records the name "
+         "you send on the removal as what took the citation off. -"),
+    (_COPIED_REVIEWER, "- The sheet reader's mandate 7 gives a new row's subject as its mandate 10 gives it. Your new "
+         "rows sit under your unit's prefix, as mandate 8 of this file says. -"),
+    (_COPIED_REVIEWER, "- A report line a passage names is yours where this file's report shape carries it, and "
+         "otherwise names nothing: the `standards:` sentence of the sheet reader's mandate 6 names no line of yours. "
+         "Where a manual part's passage says the package review takes something, that is you, in this review. -"),
+    (_COPIED_REVIEWER, "- A drawing search of yours follows mandate 3 of this file, its allowance and its exceptions; "
+         "the footing and slab elevation search of the sheet reader's mandate 1 is never yours. -"),
+    (_COPIED_REVIEWER, "- The manual part's bullet on work its section specifies whose row sits on another package is "
+         "not written out here. Where a passage sends work there, write nothing on that row and name it on your "
+         "`door-owned suggestions:` line as `<the row's full subject>, home is <this package's tradeCode>: section "
+         "<code> p<page> of <fileId> specifies it`, as mandate 4 of this file says. -"),
+    (_COPIED_REVIEWER, "- Inside the sheet reader's passages, a mandate named by number alone is the sheet reader's. "
+         "Inside the manual part's passages, mandates 12 and 13 are the manual part's, written out here; mandate 14 "
+         "is the standard lines unit's, whose bullet on a row's name is written out here in part; and any other "
+         "number is this file's mandate of that number. In this file's own text, 'reader mandate <n>' is the sheet "
+         "reader's, 'the manual part's mandate 12' and '13' are those written out here, and 'mandate <n>' alone is "
+         "this file's. -"),
+    (_COPIED_REVIEWER, "- The sentences of the standard lines unit's bullet on a row's name written out here apply to "
+         "a row you create that is named for its kind, `Special warranties`, `Extra materials`, `Mockups` or `Field "
+         "tests`, the name the manual part's mandate 12 gives it: 'the same lines' are rows of those names, and such "
+         "a row is created beside the rows of the same name other packages carry, with the `repeatsScopeItem` that "
+         "bullet gives it, never turned into a citation on another package's row. The Which Trade bullet and the "
+         "`instrument:` a script prints apply to no row of yours. ### The sheet reader's mandates 1 to 7"),
+    # The paragraph that says how the sheet reader's mandates read for the review, which no longer
+    # claims to be the whole of the difference, and the old list of the reader's mandates it replaced.
+    (_COPIED_REVIEWER, "Reader mandate 6, how finely work splits into rows, is the test every row you create follows, "
+         "held in its order before you write, and it shapes the rows mandate 5 above folds."),
+    (_COPIED_REVIEWER, "Reader mandate 8, the vocabulary sheets, does not apply to you:"),
+    (_COPIED_REVIEWER, "The lines that open \"The mandates of other units, written out\" say how every other passage "
+         "written out there reads for you."),
+    (_COPIED_REVIEWER, "Every `list_scope_items` call you make, these mandates' own among them, passes `tallies: "
+         "false`,"),
+)
+_COPIED_SETTLED_RETIRED: tuple[tuple[str, str], ...] = (
+    (_COPIED_REVIEWER, "and this is the whole of the difference"),
+    (_COPIED_REVIEWER, "- **Mandate 9**, the sheet's own reading, for any sheet you open that carries none."),
+    (_COPIED_REVIEWER, "- **Mandate 1**, create, update or question against the live list"),
 )
 
 
 def check_copied_rules_settled(plugin_path: Path, marketplace_root: Path) -> Result:
     return _pinned_text_check(
-        "copied-rules-settled", plugin_path, _COPIED_SETTLED_PINS, (),
+        "copied-rules-settled", plugin_path, _COPIED_SETTLED_PINS, _COPIED_SETTLED_RETIRED,
         "the manual reader settles by its own line each copied sentence a part cannot follow as "
         "written: a code's definition read by its kind, no row retired or split and each named for "
         "the review, its own name on a retract, a sheet's reading only for a drawing sheet, one read "
         "of the package's exclusion rows by name, the review's exemption and its one-place sentence "
-        "the review's alone, a search to a message after a refusal for rate, and the riser count",
+        "the review's alone, a search to a message after a refusal for rate, and the riser count; and "
+        "the review settles its twelve, each pinned whole from its bullet to the next: its page and "
+        "unit, the context read, a code read by its subject, no sheet reading written, no split and no "
+        "retire but its own mandate 5's, its own name on a retract, its rows under its own prefix, other "
+        "units' report lines, its drawing searches, the manual part's bullet on another package's row, "
+        "mandate numbers, and repeated names; its paragraph on reader mandates 6 and 8 points at those "
+        "lines for every other passage, and the old list of the reader's mandates and its claim to be "
+        "the whole of the difference are gone",
     )
 
 
@@ -31365,19 +31635,30 @@ def _codex_text_checks(marketplace_root: Path) -> list[Result]:
 # --------------------------------------------------------------------------- #
 
 # The allowance at fixed package sizes, pinned so a change to the script's constants is a change
-# made on purpose: (rows, definition codes) -> (drawing searches, drawing pages).
+# made on purpose: (rows, codes on the kinds, items handed) -> (definition codes, drawing searches,
+# drawing pages, rows with fields, items). The last two are packages whose floors pass the ceiling,
+# cut in the script's order.
 _ALLOWANCE_PINS = {
-    (0, 0): (11, 10), (10, 0): (10, 9), (30, 0): (8, 7), (70, 0): (4, 4), (283, 0): (3, 3), (30, 100): (6, 5),
+    (0, 0, 0): (0, 10, 5, 22, 0), (30, 190, 5): (12, 7, 4, 20, 1), (110, 52, 56): (4, 2, 1, 16, 4),
+    (173, 176, 65): (4, 3, 1, 13, 2), (283, 967, 121): (8, 4, 2, 24, 5), (200, 967, 19): (6, 3, 1, 20, 1),
+    (600, 967, 121): (4, 1, 0, 10, 2),
 }
+# The base report's package: 30 rows, no codes, no items, and the allowance it gives.
+_SR_HARVESTED = "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0"
+_SR_ALLOWANCE = "drawing searches 10, drawing pages 4, rows with fields 20, items 0"
 # What the shipped texts carry for the allowance, the search list and the second review.
 _SECOND_REVIEW_PINS: tuple[tuple[str, str], ...] = (
     ("agents/scope-reviewer.md", "unit_report.py handoff --run-folder '<run folder>' --unit '<your unit id>'"),
     ("agents/scope-reviewer.md", "unit_report.py allowance --rows <the rows on your harvested line> --codes "
-                                 "<the definition codes on it>"),
+                                 "<the codes on your package's kinds> --items <the items the notes list holds, or on "
+                                 "a continuing second review the carried items still live>"),
     ("agents/scope-reviewer.md", "list ends or your allowance is reached, and never stop between"),
     ("agents/scope-reviewer.md", "A review never stops before a limit is"),
     ("agents/scope-reviewer.md", "settles neither and writes `headings written: none` and `rows ordered: none`"),
     ("agents/scope-reviewer.md", "it always runs mandate 15 before step 10"),
+    # Every limit 0: a first review runs step 10 alone, a second mandate 15 and then step 10.
+    ("agents/scope-reviewer.md", "as reached at your start, and run step 10 alone on a first review,"),
+    ("agents/scope-reviewer.md", "or mandate 15 and then step 10 on a second."),
     ("agents/scope-reviewer.md", "manual_notes.py --run '<run folder>' --review '<the review id>'"),
     ("skills/scope-run/SKILL.md", "Stage C is one second review per\n   package in passes `W3-R<n>`"),
 )
@@ -31387,11 +31668,11 @@ def _second_review_report(report_mod, unit: str, **values: str) -> str:
     """A review's report with the lines the allowance and the second review added, every other list none."""
     base = {
         "role": "first",
-        "harvested": "rows 30, definition codes 0, spec sections 1, aliases 0",
-        "searches": "8 run, 1 returned nothing",
-        "allowance": "drawing searches 8, drawing pages 7",
-        "terms": "20 listed, searched 1-8",
-        "bounds reached": "drawing searches 8: terms 9 to 20, and the comparisons and the headings",
+        "harvested": _SR_HARVESTED,
+        "searches": "10 run, 1 returned nothing",
+        "allowance": _SR_ALLOWANCE,
+        "terms": "20 listed, searched 1-10",
+        "bounds reached": "drawing searches 10: terms 11 to 20, and the comparisons and the headings",
         "left": "steps 8, 9",
     }
     base.update(values)
@@ -31415,6 +31696,9 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         run.settle(stage_a, unit, report, "read the invented package")
     run.record(stage_a)
     doors, paint, tile = run.units(review_pass)
+    # Each review harvests the notes script's list of items, saved where the parts left none.
+    for review in (doors, paint, tile):
+        run.notes(review)
     seconds = [unit + _SECOND_REVIEW_SUFFIX for unit in (doors, paint, tile)]
     second_pass = review_pass.replace("W3-", "W3-R", 1)
     if run.units(second_pass) != seconds:
@@ -31432,12 +31716,25 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
             "--run-folder", str(run.where), "--unit", unit])
         return code, out
 
-    # The allowance, pinned, and its two lines as the review copies them.
-    for (rows, codes), want in _ALLOWANCE_PINS.items():
-        if run.report_mod.allowance(rows, codes) != want:
-            errors.append(f"the allowance for {rows} rows and {codes} codes is {run.report_mod.allowance(rows, codes)}, pinned {want}")
-    code, out, _err = _run_script_main(run.report_mod, ["allowance", "--rows", "30", "--codes", "0"])
-    if code != 0 or out.splitlines() != ["drawing searches: 8", "drawing pages: 7"]:
+    # The allowance, pinned, and its five lines as the review copies them.
+    for (rows, codes, items), want in _ALLOWANCE_PINS.items():
+        got = run.report_mod.allowance(rows, codes, items)
+        if got != want:
+            errors.append(f"the allowance for {rows} rows, {codes} codes and {items} items is {got}, pinned {want}")
+        size = run.report_mod.allowance_size(rows, *got)
+        if size > run.report_mod.allowance_ceiling(rows) + 1e-6:
+            errors.append(f"the allowance for {rows} rows ends judgment at {size:.1f}k, past its ceiling")
+    # More than 200 rows takes the larger ceiling, and 200 rows does not.
+    at_200, at_201 = run.report_mod.allowance(200, 0, 0), run.report_mod.allowance(201, 0, 0)
+    if not (run.report_mod.allowance_ceiling(201) == 200.0 and run.report_mod.allowance_ceiling(200) == 170.0
+            and at_201[1] > at_200[1]):
+        errors.append(f"201 rows and 200 rows do not take the two ceilings: {at_201} against {at_200}")
+    # A package too large for any work gets every limit 0, the codes among them.
+    if run.report_mod.allowance(5000, 967, 121) != (0, 0, 0, 0, 0):
+        errors.append(f"a package of 5000 rows is given {run.report_mod.allowance(5000, 967, 121)}, not every limit 0")
+    code, out, _err = _run_script_main(run.report_mod, ["allowance", "--rows", "30", "--codes", "190", "--items", "5"])
+    if code != 0 or out.splitlines() != ["drawing searches: 7", "drawing pages: 4", "definition codes: 12",
+                                         "rows with fields: 20", "items: 1"]:
         errors.append(f"the allowance command prints {out!r}")
 
     # A first review that stopped at its allowance, honest: whole, nothing to mismatch.
@@ -31458,9 +31755,19 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         ("stopped with no limit named", {"bounds reached": "none", "left": "none", "searches": "3 run, 0 returned nothing",
                                          "terms": "20 listed, searched 1-3"}, "terms 17 of 20 not searched"),
         ("a limit named and not used", {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3"},
-         "bounds drawing searches 8 named, with 3 used"),
+         "bounds drawing searches 10 named, with 3 used"),
         ("prose on the searches line", {"searches": "8 run, 1 returned nothing (reduced pass)"}, "searches line"),
-        ("an allowance of its own", {"allowance": "drawing searches 50, drawing pages 15"}, "allowance drawing searches 50"),
+        ("an allowance of its own", {"allowance": "drawing searches 50, drawing pages 15, rows with fields 20, items 0"},
+         "allowance drawing searches 50"),
+        ("an allowance of the old shape", {"allowance": "drawing searches 10, drawing pages 4"}, "allowance drawing searches 10"),
+        ("a harvested line of the old shape", {"harvested": "rows 30, definition codes 0, spec sections 1, aliases 0"},
+         "harvested the `harvested:` line does not give"),
+        ("more codes read than the allowance gives", {"harvested": _SR_HARVESTED.replace("codes 0 of 0", "codes 3 of 0")},
+         "allowance 3 definition codes read"),
+        ("the rows with fields named and not used", {"bounds reached": "rows with fields 20: the headings left"},
+         "bounds rows with fields 20 named, with 0 used"),
+        ("the items named, step 5 not left", {"bounds reached": "drawing searches 10: terms 11 to 20\nitems 0: none taken"},
+         "left steps 8, 9 leaves out step 5"),
         ("headings settled after stopping", {"headings written": "Invented heading"}, "headings written by a first review"),
         # A list opening `none` reads as none only where nothing after the word holds an entry, so
         # a heading named after `none, except` is a heading written.
@@ -31471,9 +31778,9 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         ("no role line", {"role": None}, "role no `role:` line"),
         ("a second review's role", {"role": "second, continue"}, "role second, continue"),
         ("searches past the allowance", {"searches": "20 run, 0 returned nothing", "terms": "20 listed, searched 1-20",
-                                         "bounds reached": "none", "left": "none"}, "searches 20 sent, past an allowance of 8"),
+                                         "bounds reached": "none", "left": "none"}, "searches 20 sent, past an allowance of 10"),
         ("pages past the allowance", {"pages opened": "\n".join(f"A-{n} file-a {n} invented term 1 read" for n in range(1, 9))},
-         "pages 8 drawing pages opened, past an allowance of 7"),
+         "pages 8 drawing pages opened, past an allowance of 4"),
         ("more terms searched than searches", {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-20",
                                                "bounds reached": "none", "left": "none"}, "terms 20 lines searched, with 3 searches sent"),
     ):
@@ -31485,10 +31792,48 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
             errors.append(f"{label}: the check answers {code} {out!r}, expected a mismatch naming `{want}`")
     # A search the rate limit refused five times counts against the allowance, off `searches:`.
     code, out = check(doors, _second_review_report(
-        run.report_mod, doors, searches="7 run, 1 returned nothing",
-        anomalies="unsearched invented term 8, refused by the rate limit five times, run only"))
+        run.report_mod, doors, searches="9 run, 1 returned nothing",
+        anomalies="unsearched invented term 10, refused by the rate limit five times, run only"))
     if code != 0:
-        errors.append(f"an honest review whose eighth search the rate limit refused is refused: {out}")
+        errors.append(f"an honest review whose tenth search the rate limit refused is refused: {out}")
+    # The items stop step 5 alone: a review that named them, left step 5 with the steps the searches
+    # left, and charged every item it was given passes. Its package's saved list holds three items.
+    items_list = run.where / "reports" / f"{doors}-items.txt"
+    saved_list = items_list.read_bytes()
+    part = f"{doors}c-1"
+    items_list.write_text("".join(json.dumps(row) + "\n" for row in (
+        {"part": part, "read": 1, "latest": 1},
+        *({"number": n, "kind": "left", "shape": shape, "part": part, "read": 1, "span": "081113 p1-p3 of file-m1",
+           "text": text, "not_written": None, "gone": False} for n, shape, text in (
+            (1, "no room", "invented rating for scopeItem:i1-A2-1-1 because no room"),
+            (2, "retire for", "retire for scopeItem:i1-A2-1-2 because its pieces have rows"),
+            (3, "open Question", "invented test for scopeItem:i1-A2-1-1 because open Question question:proj-inv-1:inv-2"))),
+    )), encoding="utf-8")
+    items_report = _second_review_report(
+        run.report_mod, doors, harvested=_SR_HARVESTED.replace("notes items 0", "notes items 3"),
+        allowance="drawing searches 6, drawing pages 4, rows with fields 20, items 2",
+        searches="6 run, 0 returned nothing", terms="20 listed, searched 1-6",
+        **{"bounds reached": "drawing searches 6: terms 7 to 20\nitems 2: item 3",
+           "left": "steps 5, 8, 9",
+           "anomalies": "A-1 p2 same work: invented frames and invented frame, invented code, combined, run only",
+           "left by the parts": "item 1: as the part left it\nitem 2: retired, on anomalies\nitem 3: handed to the second "
+                                "review, the allowance was reached"})
+    code, out = check(doors, items_report)
+    if code != 3 or "bounds items 2 named, with 1 used" not in out:
+        errors.append(f"an items limit named with one item charged of two is not refused: {code} {out!r}")
+    code, out = check(doors, items_report.replace("item 1: as the part left it",
+                                                  "item 1: not written after looking, the standing entry could not be told")
+                      .replace("not written: none", "not written: 081113 p2 | invented rating | scopeItem:i1-A2-1-1 | the "
+                                                    "standing entry could not be told"))
+    if code != 0:
+        errors.append(f"an honest review that charged its two items and handed the third is refused: {out}")
+    items_list.write_bytes(saved_list)
+    # A review that harvested with no saved list of items is refused, whatever the items it counts.
+    items_list.unlink()
+    code, out = check(doors, honest)
+    if code != 3 or "left by the parts no saved list of items" not in out:
+        errors.append(f"a first review that harvested with no saved list of items is not refused: {code} {out!r}")
+    items_list.write_bytes(saved_list)
     # A search list under its floor.
     (run.where / "reports" / f"{tile}-terms.txt").write_text("a\nb\nc\n", encoding="utf-8")
     code, out = check(tile, _second_review_report(run.report_mod, tile, terms="3 listed, searched 1-3",
@@ -31498,10 +31843,10 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
 
     # The first review verified: doors stopped at its allowance, paint searched its whole list.
     run.settle(review_pass, doors, honest, "review Invented doors",
-               notes=(f"note 3 {review_pass} {doors} anomaly bound reached: drawing searches 8: terms 9 to 20, and the "
+               notes=(f"note 3 {review_pass} {doors} anomaly bound reached: drawing searches 10: terms 11 to 20, and the "
                       f"comparisons and the headings",))
-    finished = _second_review_report(run.report_mod, paint, harvested="rows 3, definition codes 0, spec sections 1, aliases 0",
-                                     allowance="drawing searches 10, drawing pages 9",
+    finished = _second_review_report(run.report_mod, paint, harvested=_SR_HARVESTED.replace("rows 30 of 30", "rows 3 of 3"),
+                                     allowance="drawing searches 10, drawing pages 5, rows with fields 22, items 0",
                                      searches="6 run, 2 returned nothing", terms="4 listed, searched 1-4",
                                      **{"bounds reached": "none", "left": "none", "headings written": "none"})
     code, out = check(paint, finished)
@@ -31517,7 +31862,7 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     if [modes[s]["mode"] for s in seconds] != ["continue", "none left", "whole"]:
         errors.append(f"the handoff modes read {[modes[s]['mode'] for s in seconds]}, expected continue, none left, whole")
     lines = run.report_mod.handoff_lines(modes[seconds[0]])
-    for want in ("mode: continue", "left: steps 8, 9", "terms: 20 listed, searched before 1-8", "terms not searched: 9-20"):
+    for want in ("mode: continue", "left: steps 8, 9", "terms: 20 listed, searched before 1-10", "terms not searched: 11-20"):
         if want not in lines:
             errors.append(f"the continue handoff does not print `{want}`: {lines}")
     if not any("terms 3 of 20 not searched" in line for line in modes[seconds[2]]["owed"]):
@@ -31528,15 +31873,15 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
 
     # The second reviews' reports, each in its mode.
     second_doors = _second_review_report(
-        run.report_mod, seconds[0], role="second, continue", terms="20 listed, searched before 1-8, searched 9-16",
-        **{"bounds reached": "drawing searches 8: terms 17 to 20", "left": "steps 8",
+        run.report_mod, seconds[0], role="second, continue", terms="20 listed, searched before 1-10, searched 11-20",
+        **{"bounds reached": "drawing searches 10: terms past the list's end", "left": "steps 8",
            "headings written": "Invented heading", "rows ordered": "Invented heading 2 changed"})
     code, out = check(seconds[0], second_doors)
     if code != 0:
         errors.append(f"an honest second review that continued is refused: {out}")
     for label, text, want in (
-        ("searched before misstated", second_doors.replace("searched before 1-8", "searched before 1-7"),
-         "terms searched before 1-7"),
+        ("searched before misstated", second_doors.replace("searched before 1-10", "searched before 1-9"),
+         "terms searched before 1-9"),
         ("the wrong mode", second_doors.replace("role: second, continue", "role: second, none left"),
          "role second, none left"),
     ):
@@ -31544,12 +31889,13 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         if code != 3 or want not in out:
             errors.append(f"second review, {label}: the check answers {code} {out!r}, expected `{want}`")
     quiet = _repair_review_report(run.report_mod, seconds[1], "Invented paint", "09 91 00", role="second, none left",
-                                  harvested="rows 0, definition codes 0, spec sections 0, aliases 0",
+                                  harvested=_HARVESTED_NONE,
                                   searches="0 run, 0 returned nothing")
     code, out = check(seconds[1], quiet)
     if code != 0:
         errors.append(f"a second review whose first left nothing is refused: {out}")
-    code, out = check(seconds[1], quiet.replace("allowance: none", "allowance: drawing searches 12, drawing pages 10"))
+    code, out = check(seconds[1], quiet.replace("allowance: none",
+                                                "allowance: drawing searches 10, drawing pages 5, rows with fields 22, items 0"))
     if code != 3:
         errors.append(f"a second review that left nothing to take and harvested anyway is not refused: {out}")
 
@@ -31561,16 +31907,33 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     whole = _second_review_report(
         run.report_mod, seconds[2], role="second, whole", owed=f"{handed} | put right in this read",
         **{"bounds reached": "none", "left": "none", "searches": "20 run, 1 returned nothing",
-           "terms": "20 listed, searched 1-20", "allowance": "drawing searches 8, drawing pages 7"})
+           "terms": "20 listed, searched 1-20", "allowance": _SR_ALLOWANCE})
     code, out = check(seconds[2], whole)
     if code == 0:
-        errors.append("a whole second review searching 20 terms past its allowance of 8 is not refused")
-    whole = whole.replace("20 run, 1 returned nothing", "8 run, 1 returned nothing").replace(
-        "20 listed, searched 1-20", "20 listed, searched 1-8").replace(
-        "bounds reached: none", "bounds reached: drawing searches 8: terms 9 to 20").replace("left: none", "left: steps 8")
+        errors.append("a whole second review searching 20 terms past its allowance of 10 is not refused")
+    whole = whole.replace("20 run, 1 returned nothing", "10 run, 1 returned nothing").replace(
+        "20 listed, searched 1-20", "20 listed, searched 1-10").replace(
+        "bounds reached: none", "bounds reached: drawing searches 10: terms 11 to 20").replace("left: none", "left: steps 8")
     code, out = check(seconds[2], whole)
     if code != 0:
         errors.append(f"an honest whole second review answering the first review's failed check is refused: {out}")
+    # A second review whose allowance is 0 on every line names each limit reached at its start, runs
+    # mandate 15 and then step 10, and passes with its headings written.
+    zero = _second_review_report(
+        run.report_mod, seconds[2], role="second, whole", owed=f"{handed} | put right in this read",
+        harvested="rows 5000 of 5000, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0",
+        allowance="drawing searches 0, drawing pages 0, rows with fields 0, items 0",
+        searches="0 run, 0 returned nothing", terms="20 listed, searched none",
+        **{"bounds reached": "drawing searches 0: every term, reached at the start\ndrawing pages 0: every page, reached "
+                             "at the start\nrows with fields 0: every heading, reached at the start\nitems 0: every "
+                             "item, reached at the start",
+           "left": "steps 4, 5, 6, 7, 8", "headings written": "Invented heading",
+           "rows ordered": "Invented heading 2 changed"})
+    if run.report_mod.allowance(5000, 0, 0) != (0, 0, 0, 0, 0):
+        errors.append(f"a package of 5000 rows is given {run.report_mod.allowance(5000, 0, 0)}, not every limit 0")
+    code, out = check(seconds[2], zero)
+    if code != 0:
+        errors.append(f"an honest second review whose limits are all 0, its headings settled, is refused: {out}")
     code, out = check(seconds[2], whole.replace(f"owed: {handed} | put right in this read",
                                                 "owed: check read 1 failed: an invented check never failed"))
     if code != 3:
@@ -31653,11 +32016,11 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     # larger harvest would set, is no mismatch.
     (run.where / "reports" / f"{doors}-terms.txt").write_text(
         "".join(f"invented term {n}\n" for n in range(1, 11)), encoding="utf-8")
-    kept = second_doors.replace("20 listed, searched before 1-8, searched 9-16", "10 listed, searched before 1-8, searched 9-10").replace(
-        "bounds reached: drawing searches 8: terms 17 to 20", "bounds reached: none").replace("left: steps 8", "left: none").replace(
-        "searches: 8 run, 1 returned nothing", "searches: 2 run, 0 returned nothing")
-    code, out = check(seconds[0], kept.replace("rows 30,", "rows 40,").replace(
-        "drawing searches 8, drawing pages 7", "drawing searches 7, drawing pages 6"))
+    kept = second_doors.replace("20 listed, searched before 1-10, searched 11-20", "10 listed, searched before 1-10, searched none").replace(
+        "bounds reached: drawing searches 10: terms past the list's end", "bounds reached: none").replace("left: steps 8", "left: none").replace(
+        "searches: 10 run, 1 returned nothing", "searches: 0 run, 0 returned nothing")
+    code, out = check(seconds[0], kept.replace("rows 30 of 30,", "rows 40 of 40,").replace(
+        _SR_ALLOWANCE, "drawing searches 9, drawing pages 4, rows with fields 20, items 0"))
     if code != 0 or "floor" in out:
         errors.append(f"a continuing second review keeping the first review's list of ten is refused: {out}")
     (run.where / "reports" / f"{doors}-terms.txt").write_text(
@@ -31668,14 +32031,14 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
                f"note 3 {review_pass} {doors} anomaly not written: section 081113 p5 | invented anchor | no row | bound reached",
                f"note 3 {review_pass} {doors} anomaly bound reached: subjects compared 12: invented frames against invented hardware")
     run.settle(second_pass, seconds[0], second_doors, "give Invented doors its second review",
-               notes=(f"note 3 {second_pass} {seconds[0]} anomaly bound reached: drawing searches 8: terms 17 to 20",))
+               notes=(f"note 3 {second_pass} {seconds[0]} anomaly bound reached: drawing searches 10: terms past the list's end",))
     run.append("phase: window 3 complete")
     report, _short = run.close()
     for want in ("Invented doors: Claude reviewed this package a second time, after using every drawing search or page one review allows.",
-                 "the second review stopped at its limit of 8 drawing searches"):
+                 "the second review stopped at its limit of 10 drawing searches"):
         if want not in report:
             errors.append(f"the closing report does not say `{want}`")
-    if "terms 9 to 20" in report:
+    if "terms 11 to 20" in report:
         errors.append("the closing report names as left what the second review took")
     if "invented requirement" in report:
         errors.append("the closing report names as not written a requirement the second review took")
@@ -32313,10 +32676,13 @@ def _repair_later_readers_errors(plugin_path: Path, root: Path) -> tuple[list[st
         f"{span} | puts: invented board types | rows: none",
         "| left: invented deflection limit, since the row was not yet written | silence: none"]), encoding="utf-8")
     code, out, err = _run_script_main(notes_mod, ["--run", str(where), "--review", chain["review"]])
-    if code != 0 or not any(line.startswith(f"left: {part['id']} |") and "invented deflection limit" in line
-                            for line in out.splitlines()):
+    code_items, items_out, items_err = _run_script_main(notes_mod, ["--run", str(where), "--review", chain["review"],
+                                                                    "--items", "1"])
+    if code != 0 or f"  section line {span} | puts: invented board types | rows: 0 | items 1" not in out.splitlines() or (
+            code_items != 0 or items_out.splitlines() != [
+                f"item 1: outside | {part['id']} | {span} | invented deflection limit, since the row was not yet written"]):
         errors.append(f"T9 manual_notes does not hand the review a wrapped section line's `left:` field: exit {code} "
-                      f"{err!r} {out.splitlines()[:6]}")
+                      f"{err!r} {out.splitlines()[:6]}, then {items_out!r} {items_err!r}")
     return errors, 5
 
 
@@ -32740,6 +33106,237 @@ def _communicate_open(process: subprocess.Popen) -> tuple[bytes, bytes]:
     return process.stdout.read(), process.stderr.read()
 
 
+def _bridge_run(plugin_path: Path, root: Path, label: str) -> tuple["_RepairRun", str, str]:
+    """An invented package whose one manual part left five items (`_CI_SPAN_ITEMS`: outside, no room,
+    retire for, no row, open Question), its stage A read and recorded; its pass of reviews and its
+    review's id."""
+    run = _RepairRun(plugin_path, root, label, [
+        {"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116"]},
+    ], [_repair_section("092116", 1, 4, "Invented board")])
+    code, _out, err = run.plan()
+    if code != 0:
+        raise ValueError(f"the plan refused: {err}")
+    stage_a, review_pass = run.passes()[0], run.passes()[1]
+    for unit in run.units(stage_a):
+        if run.unit_of(unit)["kind"] == "standard lines":
+            report = _whole_review_report(unit)
+        else:
+            report = _repair_part_report(run, unit, lines=[
+                f"{run.reads(unit)} | puts: invented board types | rows: none | left: {_CI_SPAN_ITEMS} | silence: none"])
+        code, out = run.settle(stage_a, unit, report, "read the invented package")
+        if code != 0:
+            raise ValueError(f"the runner's check refuses {unit}'s honest report: {out}")
+    run.record(stage_a)
+    return run, review_pass, "i1-rev-092116-1"
+
+
+def _bridge_check(run: "_RepairRun", unit: str, text: str) -> tuple[int, str]:
+    path = run.where / "reports" / f"{unit}.check.md"
+    path.write_text(text, encoding="utf-8")
+    code, out, _err = _run_script_main(run.report_mod, [
+        "check", "--kind", "review", "--report", str(path), "--owed", "none", "--run-folder", str(run.where),
+        "--unit", unit])
+    return code, out
+
+
+def _allowance_said(report_mod, rows: int, codes: int, items: int) -> str:
+    _codes, searches, pages, fields, allowed = report_mod.allowance(rows, codes, items)
+    return f"drawing searches {searches}, drawing pages {pages}, rows with fields {fields}, items {allowed}"
+
+
+def _second_review_bridges(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    """
+    Two first reviews a continuing second review takes from: one written by plugin 0.215.0, before
+    items carried numbers, and one whose read that handed items on failed only a heading check and
+    was repaired by a read of mandate 15 alone.
+    """
+    errors: list[str] = []
+    cases = 0
+    honest_harvest = "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 5"
+    terms = "".join(f"invented term {n}\n" for n in range(1, 21))
+
+    # 1. A first review in 0.215.0's report shape (its `harvested:` and `allowance:` lines of the old
+    # shape, no `headings read with fields:` line, each `left by the parts:` entry the item's text
+    # with how it ended), with no saved list when it ran; the second review's own harvest saves a list
+    # of five live items, and it answers the carried text entry in that shape.
+    run, review_pass, dw = _bridge_run(plugin_path, root, "bridge-old")
+    second, second_pass = dw + _SECOND_REVIEW_SUFFIX, review_pass.replace("W3-", "W3-R", 1)
+    (run.where / "reports" / f"{dw}-terms.txt").write_text(terms, encoding="utf-8")
+    handed_text = "invented test for no row because the owner pays"
+    old = _repair_review_report(run.report_mod, dw, "Invented drywall", "09 21 16", **{
+        "role": "first", "harvested": "rows 30, definition codes 0, spec sections 1, aliases 0",
+        "allowance": "drawing searches 10, drawing pages 4", "searches": "10 run, 1 returned nothing",
+        "terms": "20 listed, searched 1-10", "bounds reached": "drawing searches 10: terms 11 to 20, and a part's item",
+        "left": "steps 5, 8, 9",
+        "left by the parts": f"invented rating for scopeItem:i1-A2-1-1 because no room + not written, no room on the "
+                             f"item\n{handed_text} + not written, the allowance was reached",
+        "not written": "092116 p2 | invented rating | scopeItem:i1-A2-1-1 | no room on the item"})
+    old = "".join(line + "\n" for line in old.splitlines() if not line.startswith("headings read with fields:"))
+    run.settle(review_pass, dw, old, "review Invented drywall")
+    cases += 1
+    if run.report_mod.items_path(run.where, dw).is_file():
+        errors.append("the 0.215.0 first review's package holds a saved list of items before its second review")
+    run.notes(dw)
+    listed = run.report_mod.load_items(run.report_mod.items_path(run.where, dw))
+    state = run.report_mod.handoff(run.where, second)
+    lines = run.report_mod.handoff_lines(state)
+    if (state["mode"] != "continue" or state["items"] is not None or listed is None or len(listed[1]) != 5
+            or any(line.startswith("items to take:") for line in lines)
+            or f"{handed_text} + not written, the allowance was reached" not in lines):
+        errors.append(f"the handoff from a 0.215.0 first review reads {state['mode']}, items {state['items']}: {lines}")
+
+    def old_answer(items: int) -> str:
+        """The second review's report with its carried items read as `items`, its searches within the
+        allowance that gives."""
+        searches = min(10, run.report_mod.allowance(30, 0, items)[1])
+        stop = {} if searches == 10 else {
+            "bounds reached": f"drawing searches {searches}: the terms after the first {10 + searches}", "left": "steps 8"}
+        return _repair_review_report(run.report_mod, second, "Invented drywall", "09 21 16", **{
+            "role": "second, continue", "harvested": honest_harvest,
+            "allowance": _allowance_said(run.report_mod, 30, 0, items), "searches": f"{searches} run, 0 returned nothing",
+            "terms": f"20 listed, searched before 1-10, searched 11-{10 + searches}",
+            "left by the parts": f"{handed_text} + not written, the owner pays it",
+            "not written": "092116 p3 | invented test | no row | the owner pays it", **stop})
+
+    answer = old_answer(0)
+    for label, text, want in (
+        ("answering the carried entry in its shape", answer, None),
+        ("its carried items read as the carried entry, one", old_answer(1), None),
+        ("naming an item by its number as well", answer.replace(
+            f"left by the parts: {handed_text}", f"left by the parts:\nitem 2: as the part left it\n{handed_text}"), None),
+        ("naming an item by its number with an outcome its shape does not take", answer.replace(
+            f"left by the parts: {handed_text}", f"left by the parts:\nitem 3: as the part left it\n{handed_text}"),
+         "left by the parts item 3 named as the part left it, and its shape is retire for"),
+    ):
+        cases += 1
+        code, out = _bridge_check(run, second, text)
+        if want is None and code != 0:
+            errors.append(f"a second review of a 0.215.0 first review, {label}, is refused: {out}")
+        if want is not None and (code != 3 or want not in out):
+            errors.append(f"a second review of a 0.215.0 first review, {label}: {code} {out!r}, and the case wants "
+                          f"`{want}`")
+
+    # 2. A first review that handed items on and failed only a heading check, repaired by a read of
+    # mandate 15 alone that reports every other line none: the handoff and the closing list read
+    # what it handed on off the read the repair started from.
+    run, review_pass, dw = _bridge_run(plugin_path, root, "bridge-repair")
+    second, second_pass = dw + _SECOND_REVIEW_SUFFIX, review_pass.replace("W3-", "W3-R", 1)
+    run.notes(dw)
+    first_searches = run.report_mod.allowance(30, 0, 5)[1]
+    second_searches = run.report_mod.allowance(30, 0, 3)[1]
+    listed_terms = first_searches + second_searches
+    (run.where / "reports" / f"{dw}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, listed_terms + 1)), encoding="utf-8")
+    handed = "handed to the second review, the allowance was reached"
+    first_read = _repair_review_report(run.report_mod, dw, "Invented drywall", "09 21 16", **{
+        "role": "first", "harvested": honest_harvest, "allowance": _allowance_said(run.report_mod, 30, 0, 5),
+        "searches": f"{first_searches} run, 0 returned nothing", "terms": f"{listed_terms} listed, searched 1-{first_searches}",
+        "bounds reached": f"drawing searches {first_searches}: the terms after the first {first_searches}",
+        "left": "steps 5, 8, 9",
+        "left by the parts": "\n".join(f"item {n}: {o}" for n, o in {
+            1: handed, 2: "as the part left it", 3: "kept, invented board", 4: handed, 5: handed}.items())})
+    run.settle(review_pass, dw, first_read, "review Invented drywall", result="mismatch", notes=(
+        f"note 3 {review_pass} {dw} deviation Invented drywall headings Invented heading holds one home row, read 1",))
+    # The runner keeps a read's report under its read number before the next dispatch.
+    (run.where / "reports" / f"{dw}.md").replace(run.where / "reports" / f"{dw}.read-1.md")
+    repair = _repair_review_report(run.report_mod, dw, "Invented drywall", "09 21 16", **{
+        "role": "first", "harvested": _HARVESTED_NONE, "searches": "0 run, 0 returned nothing",
+        "headings written": "Invented heading, Invented frame", "rows ordered": "Invented heading 2 changed"})
+    run.settle(review_pass, dw, repair, "review Invented drywall")
+    cases += 1
+    state = run.report_mod.handoff(run.where, second)
+    lines = run.report_mod.handoff_lines(state)
+    if state["mode"] != "continue" or state["items"] != [1, 4, 5] or state["left"] != [5, 8, 9] or (
+            f"terms not searched: {first_searches + 1}-{listed_terms}" not in lines):
+        errors.append(f"the handoff after a first review's heading repair reads {state['mode']}, items {state['items']}, "
+                      f"left {state['left']}: {lines}")
+    cases += 1
+    answer = _repair_review_report(run.report_mod, second, "Invented drywall", "09 21 16", **{
+        "role": "second, continue", "harvested": honest_harvest, "allowance": _allowance_said(run.report_mod, 30, 0, 3),
+        "searches": f"{second_searches} run, 0 returned nothing",
+        "terms": f"{listed_terms} listed, searched before 1-{first_searches}, searched {first_searches + 1}-{listed_terms}",
+        "left by the parts": "item 1: not written after looking, the owner pays it\nitem 4: as the part left it\n"
+                             "item 5: as the part left it",
+        "not written": "092116 p2 | invented requirement the part left | no row | the owner pays it",
+        "headings written": "Invented heading, Invented frame", "rows ordered": "Invented heading 2 as it stood"})
+    code, out = run.settle(second_pass, second, answer, "give Invented drywall its second review")
+    if code != 0:
+        errors.append(f"the second review continuing a repaired first review is refused: {out}")
+    run.append("phase: window 3 complete")
+    report, _short = run.close()
+    look = report.split("Requirements read and not written:", 1)[-1].split("\n- ", 1)[0] if (
+        "Requirements read and not written:" in report) else ""
+    decide = report.split("For you to decide:", 1)[-1].split("\n- ", 1)[0] if "For you to decide:" in report else ""
+    for label, want, where in (
+        ("the first read's no room item, as the part left it", "invented rating, for an item: the manual part said the "
+         "item's description has no room for it.", look),
+        ("the first read's retire, kept", "A manual part would retire an item because its pieces have rows; the review "
+         "kept it as invented board.", decide),
+        ("the second review's item, not written after looking", "invented requirement the part left: the review read it "
+         "and did not write it, because the owner pays it.", look),
+    ):
+        cases += 1
+        if want not in where:
+            errors.append(f"the closing list after a first review's heading repair does not carry {label}: `{want}`")
+
+    # 3. A second review whose first read failed only a heading check and whose next read still owed
+    # its first review's checks, so it reviewed the package whole again: the ledger alone reads that
+    # read as a repair, and its report, which names an allowance, says it was no repair. The closing
+    # list reads the items off it, never off the read before; and where that whole retry failed its
+    # headings too and a read of mandate 15 alone repaired them, still off the whole retry.
+    for folder, repaired in (("bridge-whole-retry", False), ("bridge-whole-retry-repaired", True)):
+        run, review_pass, dw = _bridge_run(plugin_path, root, folder)
+        second, second_pass = dw + _SECOND_REVIEW_SUFFIX, review_pass.replace("W3-", "W3-R", 1)
+        run.notes(dw)
+        (run.where / "reports" / f"{dw}-terms.txt").write_text(terms, encoding="utf-8")
+        spent = _repair_review_report(run.report_mod, dw, "Invented drywall", "09 21 16", **{
+            "role": "first", "harvested": honest_harvest, "allowance": _allowance_said(run.report_mod, 30, 0, 5),
+            "searches": "0 run, 0 returned nothing", "terms": "20 listed, searched none"})
+        run.settle(review_pass, dw, spent, "review Invented drywall", result="mismatch", notes=(
+            f"note 3 {review_pass} {dw} deviation Invented drywall created 1 under the prefix, reader created 3, read 1",))
+
+        def whole(kept: str) -> str:
+            return _repair_review_report(run.report_mod, second, "Invented drywall", "09 21 16", **{
+                "role": "second, whole", "harvested": honest_harvest,
+                "allowance": _allowance_said(run.report_mod, 30, 0, 5),
+                "searches": "0 run, 0 returned nothing", "terms": "20 listed, searched none",
+                "left by the parts": "\n".join(f"item {n}: {o}" for n, o in {
+                    1: "as the part left it", 2: "as the part left it", 3: f"kept, {kept}", 4: "as the part left it",
+                    5: "as the part left it"}.items()),
+                "headings written": "Invented heading, Invented frame", "rows ordered": "Invented heading 2 as it stood"})
+
+        def failed_headings(read: int) -> tuple[str, ...]:
+            return (f"note 3 {second_pass} {second} deviation Invented drywall headings Invented heading holds one "
+                    f"home row, read {read}",)
+
+        purpose = "give Invented drywall its second review"
+        run.settle(second_pass, second, whole("invented board"), purpose, result="mismatch", notes=failed_headings(1))
+        (run.where / "reports" / f"{second}.md").replace(run.where / "reports" / f"{second}.read-1.md")
+        if repaired:
+            run.settle(second_pass, second, whole("invented panel"), purpose, result="mismatch", notes=failed_headings(2))
+            (run.where / "reports" / f"{second}.md").replace(run.where / "reports" / f"{second}.read-2.md")
+            run.settle(second_pass, second, _repair_review_report(
+                run.report_mod, second, "Invented drywall", "09 21 16", **{
+                    "role": "second, whole", "harvested": _HARVESTED_NONE, "searches": "0 run, 0 returned nothing",
+                    "headings written": "Invented heading, Invented frame",
+                    "rows ordered": "Invented heading 2 changed"}), purpose)
+        else:
+            run.settle(second_pass, second, whole("invented panel"), purpose)
+        cases += 1
+        history = run.report_mod.unit_history(run.where / "ledger.md", "3", second)
+        if run.report_mod.repair_start(history, second) != 1:
+            errors.append(f"the whole-retry case ({folder}) no longer has the ledger read the second review's reads "
+                          f"after its first as repairs, so it proves nothing")
+        run.append("phase: window 3 complete")
+        report, _short = run.close()
+        decide = report.split("For you to decide:", 1)[-1].split("\n- ", 1)[0] if "For you to decide:" in report else ""
+        cases += 1
+        if "kept it as invented panel." not in decide or "kept it as invented board." in report:
+            errors.append(f"the closing list reads a second review's items off the read before its whole retry"
+                          f"{', which a later read repaired' if repaired else ''}: {decide!r}")
+    return errors, cases
+
+
 def check_second_review(plugin_path: Path, marketplace_root: Path) -> Result:
     name = "second-review"
     errors: list[str] = []
@@ -32760,18 +33357,951 @@ def check_second_review(plugin_path: Path, marketplace_root: Path) -> Result:
         errors += _second_review_arms(plugin_path, root)
     except Exception as e:
         errors.append(f"the arm raised {type(e).__name__}: {e}")
+    bridges = 0
+    try:
+        found, bridges = _second_review_bridges(plugin_path, root)
+        errors += found
+    except Exception as e:
+        errors.append(f"the bridges arm raised {type(e).__name__}: {e}")
     detail = (
         f"{len(_SECOND_REVIEW_PINS)} phrases of the reviewer and the skill; the allowance pinned at "
-        f"{len(_ALLOWANCE_PINS)} package sizes and printed as the review copies it; the report check over a first "
-        "review stopped at its allowance, honest, and nine ways a review stops early or says it stopped where it did "
-        "not, each a mismatch, and a search list under its floor; the handoff of three second reviews, one continuing "
+        f"{len(_ALLOWANCE_PINS)} package sizes, each ending judgment under its ceiling, 201 rows taking the larger "
+        "ceiling and 200 not, a package too large for any work given every limit 0, and its five lines printed as the "
+        "review copies them; the report check over a first review stopped at its allowance, honest, and the ways a "
+        "review stops early or says it stopped where it did not, each a mismatch, an allowance or harvested line of "
+        "the old shape, more codes read than given, rows with fields named unused, the items named with step 5 not "
+        "left and with fewer charged than allowed, an honest items stop passing, a review that harvested with no "
+        "saved list of items refused, and a search list under its floor; "
+        "the handoff of three second reviews, one continuing "
         "a first review that stopped, one whose first left nothing and one whose first failed its check, each in its "
-        "mode with what it takes; the second reviews' reports held to their modes; the closing report naming the "
-        "package that took a second review and only what the second left; bound: invented run folders, not a live run"
+        "mode with what it takes; the second reviews' reports held to their modes, a second review whose limits are "
+        "all 0 passing with its headings settled; the closing report naming the "
+        f"package that took a second review and only what the second left; {bridges} cases of a continuing second "
+        "review: of a first review in 0.215.0's report shape with no saved list, its items carried as their text and "
+        "owed by no number, the carried entry answered in its shape under either reading of its carried items, an "
+        "item named by its number still held to its shape; and of a first review that handed items on and failed "
+        "only a heading check, repaired, the handoff taking what the read before the repair left and the closing "
+        "list that read's outcomes; bound: invented run folders, not a live run"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
 
 
+# --------------------------------------------------------------------------- #
+# Check: the five shapes of a manual part's left item
+# --------------------------------------------------------------------------- #
+#
+# On a measured run, a manual part left many items for its package's review that its own mandate 12
+# had it write, under reasons no rule named, and no review took them. The manual reader now gives
+# five shapes of an item it leaves, and says what is its own to write. The report check reads each
+# `left:` item and each `not written:` entry against the five and prints one outside them as a
+# wording note `left reasons`, which never fails a read; nothing is sent back. The closing report's
+# detail lists those items by package. Honest bound: invented reports; whether a running part writes
+# what its rules give it is the next run's count.
+_LEFT_SHAPES_MR = "agents/scope-manual-reader.md"
+_LEFT_SHAPES_PINS: tuple[tuple[str, str], ...] = (
+    (_LEFT_SHAPES_MR, "- What you leave on your section lines. Write in this read every requirement or qualification "
+     "of your pages whose row you found, or that the bullets above have you create, unless it takes the first or "
+     "second shape below; carry what the bullet on a span that stops early has you carry."),
+    (_LEFT_SHAPES_MR, "A test, a warranty, a service or a deliverable, and a requirement on part of a row's work, is "
+     "a row of its own, as the bullets above say, and is never left for `no room`."),
+    (_LEFT_SHAPES_MR, "An item you leave on a section line's `left:` field, and on your `not written:` line, takes "
+     "one of these five shapes and no other:"),
+    (_LEFT_SHAPES_MR, "- `<what> for <the row's full subject> because no room`, for a requirement on the whole of a "
+     "row, a maker list or a qualification that the row's `description` cannot hold within 600 characters;"),
+    (_LEFT_SHAPES_MR, "- `<what> for <the row's full subject> because open Question <the Question's full id>`, for a "
+     "requirement on a row whose Question is open, named by the id `ask_question` returned;"),
+    (_LEFT_SHAPES_MR, "- `<what> for no row because <why>`, where the page puts no row in scope, and where you found "
+     "no row for it, as with a qualification you carry to the next part or a requirement a later page settles;"),
+    (_LEFT_SHAPES_MR, "- `retire for <the row's full subject> because <why>`;"),
+    (_LEFT_SHAPES_MR, "- `split into <the work of each new row, in a few words> for <the row's full subject> because "
+     "<why>`."),
+    (_LEFT_SHAPES_MR, "The row in the first two shapes may sit on another package or under another unit's prefix."),
+    (_LEFT_SHAPES_MR, "Write no semicolon inside an item: write a comma."),
+    (_LEFT_SHAPES_MR, "A section you could not judge goes on the `silence:` field, a row whose home is here but which "
+     "carries other work goes on `door-owned suggestions:`, and a span you did not read goes on `sections not "
+     "checked:`; none of them is a left item."),
+    (_LEFT_SHAPES_MR, "left: <each requirement or qualification of these pages you did not write, in one of the five "
+     "shapes mandate 12's bullet on what you leave gives, and each row"),
+    (_LEFT_SHAPES_MR, "<the subject of the row it belongs on, or no row> | <why: no room, open Question <its full id>, "
+     "or for no row the reason>`,"),
+)
+_LEFT_SHAPES_RETIRED: tuple[tuple[str, str], ...] = (
+    (_LEFT_SHAPES_MR, "as `<what> for <the row's subject, or no row> because <why>`"),
+)
+_LEFT_PART = "i1-rev-092116-1c-1"
+_LEFT_SPAN = "092116 p11-p14 of file-m1"
+# Items in one of the five shapes: none gives a wording line.
+_LEFT_IN_SHAPE = (
+    "invented fire rating for scopeItem:i1-A2-1-1 because no room",
+    "invented qualification for no row because the page puts no row in scope",
+    "invented qualification for no row because it is carried to the next part",
+    "invented field test for scopeItem:i1-A2-1-1 because open Question question:proj-inv-1:inv-2",
+    "retire for scopeItem:i1-A2-1-2 because its pieces have rows",
+    "split into an invented frame row, an invented panel row for scopeItem:i1-A2-1-3 because they are bought apart",
+    "invented maker list for scopeItem:i1-rev-099100-1c-1-4 because no room",
+    "invented warranty for scopeItem:i1-A5-2-1 because open Question question:proj-inv-1:inv-3",
+)
+_LEFT_NOT_WRITTEN_IN_SHAPE = (
+    "092116 p12 | invented maker list | scopeItem:i1-A2-1-1 | no room",
+    "092116 p13 | invented qualification | no row | it is carried to the next part",
+    "092116 p13 | invented test | scopeItem:i1-A2-1-1 | open Question question:proj-inv-1:inv-2",
+)
+# Items outside the five shapes: each gives one `left reasons` wording line and fails nothing.
+_LEFT_OUT_OF_SHAPE = {
+    "an open Question with no id": ("left", "invented field test for scopeItem:i1-A2-1-1 because open Question"),
+    "a reason outside the list": ("left", "invented test for scopeItem:i1-A2-1-1 because the sheet was not opened"),
+    "an item in no shape": ("left", "invented requirement the part left"),
+    "a `not written:` entry with a reason outside the list": (
+        "not written", "092116 p12 | invented test | scopeItem:i1-A2-1-1 | not reached"),
+}
+# A `left:` field and the items it splits into.
+_LEFT_SPLITS = {
+    "a plain `; ` inside a reason": (
+        "invented rating for scopeItem:i1-A2-1-1 because no room; the description is full", 1),
+    "two items joined by `; `": (
+        "invented rating for scopeItem:i1-A2-1-1 because no room; invented test for no row because the owner pays", 2),
+    "a reason holding `; retire for`, split there as accepted": (
+        "invented rating for scopeItem:i1-A2-1-1 because it reads; retire for scopeItem:i1-A2-1-2 as the next page "
+        "says", 2),
+    "a reason holding `; split into ... because`, split there as accepted": (
+        "invented rating for scopeItem:i1-A2-1-1 because it reads; split into two rows for scopeItem:i1-A2-1-2 because "
+        "the page says", 2),
+    "a reason holding `; <words> for no row because`, split there as accepted": (
+        "invented rating for scopeItem:i1-A2-1-1 because it reads; other words for no row because the page says", 2),
+}
+
+
+def _left_shapes_read(report_mod, left: str, not_written: str = "none") -> dict:
+    line = f"{_LEFT_SPAN} | puts: invented board | rows: none | left: {left} | silence: none"
+    text = _slim_manual_report(_LEFT_PART, [_LEFT_SPAN], [line], **{"not written": not_written})
+    return report_mod.findings(text, "manual", spans=[_LEFT_SPAN])
+
+
+def _left_shapes_arms(plugin_path: Path, root: Path) -> list[str]:
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    # The plan script puts the scripts' folder on the path, as `run.sh` does, for the report
+    # script's own imports.
+    plan_mod = _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    shaped = _left_shapes_read(report_mod, "; ".join(_LEFT_IN_SHAPE), "\n".join(_LEFT_NOT_WRITTEN_IN_SHAPE))
+    said = [value for check, value in shaped["wording"] if check == "left reasons"]
+    if shaped["broken"] or shaped["strict"] or said:
+        errors.append(f"items in the five shapes are not passed quietly: {shaped['broken'] + shaped['strict'] + said}")
+    for item in _LEFT_IN_SHAPE:
+        if len(report_mod.left_items(item)) != 1 or report_mod.left_item_shape(item) == "outside":
+            errors.append(f"`{item[:60]}` is not read as one item in its shape")
+    for label, (where, item) in _LEFT_OUT_OF_SHAPE.items():
+        read = (_left_shapes_read(report_mod, item) if where == "left"
+                else _left_shapes_read(report_mod, "none", item))
+        said = [value for check, value in read["wording"] if check == "left reasons"]
+        if read["broken"] or read["strict"]:
+            errors.append(f"{label} fails the read: {read['broken'] + read['strict']}")
+        if said != [item[:140]]:
+            errors.append(f"{label} gives {said}, not one `left reasons` wording line")
+    for label, (field, count) in _LEFT_SPLITS.items():
+        items = report_mod.left_items(field)
+        if len(items) != count:
+            errors.append(f"{label} splits into {len(items)} items, not {count}: {items}")
+    # Through the script's own `check`: a part whose report holds an item outside the shapes passes,
+    # printing the wording line the runner notes.
+    path = root / "left-shapes.md"
+    path.write_text(_slim_manual_report(_LEFT_PART, [_LEFT_SPAN], [
+        f"{_LEFT_SPAN} | puts: invented board | rows: none | left: invented requirement the part left | silence: none"]),
+        encoding="utf-8")
+    code, out, err = _run_script_main(report_mod, ["check", "--kind", "manual", "--report", str(path),
+                                                   "--spans", _LEFT_SPAN])
+    if code != 0 or "wording left reasons: invented requirement the part left" not in out.splitlines():
+        errors.append(f"the script's check of a part leaving an item outside the shapes is exit {code}: {out} {err}")
+    # The closing report's detail names each package's count and each item, off two wording notes.
+    close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+    sections = [{"csi": "092116", "title": "Invented section 1", "division": "09", "fileId": "file-m1",
+                 "pageStart": 11, "pageEnd": 14}]
+    where = _slim_folder(root, "left-shapes", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
+                                                "manualSections": ["092116"]}], sections)
+    code, _out, err = _run_script_main(plan_mod, ["plan", "--window", "3", "--packages", str(where / "plan" / "packages.json"),
+                                                  "--sections", str(where / "plan" / "spec-sections.json"),
+                                                  "--out", str(where / "read-plan.md")])
+    if code != 0:
+        return errors + [f"the plan refused: {err}"]
+    chain = json.loads((where / "plan" / "window-3.json").read_text(encoding="utf-8"))["chains"][0]
+    part = next(u["id"] for u in chain["units"] if u["kind"] == "manual")
+    _slim_append(where, "phase: reading started 2026-01-31T22:10:00Z",
+                 f"dispatch 3 i1-W3-M1 {part} sheets none purpose read the Invented drywall manual pages",
+                 f"note 3 i1-W3-M1 {part} deviation Invented drywall wording left reasons: invented test for "
+                 f"scopeItem:i1-A2-1-1 because the sheet was not opened",
+                 f"note 3 i1-W3-M1 {part} deviation Invented drywall wording left reasons: invented requirement the part left",
+                 f"verified 3 i1-W3-M1 {part} {_SLIM_OK} result ok")
+    code, _short, err = _run_script_main(close_mod, ["write", str(where)])
+    report = (where / "closing-report.md").read_text(encoding="utf-8") if (where / "closing-report.md").is_file() else ""
+    for want in (f"### {close_mod.LEFT_SHAPES_TITLE}", "- Invented drywall: 2 items",
+                 "  - invented requirement the part left"):
+        if want not in report.splitlines():
+            errors.append(f"the closing report's detail does not read `{want}` (exit {code} {err})")
+    if "invented test for" not in report:
+        errors.append("the closing report's detail does not name the item with a reason outside the list")
+    return errors
+
+
+def check_left_shapes(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "left-shapes"
+    pinned = _pinned_text_check(name, plugin_path, _LEFT_SHAPES_PINS, _LEFT_SHAPES_RETIRED, "the five shapes")
+    errors = [] if pinned.passed else [pinned.detail]
+    root = Path(__file__).parent / ".test-results" / "left-shapes"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    try:
+        errors += _left_shapes_arms(plugin_path, root)
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"the manual reader's bullet on what a part leaves, its five shapes and its two report fields "
+        f"({len(_LEFT_SHAPES_PINS)} phrases, each taken out refused); {len(_LEFT_IN_SHAPE)} items and "
+        f"{len(_LEFT_NOT_WRITTEN_IN_SHAPE)} `not written:` entries in the five shapes passed with no wording line, a row "
+        f"of another package or unit among them; {len(_LEFT_OUT_OF_SHAPE)} outside them each one `left reasons` wording "
+        f"line and no failure, through the script too; {len(_LEFT_SPLITS)} splits of a `left:` field, the wrong splits "
+        f"pinned; the closing report's detail naming a package's count and items; bound: invented reports"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
+# --------------------------------------------------------------------------- #
+# Check: a review holds its package's rows by their names
+# --------------------------------------------------------------------------- #
+#
+# On a measured run the largest package's review stood at 199k before its first drawing search,
+# most of it its rows read whole. A review now reads its rows by their names, checks the pages add
+# up to the rows on its package, and reads a heading with its fields before it creates, rewrites,
+# retires or pairs a row under it; a write over a value finds the standing entry by an exact-subject
+# search. The report names each heading read with its fields and the rows written under it, and the
+# report check holds the rows read to `matched` and each row created or rewritten to a heading read.
+# Honest bound: the check ties a write to a heading the review says it read; whether the read came
+# before the write is the next run's transcripts.
+_NAMES_FIRST_REVIEWER = "agents/scope-reviewer.md"
+_NAMES_FIRST_RUNNER = "agents/scope-round-runner.md"
+_NAMES_FIRST_PINS: tuple[tuple[str, str], ...] = (
+    (_NAMES_FIRST_REVIEWER, "`list_scope_items(projectId, packageId: <the package id from your dispatch>, namesOnly: "
+     "true, tallies: false, limit: 150)`"),
+    (_NAMES_FIRST_REVIEWER, "The rows the pages return add up to `matched`, and `matched` is the same on every page; "
+     "where they do not, read the pages again from `offset: 0`, once, and write `harvested: rows <the rows you read> "
+     "of <matched>` as they stand"),
+    (_NAMES_FIRST_REVIEWER, "`list_definition_kinds(projectId, packageId: <the package id>)`"),
+    (_NAMES_FIRST_REVIEWER, "the kind with the fewest codes first, until you hold the count it printed."),
+    (_NAMES_FIRST_REVIEWER, "You hold this package's rows by their names: each row's subject, `name`, `category`, the "
+     "sheets it cites, and its `enrollments` where it has any."),
+    (_NAMES_FIRST_REVIEWER, "Every other judgment on a row rests on its fields."),
+    (_NAMES_FIRST_REVIEWER, "A heading with more rows than your allowance has left of rows with fields is not read, "
+     "even in part: name it on your `headings read with fields:` line as `heading <h> | <n> rows | not read, <k> rows "
+     "with fields left`"),
+    (_NAMES_FIRST_REVIEWER, "Read it right before the write with `search(projectId, subject: <the row's exact "
+     "subject>, predicate: <the field>, limit: 20)`: the entry no other entry of that answer names in `supersedesId`."),
+    (_NAMES_FIRST_REVIEWER, "Where that answer is `truncated`, where two of its entries are each named by no other, "
+     "where the value must be carried forward whole, its entry reads `valueTruncated: true` and no heading read of "
+     "yours gave the whole value, or where the write is refused, read the row with `list_scope_items(subjectPrefix: "
+     "<its subject>, full: true, tallies: false)` instead."),
+    (_NAMES_FIRST_REVIEWER, "Where the standing entry still cannot be told, write nothing and name it `not written, "
+     "<what> | the standing entry could not be told`."),
+    (_NAMES_FIRST_REVIEWER, "- Standing-value reads, `search(projectId, subject: <the row's exact subject>, "
+     "predicate: <the field>, limit: 20)` right before a write that replaces a value: 60. They are neither record "
+     "searches nor one-row reads."),
+    (_NAMES_FIRST_REVIEWER, "You hold this package's whole row set by their names, which is the only place in the "
+     "run where it sits in one context."),
+    (_NAMES_FIRST_REVIEWER, "in its name or in its `mark` on a heading you read with its fields,"),
+    (_NAMES_FIRST_REVIEWER, "over with `supersedesId` set to the standing category entry, read as mandate 1's "
+     "paragraph on rows held by their names says"),
+    (_NAMES_FIRST_REVIEWER, "a row past that read's bound keeps its heading and is named on `headings written:` as "
+     "`<subject> | not moved, one-row reads 30 reached`"),
+    (_NAMES_FIRST_REVIEWER, "the package's rows read by their names, the standing category entry and its evidence as "
+     "above for each row whose category it writes"),
+    (_NAMES_FIRST_REVIEWER, "harvested: rows <n> of <matched>, definition codes <read> of <on the kinds>, spec "
+     "sections <n>, aliases <n>, notes items <n>"),
+    (_NAMES_FIRST_REVIEWER, "headings read with fields: <each heading you read with its fields, as <heading> | <the "
+     "rows this read returned that no earlier read had> rows |"),
+    (_NAMES_FIRST_RUNNER, "and one entry for each subject on the review's `created subjects:` line that an entry of "
+     "its `headings read with fields:` line names and `headings written:` does not, its subject and the heading of "
+     "that entry."),
+    (_NAMES_FIRST_RUNNER, "except a row the line names `not moved, one-row reads 30 reached`, which takes none;"),
+)
+# The words before: the rows read whole, and the category's id off a full one-row read.
+_NAMES_FIRST_RETIRED: tuple[tuple[str, str], ...] = (
+    (_NAMES_FIRST_REVIEWER, "`supersedesId` set to the category record"),
+    (_NAMES_FIRST_REVIEWER, "Read the package's rows whole again at this step"),
+    (_NAMES_FIRST_REVIEWER, "the package's rows read whole,"),
+    (_NAMES_FIRST_REVIEWER, "You hold this package's whole row set, which"),
+    (_NAMES_FIRST_REVIEWER, "harvested: rows <n>, definition codes <n>,"),
+)
+_NF_UNIT = "i1-rev-092116-1"
+_NF_ROW = f"scopeItem:{_NF_UNIT}-1"
+_NF_OTHER = f"scopeItem:{_NF_UNIT}-2"
+
+
+def _names_first_found(report_mod, **values: str) -> dict[str, list[str]]:
+    base = {"role": "first", "harvested": "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0",
+            "allowance": "drawing searches 10, drawing pages 4, rows with fields 20, items 0",
+            "searches": "10 run, 0 returned nothing", "terms": "20 listed, searched 1-10",
+            "bounds reached": "drawing searches 10: terms 11 to 20", "left": "steps 8, 9"}
+    base.update(values)
+    text = _repair_review_report(report_mod, _NF_UNIT, "Invented drywall", "09 21 16", **base)
+    return report_mod.sections(text, report_mod.REVIEW_LABELS)
+
+
+def _names_first_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    cases = 0
+
+    def fields(limit: int | None, **values: str) -> tuple[list[str], int, bool]:
+        return report_mod.fields_findings(_names_first_found(report_mod, **values), limit)
+
+    # The count check: the rows read against `matched`.
+    for label, line, want in (
+        ("equal numbers", "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0", []),
+        ("unequal numbers", "rows 29 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0",
+         ["harvested rows 29 of 30"]),
+        ("no `of <matched>`", "rows 30, definition codes 0, spec sections 1, aliases 0", ["harvested the `harvested:`"]),
+    ):
+        cases += 1
+        got = report_mod.rows_matched_findings(_names_first_found(report_mod, harvested=line))
+        if [g[:len(w)] for g, w in zip(got, want)] != want or len(got) != len(want):
+            errors.append(f"harvested, {label}: {got}, and the case wants {want}")
+    # Each row created or rewritten on this package's trades, held to a heading read with its fields.
+    for label, values, limit, want in (
+        ("a created row named under the heading it was read with", {
+            "created subjects": _NF_ROW, "headings read with fields": f"Invented board | 6 rows | {_NF_ROW}"}, 20, ""),
+        ("a created row in no entry", {
+            "created subjects": _NF_ROW, "headings read with fields": "Invented board | 6 rows | none"}, 20,
+         f"fields {_NF_ROW} created under no heading"),
+        ("a created row on another package", {
+            "created subjects": _NF_ROW, "headings read with fields": "none",
+            "rows on other packages": f"{_NF_ROW} | 03 30 00"}, 20, ""),
+        ("a description written in no entry", {
+            "field updates": f"{_NF_OTHER} description section 092116 file-m1 p3",
+            "headings read with fields": "Invented board | 6 rows | none"}, 20,
+         f"fields {_NF_OTHER} description written under no heading"),
+        ("a name written under a heading read", {
+            "field updates": f"{_NF_OTHER} name section 092116 file-m1 p3",
+            "headings read with fields": f"Invented board | 6 rows | {_NF_OTHER}"}, 20, ""),
+        ("a retired row named on the line, neither required nor refused", {
+            "anomalies": f"A-1 p2 retired {_NF_OTHER}, run only",
+            "headings read with fields": f"Invented board | 6 rows | {_NF_OTHER}"}, 20, ""),
+        ("rows past the allowance", {
+            "headings read with fields": "Invented board | 15 rows | none\nInvented frame | 10 rows | none"}, 20,
+         "fields 25 rows read with their fields, past an allowance of 20"),
+        ("a heading too large for what was left, a stop with none used", {
+            "headings read with fields": "heading Invented board | 25 rows | not read, 24 rows with fields left"}, 24, ""),
+        ("a heading not read that fits in what was left", {
+            "headings read with fields": "heading Invented board | 20 rows | not read, 24 rows with fields left"}, 24,
+         "fields heading Invented board of 20 rows not read with 24 rows with fields left"),
+        ("a heading not read, what was left misstated", {
+            "headings read with fields": "Invented frame | 4 rows | none\n"
+                                         "heading Invented board | 25 rows | not read, 24 rows with fields left"}, 24,
+         "fields heading Invented board not read with 24 rows with fields left, where 20 were left"),
+        ("an entry in neither shape", {"headings read with fields": "Invented board, all of it"}, 20,
+         "fields entry 'Invented board, all of it' is not"),
+        # A heading too large for what was left stops the review: a heading read after it is refused.
+        ("a heading read after a heading too large for what was left", {
+            "headings read with fields": "heading Invented board | 25 rows | not read, 24 rows with fields left\n"
+                                         "Invented frame | 5 rows | none"}, 24,
+         "fields heading Invented frame read with its fields after heading Invented board was not read"),
+    ):
+        cases += 1
+        got, _used, _stopped = fields(limit, **values)
+        if (want and not any(g.startswith(want) for g in got)) or (not want and got):
+            errors.append(f"fields, {label}: {got}, and the case wants {want or 'nothing'}")
+    # Through the review's own checks: a stop at a heading too large for the rows with fields left
+    # is a stop, with none of them used, and the same stop not named is refused.
+    folder = root / "names-first"
+    (folder / "reports").mkdir(parents=True, exist_ok=True)
+    (folder / "reports" / f"{_NF_UNIT}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+    # The notes script's saved list for a package whose parts left no item.
+    (folder / "reports" / f"{_NF_UNIT}-items.txt").write_text("", encoding="utf-8")
+    stop = {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3",
+            "bounds reached": "rows with fields 20: the board heading and the steps after it",
+            "headings read with fields": "heading Invented board | 25 rows | not read, 20 rows with fields left"}
+    cases += 2
+    got = report_mod.review_mismatches(_names_first_found(report_mod, **stop), folder, _NF_UNIT, None)
+    if got:
+        errors.append(f"a stop at a heading too large for the rows with fields left is refused: {got}")
+    got = report_mod.review_mismatches(_names_first_found(report_mod, **{**stop, "bounds reached": "none"}),
+                                       folder, _NF_UNIT, None)
+    if not any(g.startswith("bounds a heading not read") for g in got):
+        errors.append(f"a heading not read with no limit named is not refused: {got}")
+    return errors, cases
+
+
+def check_review_names_first(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "review-names-first"
+    pinned = _pinned_text_check(name, plugin_path, _NAMES_FIRST_PINS, _NAMES_FIRST_RETIRED,
+                                "the review's rows held by their names")
+    errors = [] if pinned.passed else [pinned.detail]
+    root = Path(__file__).parent / ".test-results" / "review-names-first"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        found, cases = _names_first_arms(plugin_path, root)
+        errors += found
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"the reviewer's names-only read, its count check, its heading reads with their fields, the standing entry by "
+        f"an exact-subject search with its fallback, its deferral and its bound, mandate 15's category write, and the "
+        f"report lines, and the runner's claim on created rows' headings ({len(_NAMES_FIRST_PINS)} phrases, each "
+        f"taken out refused, {len(_NAMES_FIRST_RETIRED)} old ones put back refused); {cases} cases of the report "
+        f"check: rows read against `matched`, a row created or rewritten under no heading read, a row on another "
+        f"package, a retired row, rows past the allowance, a heading too large for what was left a stop and one that "
+        f"fits refused, a heading read after that stop refused, an entry in neither shape; bound: invented reports, "
+        f"and the check cannot show a heading was read before the write under it"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+# --------------------------------------------------------------------------- #
+# Check: the manual parts' items, numbered, and what a review owes each
+# --------------------------------------------------------------------------- #
+#
+# On a measured run the largest package's parts left 121 items for its review, which printed them
+# all in the notes' head and took 5. The notes script now numbers each item and saves the list; its
+# index prints how many by shape and each section line's numbers, and `--items` prints the items a
+# review takes, one section line at a time. A review names every item by its number with an outcome,
+# charges its items allowance for each it read or wrote for, and takes them in mandate 12's order.
+# The report check holds `left by the parts:` to the saved list. Honest bound: invented run folders;
+# whether a review's write for an item is the right one is the next run's reading.
+_NOTES_ITEMS_REVIEWER = "agents/scope-reviewer.md"
+_NOTES_ITEMS_PINS: tuple[tuple[str, str], ...] = (
+    (_NOTES_ITEMS_REVIEWER, "Take the items one section line at a time: run the same command with `--items <the "
+     "numbers that line gives>`, which prints each item as `item <k>: <its shape> | <the part> | <the span> | <the "
+     "item>`"),
+    (_NOTES_ITEMS_REVIEWER, "Name every item by its number."),
+    (_NOTES_ITEMS_REVIEWER, "Take items in this order, up to your allowance of items, counting each item you read or "
+     "write for: retires and splits, by the bullet below; items in none of the five shapes; silence items, by mandate "
+     "9; items for no row where the page, read under the manual part's mandate 12, puts a row in scope"),
+    (_NOTES_ITEMS_REVIEWER, "never for its kind alone, and never past that mandate's guards on a requirement above a "
+     "size, count or rating and on testing the owner pays for;"),
+    (_NOTES_ITEMS_REVIEWER, "is a manual part's word on a row it may not take off the list or split. Take these first, "
+     "before any other item."),
+    (_NOTES_ITEMS_REVIEWER, "named there as `<the row's full subject>, retire it: <the part's reason>`."),
+    (_NOTES_ITEMS_REVIEWER, "You never split a row."),
+    (_NOTES_ITEMS_REVIEWER, "a heading your allowance did not reach goes on `not written:` as `heading <the heading> | "
+     "the codes of rows covering several types | no row | the allowance was reached`."),
+    (_NOTES_ITEMS_REVIEWER, "Name each item the notes script numbers once on your `left by the parts:` line, as `item "
+     "<k>: <outcome>`."),
+    (_NOTES_ITEMS_REVIEWER, "- `already written <subject>, section <code> p<page> of <fileId>`, where an earlier read "
+     "wrote it."),
+    (_NOTES_ITEMS_REVIEWER, "This is the only one of these an item for a row because no room takes."),
+    (_NOTES_ITEMS_REVIEWER, "- `as the part left it`, only for an item for a row because no room, an item for no row, "
+     "or an item whose Question your one `list_questions` read shows still open."),
+    (_NOTES_ITEMS_REVIEWER, "- `gone`, only for an item the notes script prints as gone."),
+    (_NOTES_ITEMS_REVIEWER, "left by the parts: <each item the notes script numbered, as `item <k>: <outcome>`"),
+    ("agents/scope-round-runner.md", "and one per `item <k>: already written <subject>, section <code> p<page> of "
+     "<fileId>` line of the review's `left by the parts:`, its subject, section, page and file;"),
+    ("agents/scope-standard-lines.md", "In the reviewer definition, read only the lines above its heading `## The "
+     "mandates of other units, written out`: what follows it is copied there from other units' files."),
+)
+_NOTES_ITEMS_RETIRED: tuple[tuple[str, str], ...] = (
+    (_NOTES_ITEMS_REVIEWER, "left by the parts: <each `left` item the notes script printed"),
+    (_NOTES_ITEMS_REVIEWER, "the items left and the silence items handed on"),
+)
+_NI_SPAN = "092116 p11-p14 of file-m1"
+# An item outside the shapes is split off only where the next item opens in one of them, so it
+# comes first here.
+_NI_LEFT_1 = ("invented requirement the part left; invented rating for scopeItem:i1-A2-1-1 because no room; retire for "
+              "scopeItem:i1-A2-1-2 because its pieces have rows; invented test for no row because the owner pays")
+_NI_LEFT_2 = ("invented rating for scopeItem:i1-A2-1-1 because no room; retire for scopeItem:i1-A2-1-2 because its "
+              "pieces have rows; invented test for no row because the owner pays; invented primer for no row because "
+              "a later page settles it")
+_NI_SILENCE = "092116, invented board, words invented board"
+_NI_NOT_WRITTEN = ("092116 p12 | invented rating | scopeItem:i1-A2-1-1 | no room\n"
+                   "092116 p13 | invented anchor | scopeItem:i1-A2-1-9 | no room")
+
+
+def _notes_items_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    cases = 0
+    scripts = plugin_path / "scripts"
+    plan_mod = _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    notes_mod = _load_script_module(scripts / "manual_notes.py", "manual_notes")
+    sections = [{"csi": "092116", "title": "Invented board", "division": "09", "fileId": "file-m1",
+                 "pageStart": 11, "pageEnd": 14}]
+    where = _slim_folder(root, "items", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
+                                          "manualSections": ["092116"]}], sections)
+    code, _out, err = _run_script_main(plan_mod, ["plan", "--window", "3", "--packages", str(where / "plan" / "packages.json"),
+                                                  "--sections", str(where / "plan" / "spec-sections.json"),
+                                                  "--out", str(where / "read-plan.md")])
+    if code != 0:
+        return [f"the plan refused: {err}"], cases
+    chain = json.loads((where / "plan" / "window-3.json").read_text(encoding="utf-8"))["chains"][0]
+    review = chain["review"]
+    part = next(u["id"] for u in chain["units"] if u["kind"] == "manual")
+
+    def read_part(left: str) -> None:
+        _slim_append(where, f"dispatch 3 i1-W3-M1 {part} sheets none purpose read the Invented drywall manual pages",
+                     f"verified 3 i1-W3-M1 {part} {_SLIM_OK} result ok")
+        (where / "reports" / f"{part}.md").write_text(_slim_manual_report(part, [_NI_SPAN], [
+            f"{_NI_SPAN} | puts: invented board | rows: none | left: {left} | silence: {_NI_SILENCE}"],
+            **{"not written": _NI_NOT_WRITTEN}), encoding="utf-8")
+
+    def run_notes(*extra: str) -> tuple[int, list[str], str]:
+        code, out, err = _run_script_main(notes_mod, ["--run", str(where), "--review", review, *extra])
+        return code, out.splitlines(), err
+
+    read_part(_NI_LEFT_1)
+    # The index: the count by shape and the section line's numbers, and no item's text.
+    cases += 1
+    code, lines, err = run_notes()
+    path = report_mod.items_path(where, review)
+    for want in (f"items: 4 left, 1 silence, by shape no room 1, no row 1, retire for 1, outside 1; list {path.as_posix()}",
+                 f"  section line {_NI_SPAN} | puts: invented board | rows: 0 | items 1-5"):
+        if want not in lines:
+            errors.append(f"the index does not print `{want}`: exit {code} {err} {lines}")
+    if any("invented rating" in line or "invented requirement" in line for line in lines):
+        errors.append("the index prints an item's text")
+    # `--items 2-3` prints exactly those two.
+    cases += 1
+    code, lines, err = run_notes("--items", "2-3")
+    if code != 0 or lines != [f"item 2: no room | {part} | {_NI_SPAN} | invented rating for scopeItem:i1-A2-1-1 "
+                              f"because no room",
+                              f"item 3: retire for | {part} | {_NI_SPAN} | retire for scopeItem:i1-A2-1-2 because its "
+                              f"pieces have rows"]:
+        errors.append(f"--items 2-3 prints {lines} {err}")
+    # The pairing: the no room item with its part's `not written:` line, the no row item with none.
+    cases += 1
+    listed = {item["number"]: item for item in notes_mod.items(where, review)}
+    if listed[2]["not_written"] != _NI_NOT_WRITTEN.splitlines()[0] or listed[4]["not_written"] is not None:
+        errors.append(f"the pairing reads {listed[2]['not_written']!r} and {listed[4]['not_written']!r}")
+    # A capped answer keeps its selection, and an item longer than the cap prints whole.
+    cases += 2
+    saved_cap = notes_mod.CAP
+    try:
+        notes_mod.CAP = 200
+        code, lines, err = run_notes("--items", "1-4")
+        if code != 0 or len(lines) < 2 or not lines[-1].startswith("cut at item ") or not lines[-1].endswith(
+                "--items " + report_mod.ranges_text(set(range(len(lines), 5))).replace(" ", "")):
+            errors.append(f"a capped --items answer does not end with the rest of its selection: {lines}")
+        notes_mod.CAP = 20
+        code, lines, err = run_notes("--items", "2")
+        if code != 0 or len(lines) != 1 or not lines[0].endswith("because no room"):
+            errors.append(f"an item longer than the cap is not printed whole: {lines}")
+    finally:
+        notes_mod.CAP = saved_cap
+    # A number the list does not hold is refused.
+    cases += 1
+    code, _lines, err = run_notes("--items", "9")
+    if code != 1 or "item 9 is not on the list" not in err:
+        errors.append(f"--items 9 on a list of five answers {code} {err!r}")
+    # The part read again: old numbers kept, its new item appended, its dropped item gone.
+    cases += 1
+    read_part(_NI_LEFT_2)
+    code, lines, err = run_notes()
+    listed = {item["number"]: item for item in notes_mod.items(where, review)}
+    if (sorted(listed) != [1, 2, 3, 4, 5, 6] or not listed[1]["gone"] or listed[6]["gone"]
+            or "invented primer" not in listed[6]["text"] or any(listed[n]["gone"] for n in (2, 3, 4, 5))):
+        errors.append(f"the list after the part's second read reads {[(n, i['gone'], i['text'][:20]) for n, i in listed.items()]}")
+    if f"changed since the list was saved: {part}, read 2" not in lines or (
+            f"  section line {_NI_SPAN} | puts: invented board | rows: 0 | items 2-6" not in lines):
+        errors.append(f"the index after the part's second read does not say so: {lines}")
+    code, lines, err = run_notes("--items", "1")
+    if lines != [f"item 1: outside | {part} | {_NI_SPAN} | invented requirement the part left | gone"]:
+        errors.append(f"--items 1 on a gone item prints {lines}")
+
+    # What a review owes each item, held to the list: 1 gone, 2 no room, 3 a retire, 4 no row, 5 a
+    # silence item, 6 new.
+    subject = f"scopeItem:{review}-1"
+    honest = {1: "gone", 2: "as the part left it", 3: "kept, invented board", 4: "as the part left it",
+              5: "on silent sections", 6: f"written {subject}"}
+
+    def owed(outcomes: dict | list, unit: str = review, state: dict | None = None, limits: dict | None = None,
+             **values: str) -> list[str]:
+        pairs = outcomes.items() if isinstance(outcomes, dict) else outcomes
+        base = {"left by the parts": "\n".join(f"item {n}: {o}" for n, o in pairs), "created subjects": subject,
+                "silent sections": "092116 left open, the sheets select none of it, invented board",
+                "harvested": "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 5"}
+        base.update(values)
+        found = report_mod.sections(_repair_review_report(report_mod, unit, "Invented drywall", "09 21 16", **base),
+                                    report_mod.REVIEW_LABELS)
+        return report_mod.left_items_findings(found, where, unit, state, limits or {})
+
+    cases += 1
+    if owed(honest):
+        errors.append(f"an honest account of every item is refused: {owed(honest)}")
+    cases += 1
+    forms = ("written scopeItem:x-1", "already written scopeItem:x-1, section 092116 p12 of file-m1",
+             "retired, on anomalies", "already retired scopeItem:x-1", "kept, invented board", "combined, on anomalies",
+             "on grain questions", "on door-owned suggestions", "on silent sections", "on sections not checked",
+             "not written after looking, the standing entry could not be told", "as the part left it",
+             "handed to the second review, the allowance was reached", "gone")
+    unread = [form for form in forms if report_mod.item_outcome(form) is None]
+    if unread or report_mod.item_outcome("written, more or less") is not None:
+        errors.append(f"the outcome forms the reviewer lists are not each read: {unread}")
+    for label, outcomes, limits, want in (
+        ("a missing number", {n: o for n, o in honest.items() if n != 4}, None, "item 4 not named"),
+        ("a doubled number", [*honest.items(), (4, "as the part left it")], None, "item 4 named 2 times"),
+        ("a number past the list", {**honest, 7: "as the part left it"}, None, "item 7 past the list"),
+        ("gone on a live item", {**honest, 4: "gone"}, None, "item 4 named gone"),
+        ("handed with no allowance limit", {**honest, 4: "handed to the second review, the allowance was reached"}, None,
+         "item 4 handed to the second review with no allowance limit"),
+        ("as the part left it on a retire item", {**honest, 3: "as the part left it"}, None,
+         "item 3 named as the part left it, and its shape is retire for"),
+        ("a no room item named written", {**honest, 2: f"written {subject}"}, None,
+         "item 2 for a row because no room named written"),
+        ("a written subject on none of its lines", {**honest, 6: "written scopeItem:x-9"}, None,
+         "item 6 written scopeItem:x-9, on none of"),
+        ("a silence item on a line that does not name its section", {**honest, 5: "on sections not checked"}, None,
+         "item 5 on sections not checked, and that line does not name section 092116"),
+        ("an outcome outside the list", {**honest, 4: "looked at it"}, None, "item 4: looked at it is no outcome"),
+        ("a no row item charged while a retire is handed",
+         {**honest, 3: "handed to the second review, the allowance was reached",
+          4: "not written after looking, the owner pays"}, {"items": 1}, "item 4 taken while an item earlier"),
+        # The outcomes of a retire or split item on an item of another shape, and an outcome whose
+        # line holds nothing for it.
+        ("kept on an item for no row", {**honest, 4: "kept, invented board"}, None,
+         "item 4 named kept, an outcome of a retire or split item, and its shape is no row"),
+        ("on door-owned suggestions on an item for no row", {**honest, 4: "on door-owned suggestions"}, None,
+         "item 4 named on door-owned suggestions, an outcome of a retire or split item"),
+        ("on grain questions with that line none", {**honest, 3: "on grain questions"}, None,
+         "item 3 named on grain questions, and `grain questions:` holds no entry"),
+        ("on door-owned suggestions with that line none", {**honest, 3: "on door-owned suggestions"}, None,
+         "item 3 named on door-owned suggestions, and `door-owned suggestions:` holds no entry"),
+        ("combined with no pair on anomalies", {**honest, 3: "combined, on anomalies"}, None,
+         "item 3 named combined, and `anomalies:` holds no `same work` entry"),
+        ("retired with no pair on anomalies", {**honest, 4: "retired, on anomalies"}, None,
+         "item 4 named retired, and `anomalies:` holds no `same work` entry"),
+        ("not written after looking with `not written:` none", {**honest, 4: "not written after looking, the owner pays"},
+         None, "item 4 named not written after looking, and `not written:` holds no entry"),
+    ):
+        cases += 1
+        got = owed(outcomes, limits=limits)
+        if not any(want in g for g in got):
+            errors.append(f"{label}: {got}, and the case wants `{want}`")
+    # The same outcomes pass where their line holds an entry.
+    for label, outcomes, values in (
+        ("on grain questions", {**honest, 3: "on grain questions"},
+         {"grain questions": "Invented board: an invented frame and an invented panel; no row for the panel"}),
+        ("on door-owned suggestions", {**honest, 3: "on door-owned suggestions"},
+         {"door-owned suggestions": "scopeItem:i1-A2-1-2, retire it: its pieces have rows"}),
+        ("combined", {**honest, 3: "combined, on anomalies"},
+         {"anomalies": "A-1 p2 same work: invented frame and invented board, invented code, combined, run only"}),
+        ("not written after looking", {**honest, 4: "not written after looking, the owner pays"},
+         {"not written": "092116 p13 | invented test | no row | the owner pays"}),
+    ):
+        cases += 1
+        if owed(outcomes, **values):
+            errors.append(f"an honest item named {label}, its line holding the entry, is refused: {owed(outcomes, **values)}")
+    # A read that harvested with no saved list is refused, a package whose parts left no item among
+    # them: its notes script saves a list all the same.
+    cases += 2
+    for label, outcomes, values in (("items named", honest, {}),
+                                    ("no item named, none counted", {}, {"left by the parts": "none", "harvested":
+                                     "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0"})):
+        if not any("no saved list of items" in g for g in owed(outcomes, unit="i1-rev-099999-1", **values)):
+            errors.append(f"a review with no saved list, {label}, is not refused")
+    # A continuing second review whose first review handed its items on as their text owes no item
+    # by number, and an item it does name is held to its shape.
+    as_text = {"mode": "continue", "items": None}
+    second_text = review + _SECOND_REVIEW_SUFFIX
+    for label, outcomes, want in (
+        ("naming none", {}, None),
+        ("naming an item the first review did not number", {2: "as the part left it"}, None),
+        ("naming an item with an outcome its shape does not take", {3: "as the part left it"},
+         "item 3 named as the part left it, and its shape is retire for"),
+    ):
+        cases += 1
+        got = owed(outcomes, second_text, as_text, **({"left by the parts": "none"} if not outcomes else {}))
+        if (want is None and got) or (want is not None and not any(want in g for g in got)):
+            errors.append(f"a second review of a first review that handed its items on as text, {label}: {got}")
+    # Charged items past the items limit, through the review's own checks.
+    cases += 1
+    (where / "reports" / f"{review}-terms.txt").write_text("".join(f"invented term {n}\n" for n in range(1, 21)),
+                                                           encoding="utf-8")
+    full = _repair_review_report(report_mod, review, "Invented drywall", "09 21 16", **{
+        "role": "first", "harvested": "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 5",
+        "allowance": "drawing searches 6, drawing pages 4, rows with fields 20, items 2",
+        "searches": "6 run, 0 returned nothing", "terms": "20 listed, searched 1-6",
+        "bounds reached": "drawing searches 6: terms 7 to 20", "left": "steps 8, 9", "created subjects": subject,
+        "headings read with fields": f"Invented board | 3 rows | {subject}",
+        "silent sections": "092116 left open, the sheets select none of it, invented board",
+        "left by the parts": "\n".join(f"item {n}: {o}" for n, o in {**honest, 4: "not written after looking, x"}.items())})
+    got = report_mod.review_mismatches(report_mod.sections(full, report_mod.REVIEW_LABELS), where, review, None)
+    if not any(g.startswith("items 4 items charged, past an allowance of 2") for g in got):
+        errors.append(f"four items charged on an allowance of two is not refused: {got}")
+    # The handoff: a handed item and a silence item whose searches were spent reach the second review,
+    # and a continuing second review owes those still live and names no other.
+    cases += 2
+    first = report_mod.sections(_repair_review_report(report_mod, review, "Invented drywall", "09 21 16", **{
+        "left by the parts": "\n".join(f"item {n}: {o}" for n, o in {
+            **honest, 4: "handed to the second review, the allowance was reached", 5: "on sections not checked"}.items()),
+        "sections not checked": "092116 searches spent"}), report_mod.REVIEW_LABELS)
+    carried = report_mod.carried_items(first, notes_mod.items(where, review))
+    if carried != [4, 5]:
+        errors.append(f"the first review hands on items {carried}, and the case wants 4 and 5")
+    second = review + _SECOND_REVIEW_SUFFIX
+    state = {"mode": "continue", "items": carried}
+    if owed({4: "as the part left it", 5: "on silent sections"}, second, state):
+        errors.append(f"a continuing second review naming the two items it took is refused: "
+                      f"{owed({4: 'as the part left it', 5: 'on silent sections'}, second, state)}")
+    for label, outcomes, want in (
+        ("an item it was not handed", {4: "as the part left it", 5: "on silent sections", 2: "as the part left it"},
+         "item 2 is not one the first review handed on"),
+        ("an item it was handed and left unnamed", {4: "as the part left it"}, "item 5 not named"),
+    ):
+        cases += 1
+        got = owed(outcomes, second, state)
+        if not any(want in g for g in got):
+            errors.append(f"a continuing second review naming {label}: {got}")
+    lines = report_mod.handoff_lines({"first": review, "mode": "continue", "left": [5], "terms": 20,
+                                      "searched": set(range(1, 21)), "carry": {}, "items": carried})
+    if "items to take: 4-5" not in lines:
+        errors.append(f"the handoff does not print the items to take: {lines}")
+
+    # A part whose report holds one item twice: two numbers on the first run of the index, and on
+    # the next run the same two, neither gone, each with its own `not written:` line.
+    twice = _slim_folder(root, "items-twice", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
+                                                "manualSections": ["092116"]}], sections)
+    code, _out, err = _run_script_main(plan_mod, ["plan", "--window", "3", "--packages", str(twice / "plan" / "packages.json"),
+                                                  "--sections", str(twice / "plan" / "spec-sections.json"),
+                                                  "--out", str(twice / "read-plan.md")])
+    if code != 0:
+        return errors + [f"the plan of the second folder refused: {err}"], cases
+    repeated = "invented rating for scopeItem:i1-A2-1-1 because no room"
+    pair = ("092116 p12 | invented rating | scopeItem:i1-A2-1-1 | no room\n"
+            "092116 p13 | invented rating | scopeItem:i1-A2-1-1 | no room")
+
+    def read_twice(left: str, not_written: str = pair) -> None:
+        _slim_append(twice, f"dispatch 3 i1-W3-M1 {part} sheets none purpose read the Invented drywall manual pages",
+                     f"verified 3 i1-W3-M1 {part} {_SLIM_OK} result ok")
+        (twice / "reports" / f"{part}.md").write_text(_slim_manual_report(part, [_NI_SPAN], [
+            f"{_NI_SPAN} | puts: invented board | rows: none | left: {left} | silence: none"],
+            **{"not written": not_written}), encoding="utf-8")
+
+    def index(*extra: str) -> tuple[int, list[str], str]:
+        code, out, err = _run_script_main(notes_mod, ["--run", str(twice), "--review", review, *extra])
+        return code, out.splitlines(), err
+
+    twice_list = report_mod.items_path(twice, review)
+    # A part that left no item: the index saves a list all the same, of no item.
+    cases += 1
+    read_twice("none", "none")
+    code, _lines, err = index()
+    saved = report_mod.load_items(twice_list)
+    if code != 0 or saved is None or saved[1]:
+        errors.append(f"the index of a package whose part left no item saves {saved}: exit {code} {err}")
+    cases += 2
+    read_twice(f"{repeated}; {repeated}")
+    index()
+    first_run = report_mod.load_items(twice_list)[1]
+    read_twice(f"{repeated}; {repeated}")
+    index()
+    second_run = report_mod.load_items(twice_list)[1]
+    said = [(item["number"], item["gone"], item["not_written"]) for item in second_run]
+    if [item["number"] for item in first_run] != [1, 2] or said != [
+            (1, False, pair.splitlines()[0]), (2, False, pair.splitlines()[1])]:
+        errors.append(f"an item a part's report holds twice reads {[(i['number'], i['gone']) for i in first_run]} on "
+                      f"the first run and {said} on the next")
+    # `--items` reads the saved list alone: with the part's report changed since, it prints the list's
+    # items and leaves every file of the run folder as it was.
+    cases += 1
+    read_twice(f"{repeated}; {repeated}; invented anchor for scopeItem:i1-A2-1-9 because no room")
+
+    def files() -> dict[str, tuple[bytes, int]]:
+        return {str(p.relative_to(twice)): (p.read_bytes(), p.stat().st_mtime_ns) for p in twice.rglob("*") if p.is_file()}
+
+    before = files()
+    code, lines, err = index("--items", "1-2")
+    if code != 0 or len(lines) != 2 or files() != before:
+        errors.append(f"--items changes the run folder or prints {lines}: exit {code} {err}")
+    cases += 1
+    twice_list.unlink()
+    code, lines, err = index("--items", "1")
+    if code != 1 or "no saved list of items" not in err or twice_list.exists():
+        errors.append(f"--items with no saved list answers {code} {err!r}, and the list is {twice_list.exists()}")
+    return errors, cases
+
+
+def check_notes_items(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "notes-items"
+    pinned = _pinned_text_check(name, plugin_path, _NOTES_ITEMS_PINS, _NOTES_ITEMS_RETIRED,
+                                "the review's items, numbered")
+    errors = [] if pinned.passed else [pinned.detail]
+    root = Path(__file__).parent / ".test-results" / "notes-items"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        found, cases = _notes_items_arms(plugin_path, root)
+        errors += found
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"the reviewer's script sentence, its order of items and their guards, the retire and split bullet, its item "
+        f"outcomes and report line, the runner's claim on an item already written and the standard lines unit's read of "
+        f"the reviewer ({len(_NOTES_ITEMS_PINS)} phrases, each taken out refused); {cases} cases: the index counting "
+        f"items by shape with no item's text, `--items` printing exactly its selection, a capped answer naming the rest "
+        f"of it, an item past the cap printed whole, a number not on the list refused, a part read again keeping its "
+        f"numbers, appending its new item and marking its dropped one gone, an item paired with its part's `not "
+        f"written:` line and one with none; an honest account passing, every outcome form read, and each of a missing, "
+        f"doubled or unknown number, gone on a live item, handed with no limit, as the part left it on a retire, a no "
+        f"room item written, a written subject on no line, a silence item on the wrong line, an unknown outcome, an "
+        f"item taken out of order and items past the limit refused; a retire or split item's outcome on an item of "
+        f"another shape, and an outcome on grain questions, door-owned suggestions, anomalies or `not written:` with "
+        f"no entry there, refused, each passing with its entry; a review with no saved list refused whatever it "
+        f"counts; a handed and a spent silence item carried to the second review, which owes those and no other; a "
+        f"second review of a first review that handed its items on as text owing none by number; a part leaving no "
+        f"item given a saved list of none; an item a report holds twice keeping two numbers and two pairings over two "
+        f"runs; `--items` reading the saved list alone, changing no file, and refusing a list not saved; bound: "
+        f"invented run folders"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+# --------------------------------------------------------------------------- #
+# Check: the closing report says each item the manual parts left by its latest outcome
+# --------------------------------------------------------------------------- #
+#
+# The closing report's "Requirements read and not written" listed each part's `not written:` note,
+# whether or not the package's review then took the item. It now reads each package's saved list of
+# items and the outcome each item last took, the second review's where it carried one, and says each
+# item as that outcome leaves it; a part's note the list pairs with an item that took an outcome is
+# left out, and every other note stays. Honest bound: an invented run folder; the words are the
+# script's, the outcomes the reviews' own.
+_CI_SPAN_ITEMS = ("invented requirement the part left; invented rating for scopeItem:i1-A2-1-1 because no room; retire "
+                  "for scopeItem:i1-A2-1-2 because its pieces have rows; invented test for no row because the owner "
+                  "pays; invented warranty for scopeItem:i1-A2-1-1 because open Question question:proj-inv-1:inv-2")
+_CI_PAIRED = "092116 p2 | invented rating | scopeItem:i1-A2-1-1 | no room"
+_CI_UNPAIRED = "092116 p3 | invented anchor | scopeItem:i1-A2-1-9 | no room"
+_CI_PAINT = "099100 p6 | invented primer | scopeItem:i1-A5-1-1 | no room"
+
+
+def _closing_items_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    run = _RepairRun(plugin_path, root, "closing-items", [
+        {"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116"]},
+        {"id": "pkg-pt", "tradeCode": "09 91 00", "name": "Invented paint", "manualSections": ["099100"]},
+    ], [_repair_section("092116", 1, 4, "Invented board"), _repair_section("099100", 5, 4, "Invented painting")])
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"the plan refused: {err}"], 0
+    stage_a, review_pass = run.passes()[0], run.passes()[1]
+    dw, pt = "i1-rev-092116-1", "i1-rev-099100-1"
+    dw_part = next(u["id"] for u in run.chains()[dw] if u["kind"] == "manual")
+    for unit in run.units(stage_a):
+        kind = run.unit_of(unit)["kind"]
+        if kind == "standard lines":
+            report, notes = _whole_review_report(unit), ()
+        else:
+            nw = [_CI_PAIRED, _CI_UNPAIRED] if unit == dw_part else [_CI_PAINT]
+            lines = None
+            if unit == dw_part:
+                lines = [f"{run.reads(unit)} | puts: invented board types | rows: none | left: {_CI_SPAN_ITEMS} | silence: none"]
+            report = _repair_part_report(run, unit, lines=lines, **{"not written": "\n".join(nw)})
+            notes = tuple(f"note 3 {stage_a} {unit} anomaly not written: {line}" for line in nw)
+        code, out = run.settle(stage_a, unit, report, "read the invented package", notes=notes)
+        if code != 0:
+            errors.append(f"the runner's check refuses {unit}'s honest report: {out}")
+    run.record(stage_a)
+    # The drywall review numbers its items off the notes script: the paint package keeps no list.
+    run.notes(dw)
+    listed = {item["number"]: item for item in run.notes_mod.items(run.where, dw)}
+    if [listed[n]["shape"] for n in sorted(listed)] != ["outside", "no room", "retire for", "no row", "open Question"]:
+        return errors + [f"the saved list reads {[(n, i['shape']) for n, i in listed.items()]}"], 1
+
+    def review(unit: str, role: str, outcomes: dict[int, str]) -> str:
+        return _repair_review_report(run.report_mod, unit, "Invented drywall", "09 21 16", **{
+            "role": role, "left by the parts": "\n".join(f"item {n}: {o}" for n, o in outcomes.items()) or "none"})
+
+    handed = "handed to the second review, the allowance was reached"
+    # The review names the item it looked at and did not write on its own `not written:` line too,
+    # which its runner copies to the ledger.
+    looked = "092116 p2 | invented requirement the part left | no row | the standing entry could not be told"
+    run.settle(review_pass, dw, review(dw, "first", {
+        1: "not written after looking, the standing entry could not be told", 2: "as the part left it",
+        3: "kept, invented board", 4: handed, 5: handed}).replace("not written: none", f"not written: {looked}"),
+        "review Invented drywall", notes=(f"note 3 {review_pass} {dw} anomaly not written: {looked}",))
+    run.settle(review_pass, pt, _repair_review_report(run.report_mod, pt, "Invented paint", "09 91 00", role="first"),
+               "review Invented paint")
+    second_pass = review_pass.replace("W3-", "W3-R", 1)
+    run.settle(second_pass, dw + _SECOND_REVIEW_SUFFIX, review(dw + _SECOND_REVIEW_SUFFIX, "second, continue",
+                                                                {4: "as the part left it", 5: handed}),
+               "give Invented drywall its second review")
+    run.append("phase: window 3 complete")
+    report, _short = run.close()
+    section = report.split("Requirements read and not written:", 1)[-1].split("\n- ", 1)[0] if (
+        "Requirements read and not written:" in report) else ""
+    cases = 0
+    for label, want, present in (
+        ("an item outside the shapes not written after looking, in the review's words",
+         "Invented drywall: invented requirement the part left: the review read it and did not write it, because the "
+         "standing entry could not be told.", True),
+        ("a no room item as the part left it, in the part's words",
+         "the manual part said the item's description has no room for it.", True),
+        ("a no row item, its latest outcome the second review's", "Invented drywall: invented test: the manual part read "
+         "it as needing no row, because the owner pays.", True),
+        ("a no row item the second review took, not said as handed", "invented test: not taken", False),
+        ("an item both reviews handed on", "invented warranty, for an item: not taken, the review's allowance was "
+         "reached.", True),
+        ("the part's note the list pairs with an item that took an outcome, left out",
+         "invented rating, for an item, not written because no room", False),
+        ("the part's note no item pairs with, kept", "invented anchor, for an item, not written because no room", True),
+        ("a note of a part on a package with no list, kept", "invented primer, for an item, not written because no "
+         "room", True),
+        ("the review's own note for the item it looked at and did not write, said once in the item's words",
+         "not written because the standing entry could not be told", False),
+    ):
+        cases += 1
+        if (want in section) != present:
+            errors.append(f"{label}: the closing report's list {'does not carry' if present else 'carries'} `{want}`")
+    cases += 1
+    decide = report.split("For you to decide:", 1)[-1].split("\n- ", 1)[0] if "For you to decide:" in report else ""
+    if "Invented drywall: A manual part would retire an item because its pieces have rows; the review kept it as " \
+       "invented board." not in decide:
+        errors.append(f"a retire the review kept is not under For you to decide: {decide[:400]!r}")
+    # The closing report's words for each new check name, `left by the parts` read before `left`.
+    close_mod = run.close_mod
+    reasons = dict(close_mod.REASONS)
+    for name in ("left by the parts", "harvested", "fields", "items"):
+        cases += 1
+        if name not in reasons or name not in close_mod.MISSING or name not in close_mod.REVIEW_CHECKS:
+            errors.append(f"the closing report has no words for the check `{name}`")
+    # The allowance and bounds words name all four limits.
+    cases += 1
+    for name in ("allowance", "bounds"):
+        if not all(word in reasons.get(name, "") for word in ("drawing searches", "drawing pages", "items it reads "
+                                                               "whole", "requirements the manual parts left")):
+            errors.append(f"the closing report's words for `{name}` do not name the four limits: {reasons.get(name)!r}")
+    cases += 1
+    if close_mod._check_parts("Invented drywall items 4 items charged, past an allowance of 2", "Invented drywall") != (
+            "items", "4 items charged, past an allowance of 2"):
+        errors.append("a failed `items` check is read as another check")
+    cases += 2
+    if close_mod._check_parts("Invented drywall left by the parts item 3 not named", "Invented drywall") != (
+            "left by the parts", "item 3 not named"):
+        errors.append("a failed `left by the parts` check is read as another check")
+    if close_mod._check_parts("Invented drywall report fields scopeItem:x-1 created under no heading",
+                              "Invented drywall") != ("fields", "scopeItem:x-1 created under no heading"):
+        errors.append("a failed `fields` check copied after `report` is not read as `fields`")
+    return errors, cases
+
+
+def check_closing_items(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "closing-items"
+    root = Path(__file__).parent / ".test-results" / "closing-items"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        errors, cases = _closing_items_arms(plugin_path, root)
+    except Exception as e:
+        errors = [f"the arm raised {type(e).__name__}: {e}"]
+    detail = (
+        f"{cases} cases over an invented run folder with a saved list of five items, a first review and a "
+        f"continuing second review: each item said by its latest outcome, the review's words for one not written "
+        f"after looking, the part's words for one as the part left it, an item handed by both reviews said as not "
+        f"taken, a retire the review kept under For you to decide, a part's note the list pairs left out, an "
+        f"unpaired note and a note on a package with no list kept, the review's own note for an item it looked at "
+        f"and did not write said once in the item's words; the closing report's words for `left by the parts`, "
+        f"`harvested`, `fields` and `items`, the first read before `left`, and its allowance and bounds words "
+        f"naming the four limits; bound: invented run folders"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
     """Run all Layer 1 checks. Returns (results, all_passed)."""
     results = [
@@ -32834,6 +34364,10 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_slim_review_repair_2(plugin_path, marketplace_root),
         check_slim_review_repair_3(plugin_path, marketplace_root),
         check_second_review(plugin_path, marketplace_root),
+        check_left_shapes(plugin_path, marketplace_root),
+        check_review_names_first(plugin_path, marketplace_root),
+        check_notes_items(plugin_path, marketplace_root),
+        check_closing_items(plugin_path, marketplace_root),
         check_forgiving_report(plugin_path, marketplace_root),
         check_report_check_repair(plugin_path, marketplace_root),
         check_exclusion_entries(plugin_path, marketplace_root),

@@ -3,6 +3,7 @@ manual_notes.py: print one package's manual as its manual parts read it, for the
 and its standard lines unit in window 3 of a scope run.
 
     sh run.sh manual_notes.py --run '<run folder>' --review <review unit id> [--start <n>]
+    sh run.sh manual_notes.py --run '<run folder>' --review <review unit id> --items <2-3, or 4,7>
 
 Every page of a package's manual sections is read by the package's manual parts before its
 review, and its standard lines are written by its standard lines unit, the last unit of the
@@ -35,25 +36,44 @@ What it prints, in this order:
   sections on the project: <n>
   not read: <code> pages <a> to <b>, <the reason>              one per span or section, or `none`
   not known: <code> pages <a> to <b>, <the reason>
-  left: <the part's unit id> | <its span> | <the items its section line leaves>
-  silence: <the part's unit id> | <its span> | <the section, the products, the words searched>
+  items: <n> left, <n> silence, by shape <shape> <n>, ...; list <the saved list's path>
+  changed since the list was saved: <part unit id>, read <k>   one per part re-read since
   section <code>: <its title>, pages <a> to <b> of <fileId>   one per section the package lists,
                                                               a part's or not; one with no pages
                                                               says its pages are not known, and
                                                               one the section list lacks says so
   part <unit id>: <ok, not read or not known>
-    section line: <the part's section line, whole>
+    section line <span> | puts: <...> | rows: <n> | items <the numbers of its items, or none>
     silent sections: / compared: / sections not checked: <each entry the part's report names>
   standard lines: <how the unit ended>, then each entry of its `standard lines:` line
 
 The output stops before it passes CAP characters. Its last line then reads `cut at line <n> of <m>;
 the rest: <the command with --start <n>>`, so the reader runs every continuation.
 
+The items are each item of a verified part's section line's `left:` field, split as the report
+check splits it, with its shape (`unit_report.left_item_shape`: one of the five shapes, or
+`outside`), and its `silence:` field as one item. Each left item is paired with the first `not
+written:` line of the same part and read, not yet paired, with the same section code and row. The
+first run for a package saves them, numbered in order, to `reports/<the first review's id>-items.txt`
+(one JSON object a line), a package whose parts left none among them; a later run keeps every
+saved number, appends with new numbers each item a part's current verified report holds that the
+list does not, marks a saved item no current report holds `gone`, and saves the list again. An item
+is known by its part, kind, span and words and by which occurrence of those it is in its part's
+report, so an item a report holds twice keeps two numbers. No item's text is printed in the index:
+`--items` reads the saved list alone, merging and saving nothing, and prints the items it names,
+`item <k>: <shape> | <part> | <span> | <the item>`, with ` | gone` where the list marks it so, each
+whole, stopping before CAP with `cut at item <k>; the rest: <the command with --items naming those
+not printed>`. CAP is held to the items printed before that line, which it does not count, and an
+item longer than CAP is printed whole.
+
 Exit codes: 0 printed; 1 a named failure, one line on stderr (no window 3 plan file, a review the
 plan does not carry); 2 argparse rejected the invocation.
 
-Grounding role: reads files and copies lines. It reads no record, and no line it prints says a
-page was read that no verified report says was read.
+Exit 1 also names an `--items` number the list does not hold, and a list not yet saved.
+
+Grounding role: reads files and copies lines, and writes the package's list of items in the run
+folder. It reads no record, and no line it prints says a page was read that no verified report
+says was read.
 """
 
 from __future__ import annotations
@@ -141,7 +161,162 @@ def _section_line(code: str, row: dict | None) -> str:
     return f"section {code}: {said}, its pages are not known"
 
 
+# --------------------------------------------------------------------------- #
+# The items the parts handed on, numbered and saved
+# --------------------------------------------------------------------------- #
+
+# Where a package's items are saved, and in what shape: `unit_report.items_path` and
+# `unit_report.load_items`. Each part's line holds the verified read the list was made from and the
+# latest one read since.
+SILENCE = unit_report.ITEM_SILENCE
+_ROW_OF_ITEM_RE = re.compile(r" for (scopeItem:[^\s,;()]+|no row) because ")
+items_path = unit_report.items_path
+load_items = unit_report.load_items
+
+
+def _span_id(span: str):
+    """A span as the report check matches it, with or without its `(section ...)` ending."""
+    return unit_report.span_key(span) or " ".join(span.split())
+
+
+def _item_key(item: dict) -> tuple:
+    return (item["part"], item["kind"], _span_id(item["span"]), " ".join(item["text"].split()))
+
+
+def _identities(items: list[dict]) -> list[tuple]:
+    """
+    Each item's identity: its key and which occurrence of that key it is, in the order given. A
+    part's report holding one item twice gives two items, each its own number and its own pairing;
+    the saved list, in number order, gives each key's occurrences in the order they were numbered.
+    """
+    seen: dict[tuple, int] = {}
+    out = []
+    for item in items:
+        key = _item_key(item)
+        out.append((key, seen.get(key, 0)))
+        seen[key] = seen.get(key, 0) + 1
+    return out
+
+
+def _section_code(where: str) -> str:
+    words = where.split()
+    if words and words[0].lower() == "section" and len(words) > 1:
+        return words[1]
+    return words[0] if words else ""
+
+
+def item_row(text: str) -> str | None:
+    """The row a left item names, a subject or `no row`, or None where it names neither."""
+    match = _ROW_OF_ITEM_RE.search(f" {text.strip()}")
+    return match.group(1) if match else None
+
+
+def _pair(items: list[dict], not_written: list[str]) -> None:
+    """
+    Each left item's `not_written`: the first `not written:` line of the same part and read, not yet
+    paired, with the same section code and the same row, or None where none matches.
+    """
+    free = [(line, unit_report.not_written_fields(line)) for line in not_written]
+    for item in items:
+        item["not_written"] = None
+        if item["kind"] != "left":
+            continue
+        code, row = _section_code(item["span"]), item_row(item["text"])
+        for at, (line, fields) in enumerate(free):
+            if fields and row and _section_code(fields[0]) == code and fields[2].strip("`") == row:
+                item["not_written"] = line
+                del free[at]
+                break
+
+
+def part_items(unit: str, read: int, found: dict) -> list[dict]:
+    """A verified part's items, in the order its section lines give them: each item of a line's
+    `left:` field, then its `silence:` field as one item."""
+    out: list[dict] = []
+    for line in unit_report._section_lines(found):
+        fields = unit_report._SECTION_LINE_RE.match(line)
+        if fields is None:
+            continue
+        span = fields.group(1).strip()
+        for text in unit_report.left_items(fields.group(4)):
+            out.append({"kind": "left", "shape": unit_report.left_item_shape(text), "part": unit, "read": read,
+                        "span": span, "text": text})
+        if fields.group(5).strip() != "none":
+            out.append({"kind": SILENCE, "shape": SILENCE, "part": unit, "read": read, "span": span,
+                        "text": fields.group(5).strip()})
+    _pair(out, unit_report._report_items(found.get("not written", [])))
+    return out
+
+
+def _save_items(path: Path, parts: dict[str, dict], items: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in [*parts.values(), *items])
+    temporary = path.with_name(path.name + ".part")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
+
+
+def merge_items(path: Path, current: list[dict], reads: dict[str, int]) -> tuple[list[dict], list[str]]:
+    """
+    The saved list brought up to the parts' current verified reports, saved again, and the
+    `changed since the list was saved:` lines: every saved item keeps its number, an item a current
+    report holds that the list does not is appended with the next number, and a saved item no
+    current report holds is marked gone. An item is known by its key and which occurrence of that
+    key it is (`_identities`), so an item a report holds twice is two items, and neither is marked
+    gone while the report holds both. The first run for a package numbers the items in order.
+    """
+    saved = load_items(path)
+    parts, items = saved if saved is not None else ({}, [])
+    changed: list[str] = []
+    for unit, read in reads.items():
+        if unit in parts:
+            parts[unit]["latest"] = read
+            if read != parts[unit]["read"]:
+                changed.append(f"changed since the list was saved: {unit}, read {read}")
+        else:
+            parts[unit] = {"part": unit, "read": read, "latest": read}
+    now = dict(zip(_identities(current), current))
+    ordered = sorted(items, key=lambda item: item["number"])
+    for identity, item in zip(_identities(ordered), ordered):
+        fresh = now.pop(identity, None)
+        item["gone"] = fresh is None
+        if fresh is not None:
+            item["read"], item["shape"], item["not_written"] = fresh["read"], fresh["shape"], fresh["not_written"]
+    number = max((item["number"] for item in items), default=0)
+    for identity, item in zip(_identities(current), current):
+        if identity in now:
+            number += 1
+            items.append({"number": number, **item, "gone": False})
+    _save_items(path, parts, items)
+    return items, changed
+
+
+def items_line(items: list[dict], path: Path) -> str:
+    live = [item for item in items if not item["gone"]]
+    left = [item for item in live if item["kind"] == "left"]
+    counts = [(shape, sum(1 for item in left if item["shape"] == shape))
+              for shape in (*unit_report.LEFT_SHAPES, unit_report.LEFT_OUTSIDE)]
+    by_shape = ", ".join(f"{shape} {n}" for shape, n in counts if n) or "none"
+    return (f"items: {len(left)} left, {len(live) - len(left)} silence, by shape {by_shape}; "
+            f"list {path.as_posix()}")
+
+
+def item_said(item: dict) -> str:
+    return (f"item {item['number']}: {item['shape']} | {item['part']} | {item['span']} | {item['text']}"
+            + (" | gone" if item["gone"] else ""))
+
+
+def items(run: Path, review: str) -> list[dict]:
+    """The package's items, as the saved list holds them once the index has run."""
+    return _read(run, review)[1]
+
+
 def notes(run: Path, review: str) -> list[str]:
+    """The lines the index prints, the package's saved list of items brought up to date."""
+    return _read(run, review)[0]
+
+
+def _read(run: Path, review: str) -> tuple[list[str], list[dict]]:
     plan_path = run / "plan" / "window-3.json"
     try:
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -162,9 +337,11 @@ def notes(run: Path, review: str) -> list[str]:
 
     not_read: list[str] = []
     not_known: list[str] = []
-    left: list[str] = []
-    silence: list[str] = []
-    body: list[str] = []
+    current: list[dict] = []
+    reads: dict[str, int] = {}
+    # A line of the body, or a section line to print once its items are numbered: (part, span,
+    # puts, rows).
+    body: list = []
     codes: list[str] = []
     # Every section the package lists, a part's or not: its `manualSections` off the package list
     # the plan was made from, then each section of this package's not read lines.
@@ -221,14 +398,18 @@ def notes(run: Path, review: str) -> list[str]:
         not_read += [f"not read: {_pages(span)}, {_unread_reason(found, span['code'])}" for span in unread]
         body.append(f"part {unit['id']}: ok" + (", and it read none of the pages named not read above" if unread else ""))
         # Each section line as the report check reads it: a line wrapped before one of its fields is
-        # joined to the line before it, so its `left:` and `silence:` reach the package review.
+        # joined to the line before it, so its `left:` and `silence:` items reach the package review,
+        # each by its number on the saved list.
+        latest = unit_report.unit_history(run / pass_summary.LEDGER_NAME, "3", unit["id"])["latest"]
+        reads[unit["id"]] = latest[0]
+        current += part_items(unit["id"], latest[0], found)
         for line in unit_report._section_lines(found):
-            body.append(f"  section line: {line}")
             fields = unit_report._SECTION_LINE_RE.match(line)
-            if fields and fields.group(4).strip() != "none":
-                left.append(f"left: {unit['id']} | {fields.group(1)} | {fields.group(4).strip()}")
-            if fields and fields.group(5).strip() != "none":
-                silence.append(f"silence: {unit['id']} | {fields.group(1)} | {fields.group(5).strip()}")
+            if fields is None:
+                body.append(f"  section line: {line}")
+                continue
+            rows = len(unit_report._distinct(unit_report._SUBJECT_RE, [fields.group(3)]))
+            body.append((unit["id"], fields.group(1).strip(), fields.group(2).strip(), rows))
         for label in PART_ITEMS:
             for entry in unit_report._report_items(found.get(label, [])):
                 body.append(f"  {label}: {entry}")
@@ -245,12 +426,24 @@ def notes(run: Path, review: str) -> list[str]:
             body.append(f"standard lines: {NOT_KNOWN}")
         else:
             body.append("standard lines: not known, the standard lines unit has no verified read")
+    path = items_path(run, review)
+    numbered, changed = merge_items(path, current, reads)
+
+    def section_line(entry) -> str:
+        if isinstance(entry, str):
+            return entry
+        unit, span, puts, rows = entry
+        mine = {item["number"] for item in numbered if not item["gone"] and item["part"] == unit
+                and _span_id(item["span"]) == _span_id(span)}
+        return (f"  section line {span} | puts: {puts} | rows: {rows} | "
+                + (f"items {unit_report.ranges_text(mine)}" if mine else "items none"))
+
     head = [f"sections on the project: {len(listed.get('sections', [])) if isinstance(listed, dict) else 0}"]
     head += not_read or ["not read: none"]
     head += not_known or ["not known: none"]
-    head += left or ["left: none"]
-    head += silence or ["silence: none"]
-    return head + body
+    head.append(items_line(numbered, path))
+    head += changed
+    return head + [section_line(entry) for entry in body], numbered
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -258,10 +451,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run", required=True, type=Path)
     parser.add_argument("--review", required=True)
     parser.add_argument("--start", type=int, default=1)
+    parser.add_argument("--items", help="the items to print off the saved list: `2-3`, or `4,7`")
     args = parser.parse_args(argv)
+    if args.items is not None:
+        # The saved list alone: no report is read, and nothing is merged or saved.
+        saved = load_items(items_path(args.run, args.review))
+        if saved is None:
+            print(f"manual_notes: no saved list of items at {items_path(args.run, args.review).as_posix()}; run the "
+                  f"index first, without --items", file=sys.stderr)
+            return 1
+        return _print_items(args, saved[1])
     try:
-        lines = notes(args.run, args.review)
-    except (NotesError, plan_inventory.PlanError, unit_report.ReportError) as e:
+        lines, _numbered = _read(args.run, args.review)
+    except (NotesError, plan_inventory.PlanError, unit_report.ReportError, OSError) as e:
         print(f"manual_notes: {e}", file=sys.stderr)
         return 1
     size = 0
@@ -273,6 +475,37 @@ def main(argv: list[str] | None = None) -> int:
                 f"cut at line {number} of {len(lines)}; the rest: sh '{(Path(__file__).resolve().parent / 'run.sh').as_posix()}' manual_notes.py "
                 f"--run '{args.run}' --review {args.review} --start {number}"
             )
+            return 0
+        print(line)
+        size += len(line) + 1
+    return 0
+
+
+def _print_items(args, numbered: list[dict]) -> int:
+    """
+    `--items`, off the saved list alone: each item named, whole, until the next would pass CAP; then
+    the command for the rest. CAP is held to the items printed before the continuation line, which
+    is not counted, and the first item is printed whole however long it is, so one item longer
+    than CAP prints whole.
+    """
+    chosen = unit_report.parse_ranges(args.items)
+    if not chosen:
+        print(f"manual_notes: --items {args.items!r} names no item numbers, as `2-3` or `4,7`", file=sys.stderr)
+        return 1
+    by_number = {item["number"]: item for item in numbered}
+    missing = sorted(n for n in chosen if n not in by_number)
+    if missing:
+        print(f"manual_notes: item {missing[0]} is not on the list of {len(by_number)} items at "
+              f"{items_path(args.run, args.review).as_posix()}", file=sys.stderr)
+        return 1
+    wanted = sorted(chosen)
+    size = 0
+    for at, number in enumerate(wanted):
+        line = item_said(by_number[number])
+        if at and size + len(line) + 1 > CAP:
+            rest = unit_report.ranges_text(set(wanted[at:])).replace(" ", "")
+            print(f"cut at item {number}; the rest: sh '{(Path(__file__).resolve().parent / 'run.sh').as_posix()}' "
+                  f"manual_notes.py --run '{args.run}' --review {args.review} --items {rest}")
             return 0
         print(line)
         size += len(line) + 1

@@ -195,6 +195,14 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     | what went wrong                     | `short:` lines, `repaired:` lines, blocked and interrupted      |
     |                                     | reads, `verified` lines reading mismatch                        |
     | packages an addendum did not review | window 3 `read-plan.md` `## Nothing read for`                   |
+    | the items the manual parts left,    | each package's saved list `reports/<review>-items.txt` and the  |
+    | under to look at                    | `left by the parts:` outcomes of its first review's latest read |
+    |                                     | verified ok, replaced item by item by its second review's       |
+    |                                     | (`item_looks`); a part's `not written:` note the list pairs     |
+    |                                     | with an item that took an outcome other than gone is left out   |
+    | items the manual parts left in a    | window 3 `deviation` notes `wording left reasons: <item>`       |
+    | shape their rules do not give, in   | (LEFT_REASON_NOTE_RE), by package, each item once in the note's |
+    | the detail part                     | own words                                                       |
     | newly defined                       | `kinds` notes and boundary `kinds declared` notes               |
 
 A `not written:` entry is outstanding until a later read of its unit verified ok says it was written
@@ -382,14 +390,21 @@ REASONS = (
     # A package review's own checks (unit_report.review_mismatches), each named right after the
     # package or after `report`, never found further into a note, since their names are common words.
     ("role", "its report did not say rightly whether it was the package's first review or its second"),
-    ("allowance", "its report did not give the number of searches and drawing pages the package's size allows"),
+    ("allowance", "its report did not give the limits the package's size sets on its drawing searches, its drawing "
+     "pages, the items it reads whole and the requirements the manual parts left that it takes"),
     ("terms", "its list of words to search the drawings for did not match the searches it ran"),
-    ("bounds", "it did not say rightly which limit on searches or drawing pages it reached"),
+    ("bounds", "it did not say rightly which limit it reached on its drawing searches, its drawing pages, the items "
+     "it reads whole or the requirements the manual parts left that it takes"),
     ("searches", "it ran more searches than the package's size allows, or did not count them the way the check needs"),
     ("pages", "it opened more drawing pages than the package's size allows"),
+    ("items", "it took more of the requirements the manual parts left than the package's size allows"),
+    ("left by the parts", "it did not account for every item the manual parts handed on, by its number and in its order"),
+    ("harvested", "the rows it read did not add up to the rows on its package"),
+    ("fields", "it named a row it created or changed under no heading it read whole"),
     ("left", "it did not say rightly which steps of the review it left for the package's second review"),
 )
-REVIEW_CHECKS = ("headings written by a first review", "role", "allowance", "terms", "bounds", "searches", "pages", "left")
+REVIEW_CHECKS = ("headings written by a first review", "role", "allowance", "terms", "bounds", "searches", "pages",
+                 "items", "left by the parts", "harvested", "fields", "left")
 REASON_FALLBACK = "the check of what it wrote did not pass, and its notes do not say which part"
 # The words of a read that failed the picture check, which a skipped sheet's entry already carries.
 SCAN_FAILURE = dict(REASONS)["scan"]
@@ -438,6 +453,10 @@ MISSING = {
     "bounds": "What it did not reach after its limit may be missing from the scope list.",
     "searches": None,
     "pages": None,
+    "items": None,
+    "left by the parts": "An item a manual part left may have been neither written nor named for you.",
+    "harvested": "Some of the package's items may not have been reviewed.",
+    "fields": None,
     "left": "Steps of the review it did not reach may not have been done by a second review.",
 }
 MISSING_STOPPED = "Whatever it had not reached when it stopped may be missing from the scope list."
@@ -1534,6 +1553,33 @@ def text_only_sheets(facts: Facts) -> list[tuple[str, str, str]]:
     return sorted(out, key=lambda found: (found[0], found[2]))
 
 
+LEFT_SHAPES_TITLE = "Items the manual parts left in a shape their rules do not give"
+# The runner's wording note on a manual part's left item outside the five shapes its rules give
+# (`unit_report.left_reason_findings`), after the sheet the note names.
+LEFT_REASON_NOTE_RE = re.compile(r"(?:^| )wording left reasons: (.+)$")
+
+
+def left_reason_items(facts: Facts) -> dict[str, list[str]]:
+    """
+    Each manual part's left item that its report check read outside the five shapes, by package,
+    as the wording note gives it, each item once. The check never failed a read for one, so these
+    are words for the estimator to read, never a failure.
+    """
+    out: dict[str, list[str]] = {}
+    for note in facts.led["notes"]:
+        if note["window"] != "3" or note["kind"] != "deviation":
+            continue
+        found = LEFT_REASON_NOTE_RE.search(note["clause"])
+        if found is None:
+            continue
+        group = facts.group_name(note["window"], note["unit"])
+        said = facts.say(found.group(1).strip(), group)
+        items = out.setdefault(group, [])
+        if said not in items:
+            items.append(said)
+    return out
+
+
 def general_note_looks(facts: Facts) -> tuple[list[str], list[str]]:
     """
     Off each standard lines unit's and manual part's own report, where its latest read verified ok
@@ -2026,6 +2072,159 @@ def _typed(name: str) -> str:
     return name[0].lower() + name[1:] if name.startswith("Manual pages") else name
 
 
+def _item_parts(text: str) -> tuple[str, str | None, str | None]:
+    """A left item's what, row and why, its row and why None where it is in no shape with them."""
+    match = unit_report._LEFT_ITEM_RE.match(text.strip())
+    if match is None:
+        return text.strip(), None, None
+    return match.group("what").strip(), match.group("row"), match.group("why").strip()
+
+
+def _items_report(facts: "Facts", review: str) -> Path | None:
+    """
+    The report a review's item outcomes are read off: the one of its latest verified read, or,
+    where that read repaired only the headings or the rows' order, the one of the read that repair
+    started from (`unit_report.repair_start`), as the handoff reads it. None where the ledger cannot
+    tell which, or that report is not on file whole.
+
+    The ledger alone reads a second review's retry as a repair wherever its own owed lines name
+    only a heading or order check. Such a retry reviews the package whole where it still owes its
+    first review's checks, and its report says which it was: a repair's `allowance:` reads none.
+    So for a second review whose latest read the ledger reads as a repair, the reports are read
+    from the latest back, and the first that names an allowance is the one: the whole read the
+    repairs after it left standing. None where one of those reports is not on file whole, since
+    nothing then says which read holds the outcomes, or where none of them names an allowance.
+    """
+    try:
+        history = unit_report.unit_history(facts.folder / pass_summary.LEDGER_NAME, "3", review)
+        read = unit_report.repair_start(history, review)
+        latest = history["latest"]
+        folder = facts.folder / pass_summary.REPORTS_FOLDER
+        if latest is not None and read != latest[0] and unit_report.is_second_review(review):
+            for back in range(latest[0], (read or 1) - 1, -1):
+                path, _restored, problems = pass_summary.report_of_read(folder, review, back, history["dispatches"], "review")
+                if problems:
+                    return None
+                found = unit_report.sections(unit_report.report_text(path.read_bytes()) or "", unit_report.REVIEW_LABELS)
+                if not unit_report._is_none(found.get("allowance", [])):
+                    return path
+            return None
+        if read is None:
+            return None
+        path, _restored, problems = pass_summary.report_of_read(folder, review, read, history["dispatches"], "review")
+    except Exception:
+        return None
+    return None if problems else path
+
+
+def _review_note_of(item: dict, notes: list[str]) -> str | None:
+    """
+    The entry of a review's own `not written:` line that says the same requirement as an item it
+    named `not written after looking`: an entry on the item's section and the row the item names
+    whose words are the item's, and otherwise the one entry on that section and row. An item that
+    names no row is matched by its words alone. None where no entry, or more than one, could be it.
+    """
+    what, row, _why = _item_parts(item["text"])
+    section = unit_report.item_section(item)
+    candidates = []
+    for note in notes:
+        fields = unit_report.not_written_fields(note)
+        if fields is None:
+            continue
+        where = fields[0].split()
+        code = where[1] if where and where[0].lower() == "section" and len(where) > 1 else (where[0] if where else "")
+        if code != section or (row is not None and fields[2].strip("`") != row):
+            continue
+        if " ".join(fields[1].split()).lower() == " ".join(what.split()).lower():
+            return note
+        candidates.append(note)
+    return candidates[0] if row is not None and len(candidates) == 1 else None
+
+
+def item_looks(facts: "Facts") -> tuple[list[str], list[str], set[tuple[str, str]]]:
+    """
+    The closing report's words for each item a package's manual parts left, off the package's saved
+    list and the latest outcome each item took: the first review's latest verified report, replaced
+    for each item it names by the second review's. Returns the entries for "Requirements read and
+    not written", those for "For you to decide", and the parts' `not written:` lines the list pairs
+    with an item that has an outcome other than `gone`, as `(part, line)`, which are left out of the
+    parts' own notes. An item written, already written, retired, combined, or put on grain
+    questions, door-owned suggestions or the silences adds nothing: the scope list or the line the
+    review wrote it on says it already. A package with no saved list adds nothing and leaves out none.
+    """
+    not_written: list[str] = []
+    door: list[str] = []
+    paired: set[tuple[str, str]] = set()
+    for unit, planned in facts.plan3["units"].items():
+        if planned["kind"] != "review" or unit != _review_of(unit):
+            continue
+        saved = unit_report.load_items(unit_report.items_path(facts.folder, unit))
+        if saved is None:
+            continue
+        outcomes: dict[int, tuple[str, str]] = {}
+        # Each review's own `not written:` entries, which the runner copied to the ledger whole.
+        review_notes: dict[str, list[str]] = {}
+        for review in (unit, unit + unit_report.SECOND_REVIEW_SUFFIX):
+            if review not in facts.ok["3"]:
+                continue
+            path = _items_report(facts, review)
+            if path is None:
+                continue
+            found = unit_report.sections(unit_report.report_text(path.read_bytes()) or "", unit_report.REVIEW_LABELS)
+            outcomes.update({number: (review, outcome) for number, outcome in unit_report.item_outcomes(found)})
+            review_notes[review] = [" ".join(entry.split())
+                                    for entry in unit_report._report_items(found.get("not written", []))
+                                    if not unit_report._is_none([entry])]
+        group = facts.group_name("3", unit)
+        for item in saved[1]:
+            review, outcome = outcomes.get(item["number"], (None, None))
+            said = unit_report.item_outcome(outcome) if outcome else None
+            if said is None:
+                continue
+            name, match, _charged = said
+            if name != "gone" and item.get("not_written"):
+                paired.add((item["part"], " ".join(item["not_written"].split())))
+            # An item the review looked at and did not write is also on that review's own `not
+            # written:` line: said once, in the item's words.
+            if name == "not written after looking":
+                note = _review_note_of(item, review_notes.get(review, []))
+                if note is not None:
+                    review_notes[review].remove(note)
+                    paired.add((review, note))
+            text = item["text"]
+            what, row, why = _item_parts(text)
+            # The row and the Question are said apart, so the punctuation after them is never read
+            # as part of an id.
+            for_row = f", for {facts.say(row, group)}" if row and row != "no row" else ""
+            why = facts.say(why, group) if why else why
+            if name == "kept":
+                reshaped = re.match(r"^(retire for|split into) (.+?)(?: for (\S+))? because (.+)$", text)
+                kept_as = outcome[len("kept, "):].strip()
+                if reshaped and reshaped.group(1) == "retire for":
+                    entry = f"A manual part would retire {reshaped.group(2)} because {reshaped.group(4)}; the review kept it as {kept_as}."
+                elif reshaped:
+                    entry = (f"A manual part would split {reshaped.group(3) or 'an item'} into {reshaped.group(2)} because "
+                             f"{reshaped.group(4)}; the review kept it as {kept_as}.")
+                else:
+                    entry = f"A manual part left “{text}”; the review kept the item as {kept_as}."
+                door.append(f"{group}: {facts.say(entry, group)}")
+                continue
+            if name == "not written after looking":
+                entry = f"{what}{for_row}: the review read it and did not write it, because {outcome.split(', ', 1)[1]}."
+            elif name == "as the part left it" and item.get("shape") == "no room":
+                entry = f"{what}{for_row}: the manual part said the item's description has no room for it."
+            elif name == "as the part left it" and item.get("shape") == "no row":
+                entry = f"{what}: the manual part read it as needing no row, because {why}."
+            elif name == "as the part left it" and item.get("shape") == "open Question":
+                entry = f"{what}{for_row}: waits on {why[len('open '):] if why and why.startswith('open ') else 'a Question'}."
+            elif name == "handed":
+                entry = f"{what}{for_row}: not taken, the review's allowance was reached."
+            else:
+                continue
+            not_written.append(f"{group}: {facts.say(entry.rstrip('.') + '.', group)}")
+    return not_written, door, paired
+
+
 def mark_outstanding(facts: Facts) -> None:
     """
     Mark each `not written:` note still outstanding: the entries of a unit's latest read that
@@ -2251,6 +2450,10 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
         not_needed: list[str] = []
         on_question = 0
         mark_outstanding(facts)
+        # The parts' items, item by item, each by the latest outcome a review gave it; a part's own
+        # `not written:` note the list pairs with an item that took an outcome is left out for it.
+        items_not_written, items_door, paired = facts._guard(
+            "the items the manual parts left", lambda: item_looks(facts), ([], [], set())) or ([], [], set())
         for note in led["notes"]:
             window, unit, kind, clause = note["window"], note["unit"], note["kind"], note["clause"]
             group = facts.group_name(window, unit) if unit != "-" else "the sheets"
@@ -2268,7 +2471,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                     else:
                         pairs.append(f"Left for you: {said}. Retire one on the site or tell me to.")
                 elif written:
-                    if note.get("outstanding"):
+                    entry = " ".join(clause[len("not written: "):].split())
+                    if note.get("outstanding") and (unit, entry) not in paired:
                         where, what, row, why = (facts.say(part.strip(), group) for part in written.groups())
                         said = f"{group}: {where}: {what}, for {row}, not written because {why}. No later read wrote it."
                         if said not in not_written:
@@ -2302,6 +2506,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                                                      lambda: general_note_looks(facts), ([], [])) or ([], [])
         exclusions, exclusions_cut = facts._guard("the exclusions that name someone with no package",
                                                   lambda: exclusion_endings(facts.folder), ([], False)) or ([], False)
+        not_written += items_not_written
+        door += items_door
         out = ["## To look at", ""]
         count_look = 0
         for group, entries in look.items():
@@ -2501,6 +2707,19 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
         return out
 
     lines += _guarded("Manual sections read, by package", detail_manual)
+
+    def detail_left_shapes() -> list[str]:
+        by_group = left_reason_items(facts)
+        if not by_group:
+            return []
+        out = [f"### {LEFT_SHAPES_TITLE}", ""]
+        for group, items in by_group.items():
+            out.append(f"- {group}: {_plural(len(items), 'item')}")
+            out.extend(f"  - {item}" for item in items)
+        out.append("")
+        return out
+
+    lines += _guarded(LEFT_SHAPES_TITLE, detail_left_shapes)
 
     def detail_reads() -> list[str]:
         out = ["### What failed and how it was fixed", ""]
