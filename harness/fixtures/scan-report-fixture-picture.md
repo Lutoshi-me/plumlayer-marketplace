@@ -14,6 +14,7 @@ questions linked: none
 sent: 1   landed: 1   conflicts: none
 trades: 26 05 00 1
 trades touched: none
+exclusions: none
 definitions kinds added: none
 schedules under rows: none
 sheet readings written: none

@@ -2675,7 +2675,7 @@ def _whole_review_report(unit_id: str) -> str:
         ))
     manual = re.search(r"c-[1-9][0-9]*$", unit_id) is not None
     tail = (
-        ("sheet readings written", "anomalies", "grain questions", "silent sections",
+        ("exclusions", "sheet readings written", "anomalies", "grain questions", "silent sections",
          "unspecified work", "compared", "general notes compared", "spans read", "section lines",
          "context pages", "carried",
          "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed")
@@ -15143,7 +15143,7 @@ _STANDARD_LINES_PINS: tuple[tuple[str, str], ...] = (
         'nothing else in the value, no `counterparty` and no `note`',
         "then ` - by ` and who carries it: the name of the package that covers the trade carrying it",
         "The whole name stays within the door's 80 characters: shorten the work's words, never the "
-        "ending, and where several carriers do not fit, name the first and `and others`",
+        "ending.",
         "An exclusion row has no `description`.",
         "A `packageRole` record is never written onto a row of another trade, and a live row of "
         "another trade is never made an exclusion.",
@@ -15185,8 +15185,7 @@ _STANDARD_LINES_PINS: tuple[tuple[str, str], ...] = (
         "and nothing else in the value.",
         "the name of the package that covers the carrying trade, as `solicitation_list_packages` "
         "gives it; that trade's `name` off `directory_list_trades` where no package covers it",
-        "shorten the work's words, never the ending, and where several carriers do not fit, name "
-        "the first and `and others`.",
+        "shorten the work's words, never the ending.",
         "An exclusion row has no `description`.",
         "Before you create an exclusion row, look for one already on that trade's package, under "
         "any heading, that leaves out the same work to the same party: one `search(projectId, "
@@ -15458,6 +15457,31 @@ def _which_trade_halves(line: str) -> list[tuple[set[str], bool]]:
     return halves
 
 
+def _which_trade_half_words(line: str) -> list[tuple[list[str], str]]:
+    """
+    Each half of a Which Trade line, one per `by` or `with`, as the words it names in their order
+    and the word joining them, `or` or `and`, read the way `_which_trade_halves` reads the line.
+    """
+    halves: list[tuple[list[str], str]] = []
+    parts = re.split(r"\b(by|with|Not)\b", line)
+    for word, tail in zip(parts[1::2], parts[2::2]):
+        if word == "Not":
+            continue
+        words: list[str] = []
+        joiner = "and"
+        for index, piece in enumerate(tail.split(",")):
+            names = [p.strip() for p in re.split(r"\b(?:or|and)\b", piece) if p.strip()]
+            names = [re.sub(r"^(?:the|a|an) ", "", p) for p in names]
+            known = [p for p in names if p in _WHICH_TRADE_NAMES or p in _WHICH_TRADE_NO_TRADE]
+            if index and (not names or names[0] not in known):
+                break
+            if re.search(r"\bor\b", piece):
+                joiner = "or"
+            words.extend(n for n in names if n in known)
+        halves.append((words, joiner))
+    return halves
+
+
 def _which_trade_errors(files: list[dict]) -> tuple[list[str], int]:
     """
     One piece of work, one line: every Which Trade line names only known trades, sits with the same
@@ -15641,14 +15665,15 @@ _STANDARD_LINES_WRITERS: tuple[tuple[str, str, dict[str, list[tuple[str, list[st
                      ("yes", ["exclusion row on: 22 00 00, name: Heat trace power - by Package 26 00 00"])],
     }),
     ("22 00 00", "Water Meters Furnished by Utility or Owner, Installed by Plumbing", {
-        "22 00 00": [("yes, exclusion rows only", ["exclusion row on: 22 00 00, name: Water meter supply - by Utility or Owner"]),
+        "22 00 00": [("yes, exclusion rows only", ["exclusion row on: 22 00 00, name: Water meter supply - by Owner"]),
                      ("yes", [])],
     }),
     ("02 41 00", "Elevator Decommissioning by the Elevator Company, Not Demolition", {
         "02 41 00": [("yes, exclusion rows only", ["exclusion row on: 02 41 00, name: Elevator decommissioning - by Elevators"])],
     }),
     ("22 00 00; 23 00 00; 09 21 16", "Access Panels Furnished by Plumbing, HVAC, Electrical and Fire Protection, Installed by Drywall", {
-        "22 00 00": [("yes", ["exclusion row on: 09 21 16, name: Access panel supply - by Package 22 00 00 and Package 23 00 00"]),
+        "22 00 00": [("yes", ["exclusion row on: 09 21 16, name: Access panel supply - by Package 22 00 00",
+                              "exclusion row on: 09 21 16, name: Access panel supply - by Package 23 00 00"]),
                      ("no, carried by 09 21 16", [])],
         "23 00 00": [("yes", []), ("no, carried by 09 21 16", [])],
         "09 21 16": [("no, carried by 22 00 00, 23 00 00", []),
@@ -15721,7 +15746,8 @@ _STANDARD_LINES_WRITERS: tuple[tuple[str, str, dict[str, list[tuple[str, list[st
                      ("no, left to 03 30 00", [])],
     }),
     ("02 41 00; 22 00 00; 23 00 00", "Cut, Cap and Make Safe Existing Systems Before Demolition by Each MEP Trade, Not Demolition", {
-        "22 00 00": [("yes", ["exclusion row on: 02 41 00, name: Cut and cap existing systems - by Package 22 00 00 and Package 23 00 00"])],
+        "22 00 00": [("yes", ["exclusion row on: 02 41 00, name: Cut and cap existing systems - by Package 22 00 00",
+                              "exclusion row on: 02 41 00, name: Cut and cap existing systems - by Package 23 00 00"])],
         "23 00 00": [("yes", [])],
         "02 41 00": [("no, carried by 22 00 00, 23 00 00", [])],
     }),
@@ -15733,15 +15759,46 @@ _STANDARD_LINES_WRITERS: tuple[tuple[str, str, dict[str, list[tuple[str, list[st
     }),
 )
 
+# Which Trade lines added to a copy of the standard lines files, each case (the file it goes in,
+# its table row, the packages by name, the package printing, what each half prints there): a half
+# a utility alone carries ends `Utility`; one the owner or a utility carries ends `Owner`; an `or`
+# half with no package ends with its first trade's title; an `and` half of three packages prints
+# one row for each carrier on each package it keeps the work off. The condition names no trade, and
+# the script prints every carrier's row whatever the condition: the unit judges it for each.
+_STANDARD_LINES_FIXTURE_ENDINGS: tuple[tuple[str, str, dict[str, str], str, list[tuple[str, list[str]]]], ...] = (
+    ("plumbing.md",
+     "| Which Trade | Gas Meter Set by Utility, Gas Service Piping by Plumbing | The drawings show a gas meter | utility plan | Gas meter set; Gas service from meter |",
+     {"22 00 00": "Plumbing"}, "22 00 00",
+     [("yes, exclusion rows only", ["exclusion row on: 22 00 00, name: Gas meter set - by Utility"]), ("yes", [])]),
+    ("electrical.md",
+     "| Which Trade | Meter Base Furnished by Owner or Utility, Set by Electrical | The drawings show a meter base | electrical site plan | Meter base supply; Meter base setting |",
+     {"26 00 00": "Electrical"}, "26 00 00",
+     [("yes, exclusion rows only", ["exclusion row on: 26 00 00, name: Meter base supply - by Owner"]), ("yes", [])]),
+    ("plumbing.md",
+     "| Which Trade | Sleeve Layout by Masonry or Concrete, Not Plumbing | The drawings show sleeves through walls | wall sections | Sleeve layout |",
+     {"22 00 00": "Plumbing"}, "22 00 00",
+     [("yes, exclusion rows only", ["exclusion row on: 22 00 00, name: Sleeve layout - by Masonry"])]),
+    ("plumbing.md",
+     "| Which Trade | Seismic Bracing by Plumbing, HVAC and Electrical, Not Drywall or Insulation | The drawings show seismic bracing | structural notes | Own seismic bracing |",
+     {"22 00 00": "Plumbing", "23 00 00": "HVAC", "26 00 00": "Electrical", "09 21 16": "Drywall",
+      "07 21 00": "Insulation"}, "22 00 00",
+     [("yes", ["exclusion row on: 07 21 00, name: Own seismic bracing - by Plumbing",
+               "exclusion row on: 07 21 00, name: Own seismic bracing - by HVAC",
+               "exclusion row on: 07 21 00, name: Own seismic bracing - by Electrical",
+               "exclusion row on: 09 21 16, name: Own seismic bracing - by Plumbing",
+               "exclusion row on: 09 21 16, name: Own seismic bracing - by HVAC",
+               "exclusion row on: 09 21 16, name: Own seismic bracing - by Electrical"])]),
+)
+
 # Long package names, each case (the packages by name, the package printing, the line, what each
-# half prints there): an ending of several carriers past 80 characters names the first and `and
-# others`, and an ending of one carrier is printed whole, for the review to shorten the work's
-# words before it, never the ending.
+# half prints there): every exclusion row names one carrier, printed whole, for the review to
+# shorten the work's words before it, never the ending; several carriers take one row each.
 _STANDARD_LINES_LONG_ENDINGS: tuple[tuple[dict[str, str], str, str, list[tuple[str, list[str]]]], ...] = (
     ({"22 00 00": "Plumbing and Domestic Water Systems", "23 00 00": "Heating Ventilating and Air Conditioning",
       "09 21 16": "Drywall"}, "22 00 00",
      "Access Panels Furnished by Plumbing, HVAC, Electrical and Fire Protection, Installed by Drywall",
-     [("yes", ["exclusion row on: 09 21 16, name: Access panel supply - by Plumbing and Domestic Water Systems and others"]),
+     [("yes", ["exclusion row on: 09 21 16, name: Access panel supply - by Plumbing and Domestic Water Systems",
+               "exclusion row on: 09 21 16, name: Access panel supply - by Heating Ventilating and Air Conditioning"]),
       ("no, carried by 09 21 16", [])]),
     ({"22 00 00": "Plumbing Domestic Water Sanitary Storm and Natural Gas Piping Systems", "26 00 00": "Electrical"},
      "22 00 00", "Heat Trace Cable by Plumbing, Power by Electrical",
@@ -16070,7 +16127,7 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
             else:
                 writer_halves += len(halves)
 
-    # Long package names: several carriers past 80 characters compacted, one carrier printed whole.
+    # Long package names: every exclusion row names one carrier, printed whole.
     long_endings = 0
     for long_names, package, line, halves in _STANDARD_LINES_LONG_ENDINGS:
         packages = {tc: [tc] for tc in long_names}
@@ -16082,13 +16139,38 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
                           f"exit {code}, {err!r}, and the case wants {halves!r}")
             continue
         named = [r.partition(", name: ")[2] for _v, records in halves for r in records]
-        compact = [n for n in named if n.endswith(" and others")]
-        if any(len(n) > STANDARD_LINES_NAME_MAX for n in compact) or (
-            not compact and not any(len(n) > STANDARD_LINES_NAME_MAX for n in named)
+        endings = [n.partition(" - by ")[2] for n in named]
+        if not named or any(e not in long_names.values() for e in endings) or not (
+            len(set(endings)) > 1 or any(len(n) > STANDARD_LINES_NAME_MAX for n in named)
         ):
             errors.append(f"the long ending case for {line!r} proves nothing: {named!r}")
             continue
         long_endings += 1
+
+    # Which Trade lines added to a copy of the files: each half ends as the case wants, one
+    # carrier a row, and no printed name joins two carriers or reads `and others`.
+    fixture_dir = Path(__file__).parent / ".test-results" / "standard-lines-endings"
+    if fixture_dir.exists():
+        shutil.rmtree(fixture_dir)
+    for file_name, table_row, fixture_names, package, halves in _STANDARD_LINES_FIXTURE_ENDINGS:
+        target = fixture_dir / file_name.replace(".md", "") / str(len(table_row))
+        shutil.copytree(folder, target)
+        body = (target / file_name).read_text(encoding="utf-8").rstrip("\n") + "\n" + table_row + "\n"
+        (target / file_name).write_text(body, encoding="utf-8")
+        line = table_row.split(" | ")[1]
+        code, out, err = _run_script_main(module, [
+            "--package", package, "--all", "; ".join(f"{n}={tc}" for tc, n in fixture_names.items()),
+            "--folder", str(target)])
+        block = next((b for b in _standard_lines_blocks(out) if b["line"] == line), None)
+        got = [(h.get("you write it"), h["records"]) for h in block["halves"]] if block else None
+        if code != 0 or got != halves:
+            errors.append(f"the fixture line {line!r} for {package} printed {got!r}, exit {code}, {err[:160]!r}, "
+                          f"and the case wants {halves!r}")
+        joined = [r for _v, records in (got or []) for r in records
+                  if r.endswith(" and others") or re.search(r" - by \S.* (?:and|or) ", r)]
+        if joined:
+            errors.append(f"the fixture line {line!r} printed a joined ending: {joined!r}")
+    shutil.rmtree(fixture_dir, ignore_errors=True)
 
     # Every file on its own package, short names and then 61-character ones: each half of each Which
     # Trade line has one set of writers that every other package printing it names, every name
@@ -16108,7 +16190,7 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
     names_checked = 0
     exclusion_rows = 0
     exclusion_names_checked = 0
-    compacted = 0
+    split_targets = 0
     titles_of = {item["slug"]: item["title"] for item in files}
     disagreements: list[str] = []
     for long_names in (False, True):
@@ -16156,40 +16238,49 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
                         errors.append(f"{block['line']!r} printed the name {printed!r} for {package}, and wants {want!r}")
                     names_checked += 1
         for (line, at, target), by in excluded.items():
-            if len(by) > 1:
-                disagreements.append(f"{line!r} half {at + 1}: the exclusion row on {target} is written by {sorted(by)}")
+            if len(set(by)) > 1:
+                disagreements.append(f"{line!r} half {at + 1}: the exclusion row on {target} is written by {sorted(set(by))}")
             if target in said[(line, at)]["own"]:
                 disagreements.append(f"{line!r} half {at + 1}: an exclusion row lands on {target}, which writes the half's own row")
         if not long_names:
             exclusion_rows = len(excluded)
-        # Each exclusion row's name, worked out here: the half's row name, ` - by ` and the names
-        # of the packages that write the half's own row, the trade files' titles where none does,
-        # or the owner's words; past 80 characters, several carriers name the first and `and
-        # others`, and one carrier is printed whole for the review to shorten the work's words.
+        # Each exclusion row's name, worked out here: the half's row name, ` - by ` and exactly one
+        # carrier, one of the packages that write the half's own row, else one trade file's title
+        # where none does (every title of an `and` half, the first of an `or` half, `Owner` where an
+        # `or` half names the owner), else `Owner` where the half names the owner and `Utility`
+        # where it names a utility alone. Every carrier is printed once on each package the half
+        # keeps the work off, each name whole, never two carriers joined and never `and others`.
+        endings_on: dict[tuple[str, int, str], list[str]] = {}
+        wanted_on: dict[tuple[str, int], list[str]] = {}
         for line, at, package, target, row_name, named in exclusion_names:
             trades, owner = _which_trade_halves(line)[at]
+            words, joiner = _which_trade_half_words(line)[at]
             own = sorted(said[(line, at)]["own"])
             if own:
                 carriers = [whole_names[tc] for tc in own]
+            elif trades and joiner == "or":
+                first = next(w for w in words if w in _WHICH_TRADE_NAMES)
+                carriers = ["Owner" if "Owner" in words else titles_of[_WHICH_TRADE_NAMES[first][0]]]
             elif trades:
-                carriers = sorted(titles_of[s] for s in trades)
+                carriers = sorted({titles_of[s] for s in trades})
             else:
-                carriers = []
-            ending = named.partition(" - by ")[2]
-            if not carriers:
-                words = [w for w in re.split(r", | or | and ", ending) if w]
-                wanted = named if owner and words and all(w in _WHICH_TRADE_NO_TRADE for w in words) else None
-            else:
-                whole_name = f"{row_name} - by " + (
-                    carriers[0] if len(carriers) == 1 else ", ".join(carriers[:-1]) + " and " + carriers[-1])
-                wanted = whole_name
-                if len(whole_name) > STANDARD_LINES_NAME_MAX and len(carriers) > 1:
-                    wanted = f"{row_name} - by {carriers[0]} and others"
-                    compacted += 1
-            if named != wanted or (not long_names and len(named) > STANDARD_LINES_NAME_MAX):
+                carriers = ["Owner" if "Owner" in words else "Utility"]
+            wanted_on[(line, at)] = carriers
+            head, _, ending = named.partition(" - by ")
+            endings_on.setdefault((line, at, target), []).append(ending)
+            if head != row_name or ending not in carriers or ending.endswith(" and others") or (
+                not long_names and len(named) > STANDARD_LINES_NAME_MAX
+            ):
                 disagreements.append(f"{line!r} half {at + 1}: {package} names its exclusion row on {target} "
-                                     f"{named!r}, and wants {wanted!r} within {STANDARD_LINES_NAME_MAX} characters")
+                                     f"{named!r}, and wants {row_name!r} - by one of {carriers!r} within "
+                                     f"{STANDARD_LINES_NAME_MAX} characters")
             exclusion_names_checked += 1
+        for (line, at, target), endings in endings_on.items():
+            if sorted(endings) != sorted(wanted_on[(line, at)]):
+                disagreements.append(f"{line!r} half {at + 1}: the exclusion rows on {target} end with "
+                                     f"{sorted(endings)!r}, and want each of {sorted(wanted_on[(line, at)])!r} once")
+            elif long_names and len(endings) > 1:
+                split_targets += 1
         for (line, at), seen in said.items():
             # The packages each half keeps the work off, worked out here: the packages of the files
             # carrying the line, less those of the trades the half names, or all of them for the owner.
@@ -16318,13 +16409,19 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
         f"written by the one package that writes its half's exclusion rows, on exactly the packages "
         f"the half keeps the work off as worked out here, never on a package that writes the half's "
         f"own row, {exclusion_names_checked} exclusion row names worked out here, each the half's row "
-        f"name, ` - by ` and the writers' package names, the trade titles where none writes it, or "
-        f"the owner's words, within {STANDARD_LINES_NAME_MAX} characters with the files' titles as "
-        f"names, and with 61-character names {compacted} endings of several carriers past "
-        f"{STANDARD_LINES_NAME_MAX} naming the first and `and others` and one carrier printed whole, "
-        f"no half printing an `internal note:` line; {long_endings} long name cases, an ending of "
-        f"several carriers compacted within {STANDARD_LINES_NAME_MAX} and one long carrier printed "
-        f"whole; {refusals} "
+        f"name, ` - by ` and exactly one carrier, one writer's package name, one trade title where "
+        f"none writes it, or `Owner` or `Utility`, each carrier printed once on each package the "
+        f"half keeps the work off, within {STANDARD_LINES_NAME_MAX} characters with the files' "
+        f"titles as names, and with 61-character names {split_targets} packages taking one row for "
+        f"each of several carriers, each printed whole, no ending joining two carriers or reading "
+        f"`and others`, no half printing an `internal note:` line; {long_endings} long name cases, "
+        f"several long carriers one row each and one long carrier printed whole; "
+        f"{len(_STANDARD_LINES_FIXTURE_ENDINGS)} fixture lines added to a copy of the files (a half "
+        f"a utility alone carries ending `Utility`, one the owner or a utility carries ending "
+        f"`Owner`, an `or` half with no package ending with its first trade's title, an `and` half "
+        f"of three packages printing three rows on each of two packages it keeps the work off, and "
+        f"the same rows printed for every carrier whatever its condition, since the unit judges the "
+        f"condition for each carrier; text only); {refusals} "
         f"broken files and calls refused in one line; {len(_STANDARD_LINES_PINS)} phrases held over "
         f"the reviewer, the runner, the skill, the project-record skill, both readers and the "
         f"reviewer report fixture (the "
@@ -17942,7 +18039,7 @@ _ROWS_PINS: tuple[tuple[str, str], ...] = (
      "ordered:` line reading `changed` is then a mismatch named `rows ordered`."),
     (_ROWS_RUNNER, "A mismatch the record names on that subject is named `rows ordered`, never "
      "`field updates`."),
-    (_ROWS_RUNNER, "`field updates`, `headings`, `rows ordered`)"),
+    (_ROWS_RUNNER, "`field updates`, `headings`, `rows ordered`, `exclusions`)"),
     (_ROWS_RUNNER, "This check proves that the review reported every heading it wrote, that it "
      "reports no heading of one row on a package of more, and that the "
      "package's saved row order was written at or after this read was dispatched where the review "
@@ -18400,11 +18497,35 @@ _NOTE_READER_PHRASES = (
     "Only four kinds pass: work a page calls for and hands to no one it names",
     "and work that sits between two trades, one that bidders on those two trades divide differently "
     "from job to job",
-    "where neither the row's pages nor two `search_set_text` calls for the work's own words, one over "
-    "the drawings and one with `kind: document` over the manual, both over the whole current set as "
-    "the corpus bullet says, find a page of this job that gives it to one trade.",
-    "The two searches mandate 5's fourth kind of note needs run over the whole current set too: the "
-    "drawing search with no `deliveryId`, keeping every hit, and the manual search,",
+    "where no page of this job gives it to one trade. Before you write that note, look for that page "
+    "over the whole current set, the drawing search with no `deliveryId`:",
+    "one `search_set_text` over the drawings and one with `kind: document`, each for the work's own "
+    "words with `limit: 25`, reading the hits on either trade's sheets, their general notes among "
+    "them, and in either trade's sections;",
+    "and, once in your unit however many such notes you weigh, one with `kind: document` and "
+    "`limit: 25` for `work not included`, and, the first time no hit of that search sits in either "
+    "trade's division, one more in the same shape for `work by others`.",
+    "A hit sits in a trade's division where its page belongs to one of that trade's sections, as the "
+    "hit's words or, once you open it, the page's heading show.",
+    "Open with `get_page_text` the list on each hit page of those two searches in either trade's "
+    "division, at most four pages in your unit.",
+    "Where an answer comes back `truncated`, take its next page with `offset` once; where it is still "
+    "cut off, or the pages to open pass four, write no note of this kind.",
+    "Only words that give the work to a trade settle it: a drawing note that has one of the two "
+    "trades provide it, a section's own words that put it in that trade's work, or a list of work by "
+    "others or not included that names the work or a kind of work that holds it (\"concrete "
+    "equipment pads\").",
+    "A page or section that only specifies, shows or mentions the work gives it to no trade.",
+    "Where such words give it to one trade, there is no note of this kind: the row goes as mandate 4 "
+    "says, an exclusion row where that trade sits on another package; where a second page's own words "
+    "give the same work to the other trade, it is the second kind.",
+    "Where you cannot make these searches, write no note of this kind.",
+    "\"The details do not say who builds the housekeeping pads. Concrete or plumbing could carry "
+    "them.\" where the plumbing division's list of work not included gives concrete pads to the "
+    "concrete trade.",
+    "The searches mandate 5's fourth kind of note needs run over the whole current set too, as that "
+    "rule says, since in a pass on an addendum the page that gives the work to one trade is most "
+    "often on the set's.",
     "and that is never a count to reach.",
     "the note names both trades, so the estimator makes sure one bid holds it and the other does not "
     "carry it twice.",
@@ -18413,15 +18534,11 @@ _NOTE_READER_PHRASES = (
     "Made-up notes that pass:",
     "Made-up notes that never pass: \"A line most painting bids carry.\";",
     "On a package of thirty rows a handful of notes is usual,",
-    "and so may work that sits between two trades where no page of this job gives it to one of them, "
-    "the fourth kind of that rule.",
-    "Where a page of this job gives the work to one trade, the usual practice of another trade's "
-    "bidders is never a note.",
     "which is never an exclusion row: it is an ordinary row on the trade mandate 4 gives it, and the "
     "note says the documents name no one for it, so that trade's bidders may leave it out;",
     'Work a page hands to "others", "other divisions" or "others as required", or to no one it names, '
-    "is not an exclusion: it is an ordinary row on the trade this mandate gives it, and its note says "
-    "the documents name no one for it, the first kind of mandate 5's NOTES rule.",
+    "is not an exclusion: it is an ordinary row on the trade this mandate gives it, with a note of the "
+    "first kind of mandate 5's NOTES rule.",
     "Work the paper gives to a party it names outside this package is a row, never a note",
     "A note on a row that already stands goes in a `record_batch` of its own, since the record refuses "
     "a note onto a row that already holds one and a refused batch lands nothing.",
@@ -18459,14 +18576,31 @@ _NOTE_PINS: tuple[tuple[str, str], ...] = (
          "on a row of another package that has none, of the rule's second or fourth kind alone, as "
          "mandate 4 says."),
         ("agents/scope-reviewer.md", "Where the usual practice of this trade's bidders is what puts "
-         "this package on it, and neither the row's pages nor the two searches of the whole current set "
+         "this package on it, and neither the row's pages nor the searches of the whole current set "
          "that the reader's NOTES rule names find a page of this job that gives it to one trade, the "
          "work sits between two trades: that is the fourth kind of the NOTES rule."),
-        ("agents/scope-reviewer.md", "So do the two searches the fourth kind of the reader's NOTES rule "
-         "needs, the drawing search with no `deliveryId` and the manual search"),
+        ("agents/scope-reviewer.md", "So do the searches the fourth kind of the reader's NOTES rule "
+         "needs, with the limits that rule gives: for each such note, the drawing search with no "
+         "`deliveryId` and the manual search for the work's own words, and once in the review the "
+         "search for the lists of work not included and its fallback; a page you open for a list "
+         "counts among your manual pages opened."),
         ("agents/scope-manual-reader.md", "Besides those four, a note of the NOTES rule's fourth kind "
-         "takes the two searches of the whole current set that rule names, for at most three such "
-         "notes in one read;"),
+         "takes the searches of the whole current set that rule names, two first searches for each "
+         "such note and, once in a read, one or two for the lists of work not included, each with at "
+         "most one more call for an answer cut off, for at most three such notes in one read;"),
+        ("agents/scope-manual-reader.md", "A list page that rule has you open may lie outside your spans "
+         "and in a section your `Reads:` line does not name: it counts among that rule's four pages, is "
+         "named on `pages opened:` with the words you searched, and is never a span."),
+        ("agents/scope-manual-reader.md", "A section page mandate 9 sends you to, a page you open to "
+         "build a box, and a list page the NOTES rule's fourth kind has you open, are no span."),
+        ("agents/scope-manual-reader.md", "but for a list page the NOTES rule's fourth kind has you open, "
+         "as the line on that rule at the end of this file says."),
+        ("agents/scope-manual-reader.md", "yours is the four drawing searches of item 3 under \"The "
+         "mandates you work under\", with the searches that item gives the NOTES rule's fourth kind "
+         "beside them, and no other bound of the review is yours."),
+        ("agents/scope-manual-reader.md", "yours is the four drawing searches of item 3 below, with the "
+         "searches item 3 gives the NOTES rule's fourth kind beside them, each counted as the review's "
+         "mandate 3 counts a search."),
         ("agents/scope-reviewer.md", "Never on a standard line's row, which carries none, and never "
          "on either row of a pair you leave for the estimator. You never write `notesExternal`."),
         ("agents/scope-reviewer.md", "So does a note."),
@@ -18526,7 +18660,20 @@ _NOTE_RETIRED: tuple[tuple[str, str], ...] = (
         "Only three kinds pass:",
         "and one that comes from the usual practice of a trade's bidders alone never is.",
         "another trade that could carry the row with nothing on the page behind it;",
+        # The fourth kind's searches, and the first kind's note, as they read before the searches
+        # for the lists of work not included.
+        "where neither the row's pages nor two `search_set_text` calls for the work's own words",
+        "The two searches mandate 5's fourth kind of note needs run over the whole current set too",
+        "and its note says the documents name no one for it, the first kind of mandate 5's NOTES rule.",
+        "and so may work that sits between two trades where no page of this job gives it to one of them",
+        "Where a page of this job gives the work to one trade, the usual practice of another trade's "
+        "bidders is never a note.",
+        "on concrete work. On a package of thirty rows",
     )),
+    ("agents/scope-manual-reader.md", "takes the two searches of the whole current set"),
+    ("agents/scope-reviewer.md", "So do the two searches"),
+    ("agents/scope-reviewer.md", "nor the two searches"),
+    ("agents/scope-manual-reader.md", "The two searches the NOTES rule's fourth kind"),
     ("agents/scope-reviewer.md", "of the rule's second kind alone"),
     ("agents/scope-manual-reader.md", "rule's three kinds."),
     ("skills/scope-run/SKILL.md", "A find of the rule's three kinds"),
@@ -21163,9 +21310,26 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
     verbs = [line.split(" ", 2)[:2] for line in calls]
     wanted_first = [["questions.json", "list_questions"], ["packages.json", "solicitation_list_packages"],
                     ["general-requirements.json", "solicitation_get_package"],
+                    ["exclusion-names-by.json", "search"], ["exclusion-names-nic.json", "search"],
+                    ["exclusion-retractions-000.json", "search"], ["exclusion-retractions-001.json", "search"],
                     ["leftover-codeNoLocation.json", "index_citations_leftover"]]
-    if code != 0 or verbs[:4] != wanted_first:
-        errors.append(f"the ids call writes {verbs[:4]}, expected {wanted_first}: exit {code}, {err or out!r}")
+    if code != 0 or verbs[:8] != wanted_first:
+        errors.append(f"the ids call writes {verbs[:8]}, expected {wanted_first}: exit {code}, {err or out!r}")
+    # The exclusion calls: the two name searches compact, matching the name's value, and the
+    # removals read in full, 100 a page, at offsets 0 and 100, since a compact removal entry is cut
+    # before `retracted`.
+    wanted_exclusion_args = {
+        "exclusion-names-by.json": {"predicate": "name", "text": " - by ", "limit": 500},
+        "exclusion-names-nic.json": {"predicate": "name", "text": " - Not in Contract", "limit": 500},
+        "exclusion-retractions-000.json": {"predicate": "scopeItemRetraction", "full": True, "limit": 100, "offset": 0},
+        "exclusion-retractions-001.json": {"predicate": "scopeItemRetraction", "full": True, "limit": 100, "offset": 100},
+    }
+    for line in calls:
+        file_name, _verb, args = (line.split(" ", 2) + ["", ""])[:3]
+        if file_name in wanted_exclusion_args:
+            got_args = json.loads(args)
+            if got_args != {"projectId": ids_of["project"], **wanted_exclusion_args[file_name]}:
+                errors.append(f"the ids call writes {file_name} with {got_args}, expected {wanted_exclusion_args[file_name]}")
     named_questions = [line for line in calls if line.startswith("questions-named-")]
     if len(named_questions) != 1 or ids_of["qid"] not in named_questions[0] or ids_of["landed"] in calls_file.read_text(encoding="utf-8"):
         errors.append(f"the ids call does not look up the one Question a note names in one batch, leaving the landed one: {named_questions}")
@@ -21756,6 +21920,27 @@ def check_closing_counts(plugin_path: Path, marketplace_root: Path) -> Result:
     expect("read again", "the list does not end with what to type, an example of every kind it holds",
            could.rstrip().endswith(line) and line in out, could[-700:])
 
+    # R6: an exclusion whose ending names someone with no package is listed once under To look at
+    # and counted once in the short version's figure.
+    flagged = re.search(r"Flagged to look at: ([0-9]+),", out)
+    # The close's own copy of the packages is on file, as the copy agent leaves it: without it no
+    # ending can be judged and nothing is listed.
+    _xe_close_folder(at, [_xe_name("scopeItem:X1-1-1", "Gas meter - by Gas Company", "2026-01-01T10:00:00Z")],
+                     [], [])
+    try:
+        code_x, out_x, err_x = _run_script_main(close, ["write", str(at)])
+    except SystemExit as e:
+        code_x, out_x, err_x = (e.code if isinstance(e.code, int) else 2), "", ""
+    text_x = (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
+    look_x = text_x.split("## To look at", 1)[-1].split("\n## ", 1)[0]
+    flagged_x = re.search(r"Flagged to look at: ([0-9]+),", out_x)
+    expect("exclusions", "an exclusion naming someone with no package is not listed once under To look at and "
+           "counted once in the short version",
+           code_x == 0 and look_x.count("- Exclusions that name someone with no package on this job:") == 1
+           and look_x.count("\u201cGas meter - by Gas Company\u201d") == 1 and text_x.count("Gas meter - by Gas Company") == 1
+           and flagged is not None and flagged_x is not None and int(flagged_x.group(1)) == int(flagged.group(1)) + 1,
+           (code_x, err_x, flagged and flagged.group(0), flagged_x and flagged_x.group(0), look_x[-600:]))
+
     # R5: a review's own checks in plain words, after `report` and bare.
     role = "its report did not say rightly whether it was the package's first review or its second"
     expect("reason", "a first review's `report role` failure is not said in plain words",
@@ -21774,8 +21959,9 @@ def check_closing_counts(plugin_path: Path, marketplace_root: Path) -> Result:
         "render that failed or was not read, a cut-off report, a renamed latest report and a corner not read from its "
         "picture among them; each skipped entry's name matching exactly one line of lead_pass.py skipped, a first and "
         "a second review, two manual parts of one package and two files' repeated notes among them, and the line to "
-        "type naming every kind; a review's role check said plainly after `report` and bare; bound: an invented "
-        "folder, not a live run's"
+        "type naming every kind; a review's role check said plainly after `report` and bare; an exclusion naming "
+        "someone with no package listed once under To look at and counted once in the short version; bound: an "
+        "invented folder, not a live run's"
     )
     if errors:
         detail += " | " + "; ".join(errors)
@@ -23040,7 +23226,7 @@ def _slim_manual_report(unit: str, spans: list[str], section_lines: list[str] | 
     labels = (
         "unit", "harvested", "notes read", "searches", "terms too general", "pages opened", "created",
         "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
-        "questions replied ids", "questions linked", "questions alone", "sent", "trades",
+        "questions replied ids", "questions linked", "questions alone", "sent", "trades", "exclusions",
         "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
         "compared", "general notes compared", "spans read", "section lines", "context pages", "carried",
         "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed",
@@ -26900,15 +27086,186 @@ _EXCLUSION_PINS: tuple[tuple[str, str], ...] = (
 )
 
 
+# An exclusion row's ending is one carrier from a fixed list, and an exclusion that names a package
+# has the row that carries its work on that package, found or created in the same batch. The run of
+# 2026-12-01 left about 15 exclusions naming a package that held no row for the work, all written
+# by sheet readers and manual parts, and 9 endings off the list: a utility or a provider by name,
+# `and others`, and `Utility or Owner` off a standard line. Each phrase taken out and each old one
+# put back is refused; the old sentence of the text style's standard lines item is held absent too.
+_EXCLUSION_ONE_CARRIER_READER_PINS = (
+    "`Utility` where the paper names a utility company or a service provider, whatever words it "
+    "uses, and never the company's name (\"Gas meter - by Utility\"); `Owner` where it names the "
+    "owner and a utility as either one, since the owner settles which;",
+    "No other ending is written.",
+    "Where the paper gives the work to several packages, write one exclusion row for each of them, "
+    "each ending with that one package's name, and each with its own row that carries the work, as "
+    "below.",
+    "Where the paper gives the work to one of two or more packages without saying which (\"by "
+    "Plumbing or HVAC\"), it is no exclusion: it is an ordinary row on the trade most likely to carry "
+    "it, as above, and its note, where mandate 5's NOTES rule passes it, is the second kind where two "
+    "places each give it to a trade, and otherwise the fourth.",
+    "An exclusion row that ends with a package's name never goes alone: the work it leaves out is an "
+    "ordinary row on that package.",
+    "Among the hits of the search below, a live row on a trade that package covers, outside its "
+    "Exclusions section, that carries the work, judged by the work and never by the name's words, is "
+    "that row: cite your page on it.",
+    "Where none does, create it, cited to the page and box the exclusion row cites, under the heading "
+    "the work takes there, on the trade this mandate gives the work where that package covers that "
+    "trade, and otherwise on that package's `tradeCode`; on `01 11 13` it is a home row under the one "
+    "of the seven headings that fits, `Miscellaneous` where none does.",
+    "Where the paper gives the work to several packages, each takes its own row of the work's one "
+    "name: the first create of that name in a batch goes with no `repeatsScopeItem`, and each later "
+    "one names the first, as case (b) of mandate 1 does.",
+    "The batch that creates the exclusion row holds that row's create or your citation on the row "
+    "that already carries the work, and never neither.",
+    "Where the door refuses that batch because the project already carries the carrying row's name, "
+    "and a row it names sits on that package, that row carries the work: take your create out, cite "
+    "your page on that row, point at that row each `repeatsScopeItem` that named the create you took "
+    "out, and no other, and send the batch again.",
+    "Where every row it names sits on other packages, that package still needs a row of its own: add "
+    "to the create one `repeatsScopeItem` naming one live row the refusal names, as case (c) of "
+    "mandate 1 does, and send the batch again.",
+    "Where the ending names a trade no package covers, that row goes on that catalog trade.",
+    "An exclusion row ending with `Owner`, `Tenant` or `Utility`, or outside the contract, has no "
+    "such row.",
+    "and the row that carries an exclusion row's work on the package that exclusion names, mandate 4, "
+    "which no row of the same work on another package stands in for;",
+    "Hold a batch's own rows against each other by this test too, its exceptions above among them:",
+    "There are two exceptions. A row that carries an exclusion row's work on the package that "
+    "exclusion names is recovered as mandate 4 says.",
+    "and the create it refused is neither an exclusion row nor a row that carries one's work, which "
+    "mandate 1's two exceptions settle,",
+    "Where a `held:` line names a row, read the rows under your prefix with "
+    "`list_scope_items(projectId, subjectPrefix: <your `New items:` prefix>, namesOnly: true, "
+    "tallies: false)`, paged with `offset: nextOffset` to its end, once, before your first write.",
+    "Each exclusion row it returns whose name ends with a package's or a trade's name is yours to "
+    "settle as mandate 4 settles a new one: find or create the row that carries its work, cite your "
+    "page on it, and name the two on your `exclusions:` line.",
+    "as `<its subject> | carried on <the subject of the row that carries its work>, created` where "
+    "that row is under your prefix, `, cited` where it stood before and you cited your page on it, or "
+    "`<its subject> | taken off` where you took it off;",
+)
+_EXCLUSION_LINE_PINS = (
+    "`exclusions:` names every exclusion row under your prefix that ends with a package's or a "
+    "trade's name, an earlier read's among them, and the row that carries its work.",
+    "An exclusion row ending ` - by Owner`, ` - by Tenant`, ` - by Utility`, ` - Not in Contract` or "
+    "` - by Separate Contract` is not named, and neither is one taken off the list, by you or by an "
+    "earlier read.",
+)
+_EXCLUSION_ONE_CARRIER_PINS: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS
+      for phrase in _EXCLUSION_ONE_CARRIER_READER_PINS + _EXCLUSION_LINE_PINS),
+    *(("agents/scope-manual-reader.md", phrase) for phrase in _EXCLUSION_LINE_PINS),
+    ("agents/scope-manual-reader.md", "Where a `held:` line names a row, read the rows under your "
+     "prefix with `list_scope_items(projectId, subjectPrefix: \"scopeItem:<unit id>-\", namesOnly: "
+     "true, tallies: false)`, paged with `offset: nextOffset` to its end, once, before your first "
+     "write."),
+    ("agents/scope-manual-reader.md", "Each exclusion row it returns whose name ends with a package's "
+     "or a trade's name is yours to settle as reader mandate 4 settles a new one: find or create the "
+     "row that carries its work, cite your manual page on it, and name the two on your `exclusions:` "
+     "line."),
+    ("agents/scope-manual-reader.md", "`, cited` where it stood before and you cited your manual page "
+     "on it, or `<its subject> | taken off` where you took it off;"),
+    ("agents/scope-reviewer.md", "An ending of `Owner`, `Tenant`, `Utility`, `Others`, `Not in "
+     "Contract` or `Separate Contract` is left as it is."),
+    ("agents/scope-reviewer.md", "An ending that names a utility company or a service provider in "
+     "other words is written over to ` - by Utility` the same way, and one that names the owner and a "
+     "utility as either one to ` - by Owner`."),
+    ("agents/scope-reviewer.md", "An ending that names several carriers is left as it is and named on "
+     "your `door-owned suggestions:` line as `<the row's full subject>, one exclusion row for each of: "
+     "<the carriers>`, so the closing report puts the split to the estimator."),
+    ("agents/scope-reviewer.md", "and a row that carries an exclusion row's work on the package that "
+     "exclusion names, whose refusal reader mandate 4 settles,"),
+    ("agents/scope-standard-lines.md", "write each printed exclusion row whose ending names a trade "
+     "the condition holds for, or the package of such a trade, on the package its line prints, and "
+     "none whose ending names a trade it does not hold for."),
+    ("skills/project-record/SKILL.md", "`Utility` where they name a utility company or a service "
+     "provider, never the company's name; `Owner` where they name the owner and a utility as either "
+     "one;"),
+    ("skills/project-record/SKILL.md", "Where several packages carry the work, write one exclusion row "
+     "for each, each ending with that one package's name and each with its row that carries the "
+     "work."),
+    ("skills/project-record/SKILL.md", "Where the drawings or the manual give the work to one of two "
+     "packages without saying which, it is no exclusion: it is an ordinary row on the trade most "
+     "likely to carry it, and its note is the person's own, as the rule on notes above says."),
+    ("skills/project-record/SKILL.md", "Where the ending names a package and no live row on it carries "
+     "the work, judged by the work, create that row in the same batch, cited to the same page, on the "
+     "trade that does the work where that package covers it and otherwise on that package's "
+     "`tradeCode`; on the general requirements package it goes under the heading that fits."),
+    ("skills/project-record/SKILL.md", "Where several packages carry the work, each takes its row of "
+     "the one name, and each later create of that name in the batch names the first with "
+     "`repeatsScopeItem`."),
+    ("skills/project-record/SKILL.md", "Where the record refuses the batch because the project carries "
+     "that row's name, and a row it names sits on that package, that row carries the work: take your "
+     "create out, cite on that row, point at that row each `repeatsScopeItem` that named the create "
+     "you took out, and no other, and send the batch again."),
+    ("skills/project-record/SKILL.md", "Where every row it names sits on other packages, add to the "
+     "create one `repeatsScopeItem` naming one live row the refusal names, and send the batch "
+     "again."),
+    ("skills/scope-run/SKILL.md", "package, the owner, a tenant, a utility or a named trade, is an "
+     "exclusion row"),
+    ("skills/scope-run/SKILL.md", "and the row that carries an exclusion's work on the package it "
+     "names, which takes a `repeatsScopeItem` where only other packages carry that name, as the "
+     "reader's mandate 1 says."),
+    ("skills/scope-run/SKILL.md", "exclusions: <each exclusion row under the unit's prefix whose name "
+     "ends with a package's or a trade's name"),
+)
+_EXCLUSION_RETIRED: tuple[tuple[str, str], ...] = (
+    *((reader, phrase) for reader in _NOTE_READERS for phrase in (
+        "a tenant, or a trade or contractor the paper names",
+        "by the owner or a tenant, by a trade or contractor it names",
+        "(\"Appliances - by Owner\"); and where the paper says",
+        "The whole name stays within the door's 80 characters: shorten the work's words, never the "
+        "ending, and where several carriers do not fit, name the first and `and others` "
+        "(\"Firestopping at own penetrations - by Plumbing and others\").",
+        "name the first and `and others`",
+        "on the catalog trade of the firm the paper names, under the heading it takes there: where no "
+        "live row carries it, create that row in the same batch, before the exclusion row",
+        "Work the paper gives to the owner or a tenant, or puts outside the contract, has no such row.",
+        "The one exception is an exclusion row",
+    )),
+    ("skills/project-record/SKILL.md", "`Tenant` where the drawings or the manual name one; and where "
+     "they put it outside the contract"),
+    ("skills/project-record/SKILL.md", "never the ending, and where several carriers do not fit, name "
+     "the first and `and others`."),
+    ("skills/scope-run/SKILL.md", "package, the owner, a tenant or a named trade, is an exclusion row"),
+    ("agents/scope-standard-lines.md", "write the exclusion rows where it holds for any of them, and "
+     "end each name with only the packages for whose trades it holds."),
+    ("agents/scope-reviewer.md", "An ending of `Owner`, `Tenant`, `Others`, `Not in Contract`, or of "
+     "several carriers, is left as it is."),
+)
+# The text style's standard lines item, as it read when an ending joined several carriers.
+_EXCLUSION_DOCS_RETIRED = (
+    "its name ending with the writers' package names, the trade titles where no package writes it, "
+    "or the owner's words, within 80 characters, and past 80 an ending of several carriers names the "
+    "first and `and others` while one carrier is printed whole for the review to shorten the work's "
+    "words;"
+)
+
+
 def check_exclusion_carried(plugin_path: Path, marketplace_root: Path) -> Result:
-    return _pinned_text_check(
-        "exclusion-carried", plugin_path, _EXCLUSION_PINS, (),
+    result = _pinned_text_check(
+        "exclusion-carried", plugin_path, _EXCLUSION_PINS + _EXCLUSION_ONE_CARRIER_PINS, _EXCLUSION_RETIRED,
         "both readers end an exclusion naming a division, section or discipline with the package "
         "that covers it and one naming the general contractor with the general requirements "
         "package; the review creates the carrying row each exclusion naming its package lacks, "
         "cited to that row's page, and gives an exclusion ending with its own package its row "
-        "before retiring it",
+        "before retiring it; an ending is one carrier, `Owner` for the owner or a utility either one "
+        "and `Utility` for a utility, one exclusion row for each package the paper gives the work to, "
+        "each with its row that carries the work found or created in its batch, a refused batch "
+        "recovered by the package the refusal names, a later read settling its earlier exclusions, "
+        "and each named on the report's `exclusions:` line; work given to one of two packages is no "
+        "exclusion; the review writes a utility ending over and names a joined ending for a split; "
+        "the standard lines unit writes each carrier's row its condition holds for",
     )
+    docs = marketplace_root / "docs" / "plugin-text-style.md"
+    docs_text = _collapsed(docs.read_text(encoding="utf-8")) if docs.is_file() else ""
+    put_back = _collapsed(docs_text + " " + _EXCLUSION_DOCS_RETIRED)
+    if not docs_text or _EXCLUSION_DOCS_RETIRED in docs_text or _EXCLUSION_DOCS_RETIRED not in put_back:
+        return Result(result.name, False, detail=result.detail + " | docs/plugin-text-style.md still reads "
+                      "the standard lines item's old ending of several carriers, or is not found")
+    return Result(result.name, result.passed, detail=result.detail + "; the text style's old ending of "
+                  "several carriers held absent, and refused put back")
 
 
 # --------------------------------------------------------------------------- #
@@ -31477,6 +31834,37 @@ def _repair_stdin_errors(scripts: Path, root: Path) -> tuple[list[str], int]:
     return errors, 3
 
 
+def _repair_exclusions_line_errors(report_mod) -> tuple[list[str], int]:
+    """T12: the `exclusions:` line on a sheet's, a window 1 unit's and a manual part's report."""
+    errors: list[str] = []
+    cases = 0
+    entry = "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created"
+    for kind in ("sheet", "vocabulary", "manual"):
+        labels = report_mod.LABELS[kind]
+        whole = _filled_report(kind, "P1-1", labels)
+        left_out = "".join(line + "\n" for line in whole.splitlines() if not line.startswith("exclusions:"))
+        for label, text, want in (
+            # A report from before the line existed is read as it always was: a wording note, never
+            # a report that is not whole. The `exclusions` mode holds the rows it leaves unnamed.
+            ("a report without the line", left_out, "wording"),
+            ("`none`", whole, "ok"),
+            ("an entry in its shape", _filled_report(kind, "P1-1", labels, exclusions=entry), "ok"),
+            ("an entry out of its shape", _filled_report(kind, "P1-1", labels,
+                                                          exclusions="scopeItem:P1-1-1 carried by scopeItem:P1-1-2"), "strict"),
+            ("the same entry twice", _filled_report(kind, "P1-1", labels, exclusions=f"{entry}\n{entry}"), "wording"),
+            ("`none` followed by words holding a subject", _filled_report(
+                kind, "P1-1", labels, exclusions=f"none, except {entry}"), "strict"),
+        ):
+            cases += 1
+            read = report_mod.findings(text, kind)
+            got = ("broken" if read["broken"] else "strict" if read["strict"] else
+                   "wording" if any(check == "exclusions" for check, _v in read["wording"]) else "ok")
+            if got != want or (got == "broken" and "exclusions" not in read["broken"][0]) or (
+                    got == "strict" and not all(m.startswith("exclusions ") for m in read["strict"])):
+                errors.append(f"T12 {kind}, {label}: read as {got}, not {want}: {read['broken'] + read['strict']}")
+    return errors, cases
+
+
 def check_report_check_repair(plugin_path: Path, marketplace_root: Path) -> Result:
     name = "report-check-repair"
     scripts = plugin_path / "scripts"
@@ -31495,6 +31883,7 @@ def check_report_check_repair(plugin_path: Path, marketplace_root: Path) -> Resu
         ("T3 T6 T7", lambda: _repair_figures_errors(report_mod)),
         ("T9", lambda: _repair_later_readers_errors(plugin_path, root)),
         ("T11", lambda: _repair_stdin_errors(scripts, root)),
+        ("T12", lambda: _repair_exclusions_line_errors(report_mod)),
     )
     for arm, run in arms:
         try:
@@ -31518,7 +31907,311 @@ def check_report_check_repair(plugin_path: Path, marketplace_root: Path) -> Resu
               f"four other wordings printed in the closing report's shape and named there, with two general notes "
               f"not reached (T8, T5); the pass summary's none and manual_notes' wrapped section line (T9); input "
               f"starting after 300 ms and after 1.2 seconds, and input larger than a pipe holds, read whole (T11); "
-              f"bound: invented input, not a live run's readers")
+              f"the `exclusions:` line on a sheet's, a window 1 unit's and a manual part's report: left out, a "
+              f"wording note, so a report from before the line is read as before; an entry out of shape a mismatch; an entry twice a wording note; `none` with "
+              f"a subject after it read as entries (T12); bound: invented input, not a live run's readers")
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: an exclusion row's carrying row, named on the report and held to the record
+# --------------------------------------------------------------------------- #
+#
+# The run of 2026-12-01 left about 15 exclusions naming a package that held no row for the work,
+# all written by sheet readers and manual parts, though the rule to write that row had stood since
+# an earlier version. So a sheet, a window 1 unit and a manual part name on `exclusions:` each
+# exclusion row under their prefix whose ending names a package or a trade, with the row that
+# carries its work, and the runner holds that line to the record with `unit_report.py exclusions`,
+# sending the read back where a row is left unnamed or a carrier is not a live ordinary row with a
+# trade. The closing report lists every exclusion whose ending names someone with no package on
+# the job, off the record's names at the close. Honest bound: the mode proves each named carrier is
+# a live row with a trade and no exclusion ending, under the prefix or on the record; it does not
+# prove the carrier sits on the named package or carries the same work, which the next scope run
+# test checks by hand.
+
+_XE_RUNNER = "agents/scope-round-runner.md"
+_XE_RUNNER_PINS: tuple[tuple[str, str], ...] = (
+    (_XE_RUNNER, "**Exclusions, on a window 1 unit, a sheet and a manual part.**"),
+    (_XE_RUNNER, "sh '<scripts path>/run.sh' unit_report.py exclusions <<'EOF'"),
+    (_XE_RUNNER, "make one `verify_unit(projectId, subjectPrefix: \"<that subject>\", sheets: [])` and keep "
+     "the row of that subject exactly"),
+    (_XE_RUNNER, "Exit 3 prints one line per mismatch, `exclusions <value>`: each is a mismatch of this read "
+     "under the check name `exclusions`, and the unit is read again as step 2 counts its reads."),
+    (_XE_RUNNER, "`field updates`, `headings`, `rows ordered`, `exclusions`), or the"),
+)
+_XE_EXCLUSION = "scopeItem:P1-1-1 | Heat trace power - by Plumbing | 26 00 00"
+_XE_CARRIER = "scopeItem:P1-1-2 | Heat trace power | 22 00 00"
+_XE_NAMED = "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created"
+# Each case: (id, what it holds, the exclusions line, the subjects, the cited rows, the exit, a line
+# the output carries, and a wording line it carries, or "").
+_XE_CASES: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...], int, str, str], ...] = (
+    ("X1", "an exclusion naming a package left unnamed, as after an ordinary row renamed into one",
+     "none", (_XE_EXCLUSION, _XE_CARRIER), (), 3, "exclusions scopeItem:P1-1-1 ends with Plumbing and is not named", ""),
+    ("X2", "a package name holding parentheses read as the party",
+     "none", ("scopeItem:P1-1-1 | Duct insulation - by Mechanical (HVAC) | 22 00 00",), (), 3,
+     "exclusions scopeItem:P1-1-1 ends with Mechanical (HVAC) and is not named", ""),
+    ("X3", "the supplied and installed forms are no exclusion",
+     "none", ("scopeItem:P1-1-1 | Install lockers (supplied by Specialties) | 06 10 00",
+              "scopeItem:P1-1-2 | Supply lockers (installed by Rough Carpentry) | 10 51 00",
+              "scopeItem:P1-1-3 | Supply lockers - by Owner (installed by Electrical) | 10 51 00",
+              "scopeItem:P1-1-4 | Chase wall - 6 inch studs, rating not given | 09 21 16",
+              "scopeItem:P1-1-5 | Supply fans - by Owner (installed by Mechanical (HVAC)) | 23 00 00",
+              "scopeItem:P1-1-6 | Install fans (supplied by Mechanical (HVAC)) | 26 00 00"), (), 0, "exclusions whole", ""),
+    ("X4", "every fixed ending, in any case, needs no entry",
+     "none", ("scopeItem:P1-1-1 | Appliances - by Owner | 11 30 00", "scopeItem:P1-1-2 | Ranges - by owner | 11 30 00",
+              "scopeItem:P1-1-3 | Fit out - by Tenant | 09 21 16", "scopeItem:P1-1-4 | Gas meter - by Utility | 22 00 00",
+              "scopeItem:P1-1-5 | Kiosk - by Separate Contract | 10 00 00",
+              "scopeItem:P1-1-6 | Signage - Not in Contract | 10 14 00",
+              "scopeItem:P1-1-7 | Unit A - by area - by Tenant | 09 21 16"), (), 0, "exclusions whole", ""),
+    ("X5", "a created carrier invented under the same prefix",
+     "scopeItem:P1-1-1 | carried on scopeItem:P1-1-9, created", (_XE_EXCLUSION, _XE_CARRIER), (), 3,
+     "exclusions scopeItem:P1-1-9, named as created for scopeItem:P1-1-1, is not a row under the unit's prefix", ""),
+    ("X6", "an entry's own subject invented under the same prefix",
+     f"{_XE_NAMED}\nscopeItem:P1-1-8 | carried on scopeItem:P1-1-2, created", (_XE_EXCLUSION, _XE_CARRIER), (), 3,
+     "exclusions scopeItem:P1-1-8 is named and is not a row under the unit's prefix", ""),
+    ("X7", "an entry naming an ordinary row as the exclusion",
+     "scopeItem:P1-1-2 | carried on scopeItem:P1-1-1, created", (_XE_EXCLUSION, _XE_CARRIER), (), 3,
+     "exclusions scopeItem:P1-1-2 is named, and its name 'Heat trace power' has no exclusion ending", ""),
+    ("X8", "a cited carrier another unit created a moment before",
+     "scopeItem:P1-1-1 | carried on scopeItem:Q2-1-4, cited", (_XE_EXCLUSION,),
+     ("scopeItem:Q2-1-4 | Heat trace power | 22 00 00",), 0, "exclusions whole", ""),
+    ("X9", "a cited carrier not on the record",
+     "scopeItem:P1-1-1 | carried on scopeItem:Q2-1-4, cited", (_XE_EXCLUSION,), ("scopeItem:Q2-1-4 | not on the record",),
+     3, "exclusions scopeItem:Q2-1-4, named as cited for scopeItem:P1-1-1, is not on the record", ""),
+    ("X10", "a cited carrier the runner did not give",
+     "scopeItem:P1-1-1 | carried on scopeItem:Q2-1-4, cited", (_XE_EXCLUSION,), (), 1,
+     "unit_report: the cited row scopeItem:Q2-1-4 is not on stdin", ""),
+    ("X11", "a carrier that is itself an exclusion row, a package ending",
+     "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created",
+     (_XE_EXCLUSION, "scopeItem:P1-1-2 | Heat trace power - by Masonry | 22 00 00"), (), 3,
+     "exclusions scopeItem:P1-1-2, named as carrying scopeItem:P1-1-1, is itself an exclusion row", ""),
+    ("X11b", "a carrier that is itself an exclusion row, a fixed ending",
+     "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created",
+     (_XE_EXCLUSION, "scopeItem:P1-1-2 | Heat trace power - by Owner | 22 00 00"), (), 3,
+     "exclusions scopeItem:P1-1-2, named as carrying scopeItem:P1-1-1, is itself an exclusion row", ""),
+    ("X12", "a carrier off the list",
+     "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created",
+     (_XE_EXCLUSION, "scopeItem:P1-1-2 | Heat trace power | none"), (), 3,
+     "exclusions scopeItem:P1-1-2, named as carrying scopeItem:P1-1-1, is off the list or has no trade", ""),
+    ("X13", "an earlier read's exclusion and its created carrier, both under the prefix",
+     _XE_NAMED, (_XE_EXCLUSION, _XE_CARRIER, "scopeItem:P1-1-3 | Pipe insulation | 22 00 00"), (), 0,
+     "exclusions whole", ""),
+    ("X14", "a stale entry whose row now ends with a fixed ending and whose carrier is gone",
+     "scopeItem:P1-1-1 | carried on scopeItem:Q2-1-4, cited", ("scopeItem:P1-1-1 | Gas meter - by Utility | 22 00 00",),
+     ("scopeItem:Q2-1-4 | not on the record",), 0, "exclusions whole",
+     "wording exclusions: scopeItem:P1-1-1 is named, and it now ends with a fixed ending or is off the list"),
+    ("X15", "an exclusion taken off earlier, left unnamed",
+     "none", ("scopeItem:P1-1-1 | Heat trace power - by Plumbing | none",), (), 0, "exclusions whole", ""),
+    ("X16", "taken off, on a row off the list",
+     "scopeItem:P1-1-1 | taken off", ("scopeItem:P1-1-1 | Heat trace power - by Plumbing | none",), (), 0,
+     "exclusions whole", ""),
+    ("X16b", "taken off, on a live row that needs an entry",
+     "scopeItem:P1-1-1 | taken off", (_XE_EXCLUSION, _XE_CARRIER), (), 3,
+     "exclusions scopeItem:P1-1-1 ends with Plumbing and is not named",
+     "wording exclusions: scopeItem:P1-1-1 is named taken off, and it is on the list with trade 26 00 00"),
+    ("X17", "a name holding ` | `, read whole",
+     "scopeItem:P1-1-1 | carried on scopeItem:P1-1-2, created",
+     ("scopeItem:P1-1-1 | Shelf | bracket supply - by Plumbing | 06 10 00", "scopeItem:P1-1-2 | Shelf | bracket supply | 22 00 00"),
+     (), 0, "exclusions whole", ""),
+    ("X18", "`none` while a row needs an entry",
+     "none", (_XE_EXCLUSION, _XE_CARRIER), (), 3, "exclusions scopeItem:P1-1-1 ends with Plumbing and is not named", ""),
+    ("X19", "the entry in its shape, written as a list item in backticks",
+     f"- `{_XE_NAMED}`", (_XE_EXCLUSION, _XE_CARRIER), (), 0, "exclusions whole", ""),
+    ("X20", "the same entry twice",
+     f"{_XE_NAMED}\n{_XE_NAMED}", (_XE_EXCLUSION, _XE_CARRIER), (), 0, "exclusions whole",
+     f"wording exclusions: {_XE_NAMED}, given twice"),
+)
+
+
+def _xe_stdin(line: str, subjects: tuple[str, ...], cited: tuple[str, ...]) -> str:
+    return ("exclusions: " + line + "\nsubjects:\n" + "".join(f"{s}\n" for s in subjects)
+            + "cited:\n" + "".join(f"{c}\n" for c in cited))
+
+
+def _xe_mode_errors(script: Path) -> list[str]:
+    errors: list[str] = []
+    for case, what, line, subjects, cited, want_code, want_line, want_wording in _XE_CASES:
+        code, out, err = _codes_run(script, ["exclusions"], _xe_stdin(line, subjects, cited))
+        said = (out + "\n" + err).splitlines()
+        if code != want_code or want_line not in said or (want_wording and not any(
+                s.startswith(want_wording) for s in said)) or (not want_wording and any(s.startswith("wording") for s in said)):
+            errors.append(f"{case} ({what}): exit {code}, {said[:4]}, and the case wants exit {want_code} with "
+                          f"{want_line!r}" + (f" and {want_wording!r}" if want_wording else " and no wording line"))
+    # A report with no `exclusions:` line, as one from before the line existed: the mode reads it
+    # as naming none, so an exclusion row under the prefix is not named, and with none it is whole.
+    for what, subjects, want_code, want_line in (
+        ("no line, and a row that needs an entry", (_XE_EXCLUSION, _XE_CARRIER), 3,
+         "exclusions scopeItem:P1-1-1 ends with Plumbing and is not named"),
+        ("no line, and no exclusion row", (_XE_CARRIER,), 0, "exclusions whole"),
+    ):
+        stdin = "subjects:\n" + "".join(f"{s}\n" for s in subjects) + "cited:\n"
+        code, out, err = _codes_run(script, ["exclusions"], stdin)
+        if code != want_code or want_line not in (out + "\n" + err).splitlines():
+            errors.append(f"{what}: exit {code}, {(out + err)[:200]!r}, and the case wants exit {want_code} with {want_line!r}")
+    return errors
+
+
+def _xe_chain_errors(scripts: Path, root: Path) -> list[str]:
+    """A read whose report leaves out an exclusion fails the mode, the failure reaches read 2's owed file,
+    and read 2's report naming the entry passes the report check against that file and the mode."""
+    errors: list[str] = []
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    at = root / "chain"
+    (at / "reports").mkdir(parents=True)
+    (at / "ledger.md").write_text("dispatch 2 P1 P1-1 sheets A-1.01 purpose an invented plan sheet\n", encoding="utf-8")
+    subjects = (_XE_EXCLUSION, _XE_CARRIER)
+    code, out, _err = _codes_run(scripts / "unit_report.py", ["exclusions"], _xe_stdin("none", subjects, ()))
+    mismatches = [line for line in out.splitlines() if line.startswith("exclusions ")]
+    if code != 3 or len(mismatches) != 1:
+        return [f"chain: read 1's report leaving the exclusion out does not fail the mode once: exit {code}, {out!r}"]
+    batch = ("verified 2 P1 P1-1 created 2 items 2 updated 0 questions 0 replied 0 sent 3 landed 3 conflicts 0 "
+             "result mismatch\n" + f"note 2 P1 P1-1 deviation A-1.01 {mismatches[0]}, read 1\n"
+             "dispatch 2 P1 P1-1 sheets A-1.01 purpose an invented plan sheet\n")
+    code, out, err = _codes_run(scripts / "ledger.py", ["append", str(at / "ledger.md")], batch)
+    if code != 0:
+        return [f"chain: the runner's note does not append through ledger.py: exit {code}, {err or out!r}"]
+    code, out, err = _codes_run(scripts / "unit_report.py", ["owed", str(at), "2", "P1-1", "--read", "2"],
+                                "scopeItem:P1-1-1\nscopeItem:P1-1-2\n")
+    owed_path = at / "owed" / "P1-1.read-2.md"
+    owed_text = owed_path.read_text(encoding="utf-8") if owed_path.is_file() else ""
+    wanted = f"check read 1 failed: A-1.01 {mismatches[0]}, read 1"
+    if code != 0 or wanted not in owed_text.splitlines():
+        errors.append(f"chain: read 2's owed file does not carry {wanted!r}: exit {code}, {owed_text!r}")
+    report = at / "reports" / "P1-1.md"
+    report.write_text(_filled_report("sheet", "P1-1", report_mod.LABELS["sheet"], exclusions=_XE_NAMED), encoding="utf-8")
+    code, out, err = _codes_run(scripts / "unit_report.py", ["check", "--kind", "sheet", "--report", str(report),
+                                                              "--owed", str(owed_path)], "")
+    if code != 0 or "report whole" not in out.splitlines():
+        errors.append(f"chain: read 2's report naming the entry does not pass the check against its owed file: "
+                      f"exit {code}, {out or err!r}")
+    code, out, _err = _codes_run(scripts / "unit_report.py", ["exclusions"], _xe_stdin(_XE_NAMED, subjects, ()))
+    if code != 0 or out.splitlines() != ["exclusions whole"]:
+        errors.append(f"chain: read 2's report naming the entry does not pass the mode: exit {code}, {out!r}")
+    return errors
+
+
+def _xe_close_folder(at: Path, names_by: list[dict], names_nic: list[dict], removals: list[dict], *,
+                     counts: tuple[int | None, int | None, int | None] = (None, None, None),
+                     packages: tuple[str, ...] | None = ("Plumbing and Gas", "Mechanical (HVAC)", "Electrical")) -> Path:
+    close = at / "plan" / "close"
+    close.mkdir(parents=True, exist_ok=True)
+
+    def answer(entries: list[dict], count: int | None, offset: int = 0, limit: int = 500, full: bool = False) -> str:
+        return json.dumps({"count": len(entries) if count is None else count, "returned": len(entries),
+                           "offset": offset, "limit": limit, "truncated": False, "full": full, "entries": entries})
+
+    if packages is not None:
+        (close / "packages.json").write_text(json.dumps({"packages": [
+            {"id": f"pkg-{n}", "name": name, "tradeCode": f"2{n} 00 00"} for n, name in enumerate(packages)]}),
+            encoding="utf-8")
+    (close / "exclusion-names-by.json").write_text(answer(names_by, counts[0]), encoding="utf-8")
+    (close / "exclusion-names-nic.json").write_text(answer(names_nic, counts[1]), encoding="utf-8")
+    (close / "exclusion-retractions-000.json").write_text(answer(removals[:100], counts[2], 0, 100, True), encoding="utf-8")
+    (close / "exclusion-retractions-001.json").write_text(answer(removals[100:], counts[2], 100, 100, True), encoding="utf-8")
+    return at
+
+
+def _xe_name(subject: str, name: str, at: str, *, cut: bool = False) -> dict:
+    return {"subject": subject, "assertedAt": at, "supersedesId": None, "valuePreview": name, "valueTruncated": cut}
+
+
+def _xe_removal(subject: str, retracted: bool, at: str) -> dict:
+    return {"subject": subject, "predicate": "scopeItemRetraction", "assertedAt": at, "supersedesId": None,
+            "value": {"basis": "an invented basis", "reason": "an invented reason", "retracted": retracted}}
+
+
+def _xe_close_errors(close_mod, root: Path) -> list[str]:
+    errors: list[str] = []
+    a = "scopeItem:P1-1-1"
+    off = _xe_name(a, "Gas meter - by Gas Company", "2026-01-01T10:00:00Z")
+    cases = (
+        ("an off-list ending", [off], [], [], {}, ["Gas meter - by Gas Company"], False),
+        ("an off-list ending written over with ` - by Utility`",
+         [off, _xe_name(a, "Gas meter - by Utility", "2026-01-01T11:00:00Z")], [], [], {}, [], False),
+        ("an ending renamed from a package to a utility company in other words",
+         [_xe_name(a, "Heat trace power - by Electrical", "2026-01-01T10:00:00Z"),
+          _xe_name(a, "Heat trace power - by Utility Company", "2026-01-01T11:00:00Z")], [], [], {},
+         ["Heat trace power - by Utility Company"], False),
+        ("an off-list ending renamed to ` - Not in Contract`",
+         [off], [_xe_name(a, "Gas meter - Not in Contract", "2026-01-01T11:00:00Z")], [], {}, [], False),
+        ("package names holding `and` and parentheses",
+         [_xe_name(a, "Gas piping - by Plumbing and Gas", "2026-01-01T10:00:00Z"),
+          _xe_name("scopeItem:P1-1-2", "Duct insulation - by Mechanical (HVAC)", "2026-01-01T10:00:00Z")],
+         [], [], {}, [], False),
+        ("a row taken off", [off], [], [_xe_removal(a, True, "2026-01-01T12:00:00Z")], {}, [], False),
+        ("a row taken off and then put back", [off], [],
+         [_xe_removal(a, True, "2026-01-01T12:00:00Z"), _xe_removal(a, False, "2026-01-01T13:00:00Z")], {},
+         ["Gas meter - by Gas Company"], False),
+        ("a name search answer counting more than it holds", [off], [], [], {"counts": (2, None, None)},
+         ["Gas meter - by Gas Company"], True),
+        ("removals past both pages", [off], [], [_xe_removal(a, False, "2026-01-01T12:00:00Z")],
+         {"counts": (None, None, 201)}, ["Gas meter - by Gas Company"], True),
+        ("a name cut short", [_xe_name(a, "Gas meter - by Gas Comp", "2026-01-01T10:00:00Z", cut=True)], [], [], {},
+         [], True),
+        # With no copy of the packages at the close, no ending can be judged: nothing is listed,
+        # where every package ending would otherwise read as naming no package.
+        ("no packages on file at the close",
+         [off, _xe_name("scopeItem:P1-1-2", "Duct insulation - by Mechanical (HVAC)", "2026-01-01T10:00:00Z")],
+         [], [], {"packages": None}, [], True),
+    )
+    for n, (label, by, nic, removals, extra, want, cut) in enumerate(cases):
+        at = _xe_close_folder(root / "close" / str(n), by, nic, removals, **extra)
+        got = close_mod.exclusion_endings(at)
+        if got != (want, cut):
+            errors.append(f"close list, {label}: {got}, and the case wants {(want, cut)}")
+    return errors
+
+
+def check_exclusion_entries(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "exclusion-entries"
+    scripts = plugin_path / "scripts"
+    errors: list[str] = []
+    for label, phrase in _XE_RUNNER_PINS:
+        if phrase not in _collapsed((plugin_path / label).read_text(encoding="utf-8")):
+            errors.append(f"{label} does not read {phrase!r}")
+    root = Path(__file__).parent / ".test-results" / "exclusion-entries"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    try:
+        close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the closing report script: {e}")
+    errors += _xe_mode_errors(scripts / "unit_report.py")
+    try:
+        errors += _xe_chain_errors(scripts, root)
+    except Exception as e:
+        errors.append(f"chain raised {type(e).__name__}: {e}")
+    reasons = dict(close_mod.REASONS)
+    if reasons.get("exclusions") != "an exclusion item it wrote was not named in its report with the item that carries the work":
+        errors.append(f"the closing report's reason for `exclusions` is {reasons.get('exclusions')!r}")
+    if close_mod.MISSING.get("exclusions") != ("An item for the work an exclusion leaves out may be missing from the "
+                                               "package the exclusion names."):
+        errors.append(f"the closing report's may-be-missing sentence for `exclusions` is {close_mod.MISSING.get('exclusions')!r}")
+    parts = close_mod._check_parts("A-101 exclusions scopeItem:x-1 ends with Service Provider and is not named", "A-101")
+    if parts != ("exclusions", "scopeItem:x-1 ends with Service Provider and is not named"):
+        errors.append(f"the closing report reads a runner's `exclusions` note as {parts}")
+    if close_mod._check_parts("A-101 report exclusions scopeItem:x-1 | carried by scopeItem:x-2, not in the shape",
+                              "A-101") != ("exclusions", "scopeItem:x-1 | carried by scopeItem:x-2, not in the shape"):
+        errors.append("the closing report does not read a report check's `exclusions` line copied after `report`")
+    errors += _xe_close_errors(close_mod, root)
+    detail = (
+        f"{len(_XE_RUNNER_PINS)} phrases of the runner's step 3 (the bullet, its command, one `verify_unit` per cited "
+        f"carrier, the read sent back, `exclusions` among the check names); {len(_XE_CASES)} cases of "
+        f"`unit_report.py exclusions` (an exclusion naming a package or one in parentheses left unnamed, the supplied "
+        f"and installed forms and every fixed ending needing none, an invented carrier or entry under the prefix, an "
+        f"ordinary row named as the exclusion, a cited carrier of another unit passing and one not on the record "
+        f"failing, a cited carrier not given refused as the runner's mistake, a carrier that is an exclusion row or "
+        f"off the list, an earlier read's exclusion, a stale entry a wording note, an exclusion taken off, a name "
+        f"holding a bar, `none`, a list item in backticks and an entry twice); a failed read's note reaching read "
+        f"2's owed file through ledger.py and read 2 passing; the closing report's reason, its may-be-missing "
+        f"sentence and its reading of the runner's note; the closing list over 11 invented folders (an off-list "
+        f"ending, one written over to Utility or Not in Contract, a rename to a utility company in other words, "
+        f"package names with `and` and parentheses, a row taken off and one put back, and four ways it says it "
+        f"may be incomplete, one of them no packages on file, where it lists nothing); bound: invented input, and the mode proves each carrier is a live row with a trade, "
+        f"never that it sits on the named package or carries the same work"
+    )
     if errors:
         detail += " | " + "; ".join(errors)
     return Result(name, passed=not errors, detail=detail)
@@ -31631,6 +32324,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_second_review(plugin_path, marketplace_root),
         check_forgiving_report(plugin_path, marketplace_root),
         check_report_check_repair(plugin_path, marketplace_root),
+        check_exclusion_entries(plugin_path, marketplace_root),
         check_code_lists(plugin_path, marketplace_root),
         check_nothing_to_install(plugin_path, marketplace_root),
         check_full_tool_names(plugin_path, marketplace_root),

@@ -10,7 +10,7 @@ beside it. Every file it writes it replaces whole, through `ledger.publish`: a t
 the same folder, then one atomic replace, so a stop at any point leaves the old file or the new one:
 the owed file, the restored report, the trades file and its `.written` file, and the confirmed file.
 
-Seven modes:
+Eight modes:
 
     sh run.sh unit_report.py check --kind <sheet|vocabulary|review|manual|standard> --report <path or -> [--owed <path or none>] [--spans '<Reads: line>'] [--run-folder '<run folder>' --unit <unit id>]
 
@@ -103,6 +103,13 @@ Seven modes:
           picture and its `anomalies:` line does not carry that in close_report.py's PICTURE_RE
           shape, the check prints that line for the runner to append, so the closing report lists
           and counts the sheet as not read from its picture.
+
+        - On a window 2 sheet, a window 1 unit and a manual part, each entry of `exclusions:`
+          reads `<subject> | carried on <subject>, created`, `<subject> | carried on <subject>,
+          cited` or `<subject> | taken off`, or the whole line is `none`. An entry out of that
+          shape is a mismatch named `exclusions`, since the line is the runner's only source for
+          which rows to ask the record about; the same entry given twice is a wording finding. The
+          `exclusions` mode holds the line to the record.
 
         - With `--spans`, a manual part's `Reads:` line as its dispatch named it, every span of it
           is on `spans read:`, a span left off only where its section is on `sections not
@@ -278,8 +285,43 @@ Seven modes:
         check `codes`. After them it prints the line's wording findings as the report check prints
         them (words set aside in parentheses, the same entry given twice), which fail nothing.
 
-Exit codes for `owed`, `restore`, `trades`, `touched`, `confirmed` and `codes`: 0 done; 1 a named
-failure, one line on stderr; 2 argparse rejected the invocation; and for `codes`, 3 a mismatch.
+    sh run.sh unit_report.py exclusions <<'EOF'
+    exclusions: <the report's `exclusions:` line, whole, its entries on the lines under it>
+    subjects:
+    <each subject of the unit's `verify_unit` answer that carries a name, every page of it, as `<subject> | <name> | <belongsToTrade, or none>`>
+    cited:
+    <each row a `cited` entry names, the same way, or `<subject> | not on the record`>
+    EOF
+
+        Holds a window 1 unit's, a window 2 sheet's or a manual part's `exclusions:` line to the
+        record. An exclusion row is a row whose current name ends ` - by <party>` or
+        ` - Not in Contract` (EXCLUSION_ENDING_RE, the last ` - ` of the name); a party that ends
+        `(supplied by ...)` or `(installed by ...)` makes no exclusion row, and `Owner`, `Tenant`,
+        `Utility`, `Separate Contract` and ` - Not in Contract` are fixed endings (FIXED_ENDINGS),
+        compared in any case. A row of `subjects:` needs an entry where its name ends with a
+        party that is not fixed and its trade is not `none`: a taken-off scope item keeps its name
+        and reads trade `none`, and a live one always has a trade. A row's subject is the text
+        before its first ` | `, its trade the text after its last, and its name the text between.
+
+        A mismatch, each printed `exclusions <value>`: a row that needs an entry and that no
+        `created` or `cited` entry names (a `none` line among them); an entry whose own subject is
+        not among `subjects:`; a `created` or `cited` entry whose row's current name has no
+        exclusion ending; a `created` entry whose carrier is not among `subjects:`; a `cited`
+        entry whose carrier reads `not on the record`; and a carrier whose name has an exclusion
+        ending, a fixed one included, or whose trade is `none`. A wording finding: an entry whose
+        row now has a fixed ending or reads trade `none`, whose carrier is then not checked;
+        `taken off` on a row whose trade is not `none`, whose need for an entry stands; and the
+        same entry given twice. A `cited` carrier missing from `cited:` is the runner's own
+        mistake: `unit_report: the cited row <subject> is not on stdin`, exit 1. Exit 0 prints
+        `exclusions whole`, exit 3 the mismatches, one per line, ready for a `deviation` note
+        under the check `exclusions`; the wording findings follow either way. The check proves
+        that each named carrier is a live row with a trade and no exclusion ending, under the
+        prefix or on the record; it does not prove that the carrier sits on the package the
+        exclusion names or carries the same work.
+
+Exit codes for `owed`, `restore`, `trades`, `touched`, `confirmed`, `codes` and `exclusions`: 0
+done; 1 a named failure, one line on stderr; 2 argparse rejected the invocation; and for `codes`
+and `exclusions`, 3 a mismatch.
 Each mode that reads stdin checks its arguments first and refuses, in one line, a call with
 nothing on stdin (`_stdin.py`): it waits at most WAIT_SECONDS on an open pipe with nothing in it,
 so no step stays open on a pipe nothing writes to.
@@ -303,7 +345,7 @@ from pathlib import Path
 SHEET_LABELS = (
     "unit", "pages read", "pages unread", "text read", "cited sheets", "page citations", "set version",
     "created", "created subjects", "updated subjects", "questions raised ids", "questions replied ids",
-    "questions linked", "sent", "trades", "trades touched", "definitions kinds added",
+    "questions linked", "sent", "trades", "trades touched", "exclusions", "definitions kinds added",
     "schedules under rows", "sheet readings written", "standards", "anomalies", "grain questions",
     "door-owned suggestions", "owed",
 )
@@ -312,7 +354,7 @@ SHEET_LABELS = (
 VOCABULARY_LABELS = (
     "unit", "pages read", "pages unread", "text read", "cited sheets", "page citations", "set version",
     "created", "created subjects", "updated subjects", "questions raised ids", "questions replied ids",
-    "questions linked", "sent", "trades", "trades touched", "definitions kinds added", "code lists",
+    "questions linked", "sent", "trades", "trades touched", "exclusions", "definitions kinds added", "code lists",
     "schedules under rows", "sheet readings written", "standards", "anomalies", "grain questions",
     "door-owned suggestions", "owed",
 )
@@ -335,7 +377,7 @@ REVIEW_LATER_LABELS = ("role", "allowance", "terms", "left")
 MANUAL_LABELS = (
     "unit", "harvested", "notes read", "searches", "terms too general", "pages opened", "created",
     "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
-    "questions replied ids", "questions linked", "questions alone", "sent", "trades",
+    "questions replied ids", "questions linked", "questions alone", "sent", "trades", "exclusions",
     "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
     "compared", "general notes compared", "spans read", "section lines", "context pages", "carried",
     "sections not checked", "families not checked", "door-owned suggestions", "not written", "owed",
@@ -359,6 +401,9 @@ LABELS = {
     "manual": MANUAL_LABELS, "standard": STANDARD_LABELS,
 }
 WINDOW_3_KINDS = ("review", "manual", "standard")
+# The kinds whose report names, on `exclusions:`, each exclusion row under the unit's prefix that
+# names a package or a trade, with the row that carries its work.
+EXCLUSION_KINDS = ("sheet", "vocabulary", "manual")
 # The window each sheet reader's kind reads in, whose plan file names its unit's sheet.
 SHEET_KIND_WINDOWS = {"vocabulary": "1", "sheet": "2"}
 # How a page's text was read, as `get_page_text` and `read_sheet_context`'s `pageRead` give its
@@ -1109,6 +1154,181 @@ def code_list_findings(lines: list[str]) -> tuple[list[str], list[tuple[str, str
     return strict, wording
 
 
+# --------------------------------------------------------------------------- #
+# exclusions
+# --------------------------------------------------------------------------- #
+
+# An entry of a report's `exclusions:` line, read after its list marker, backticks and quotes.
+EXCLUSION_ENTRY_RE = re.compile(r"^(scopeItem:\S+) \| (?:carried on (scopeItem:\S+), (created|cited)|(taken off))$")
+# An exclusion row's name: the work, then ` - by <party>` or ` - Not in Contract`. The greedy work
+# takes the last ` - `, so a place inside the work's words (`Unit A - by area - by Tenant`) stays
+# in the work.
+EXCLUSION_ENDING_RE = re.compile(r"^(?P<work>.+) - (?:[Bb]y (?P<party>.+)|(?P<nic>[Nn]ot in [Cc]ontract))$")
+# A party ending this way names who supplies or installs one half of the work, as a supply or
+# install row's name does, and makes no exclusion row. The party named there may itself hold
+# parentheses, as a package named `Mechanical (HVAC)` does.
+SUPPLY_FORM_RE = re.compile(r"\((?:supplied|installed) by (?:[^()]|\([^()]*\))*\)$", re.IGNORECASE)
+# The endings no package or trade carries, compared folded; ` - Not in Contract` is one too.
+FIXED_ENDINGS = ("owner", "tenant", "utility", "separate contract")
+FIXED = "fixed"
+NOT_ON_RECORD = "not on the record"
+EXCLUSION_SHAPE = "<subject> | carried on <subject>, created or cited, or <subject> | taken off"
+
+
+def exclusion_party(name: str) -> str | None:
+    """None where a name has no exclusion ending, FIXED for a fixed ending, otherwise the party it names."""
+    match = EXCLUSION_ENDING_RE.match(" ".join(name.split()))
+    if match is None:
+        return None
+    if match.group("nic"):
+        return FIXED
+    party = match.group("party").strip()
+    if SUPPLY_FORM_RE.search(party):
+        return None
+    return FIXED if party.casefold() in FIXED_ENDINGS else party
+
+
+def _exclusion_text(line: str) -> str:
+    """An `exclusions:` entry as it is compared: no list marker, backticks or outer quotes."""
+    text = _LIST_MARKER_RE.sub("", line.strip(), count=1).replace("`", "").strip().strip('"\'').strip()
+    return " ".join(text.split())
+
+
+def exclusion_entries(lines: list[str]) -> tuple[list[tuple[str, str | None, str]], list[str], list[str]]:
+    """
+    The `exclusions:` line's entries, each `(subject, carrier or None, created, cited or taken off)`,
+    then the entries out of that shape and the entries given twice. A `none` line has none.
+    """
+    if _is_none(lines):
+        return [], [], []
+    texts = [_exclusion_text(line) for line in lines]
+    texts = [text for text in texts if text]
+    entries: list[tuple[str, str | None, str]] = []
+    unshaped: list[str] = []
+    for text in dict.fromkeys(texts):
+        match = EXCLUSION_ENTRY_RE.match(text)
+        if match is None:
+            unshaped.append(text)
+        elif match.group(4):
+            entries.append((match.group(1), None, "taken off"))
+        else:
+            entries.append((match.group(1), match.group(2), match.group(3)))
+    repeated = [text for text in dict.fromkeys(texts) if texts.count(text) > 1]
+    return entries, unshaped, repeated
+
+
+def exclusion_entry_findings(lines: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """
+    A report's `exclusions:` line held to its shape. Strict, a mismatch named `exclusions`: an
+    entry out of shape, since the line is the runner's only source for which rows to ask about.
+    Wording: the same entry given twice.
+    """
+    _entries, unshaped, repeated = exclusion_entries(lines)
+    strict = [f"exclusions {text[:160]}, not in the shape {EXCLUSION_SHAPE}" for text in unshaped]
+    wording = [("exclusions", f"{text[:160]}, given twice") for text in repeated]
+    return strict, wording
+
+
+def record_rows(lines: list[str]) -> dict[str, tuple[str, str | None]]:
+    """
+    Rows as the runner copies them off `verify_unit`, `<subject> | <name> | <trade or none>`, each
+    subject's name and trade, `None` for `none`: the subject before the first ` | `, the trade after
+    the last and the name between, so a name holding ` | ` is read whole. `<subject> | not on the
+    record` reads as NOT_ON_RECORD.
+    """
+    rows: dict[str, tuple[str, str | None]] = {}
+    for raw in lines:
+        line = _LIST_MARKER_RE.sub("", raw.strip(), count=1).replace("`", "").strip()
+        if not line:
+            continue
+        subject, bar, rest = line.partition(" | ")
+        subject = subject.strip()
+        if not bar or not subject:
+            raise ReportError(f"the row {line[:120]!r} is not `<subject> | <name> | <trade or none>`")
+        if rest.strip() == NOT_ON_RECORD:
+            rows[subject] = (NOT_ON_RECORD, None)
+            continue
+        name, bar, trade = rest.rpartition(" | ")
+        if not bar or not name.strip():
+            raise ReportError(f"the row {line[:120]!r} is not `<subject> | <name> | <trade or none>`")
+        trade = trade.strip()
+        rows[subject] = (name.strip(), None if trade.lower() in ("none", "null", "") else trade)
+    return rows
+
+
+def _stdin_block(lines: list[str], label: str) -> int | None:
+    return next((i for i, line in enumerate(lines) if line == f"{label}:" or line.startswith(f"{label}: ")), None)
+
+
+def exclusions_findings(text: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """
+    A report's `exclusions:` line held to the record, off the runner's copy of the unit's
+    `verify_unit` answer and of each `cited` carrier's: the mismatches, each `exclusions <value>`,
+    and the wording findings, as the `exclusions` mode says.
+    """
+    lines = [raw.strip() for raw in text.splitlines()]
+    at_subjects = _stdin_block(lines, "subjects")
+    if at_subjects is None:
+        raise ReportError("stdin carries no `subjects:` line")
+    at_cited = _stdin_block(lines, "cited")
+    if at_cited is not None and at_cited < at_subjects:
+        raise ReportError("stdin carries its `cited:` line before its `subjects:` line")
+    found = sections("\n".join(lines[:at_subjects]), ("exclusions",))
+    if "exclusions" not in found:
+        # A report with no `exclusions:` line names no exclusion row (OPTIONAL_LABELS): every
+        # exclusion row the record shows under the unit's prefix is then a row not named.
+        found = {"exclusions": ["none"]}
+    end = at_cited if at_cited is not None else len(lines)
+    subjects = record_rows([lines[at_subjects][len("subjects:"):]] + lines[at_subjects + 1:end])
+    cited = record_rows([lines[at_cited][len("cited:"):]] + lines[at_cited + 1:]) if at_cited is not None else {}
+    entries, _unshaped, repeated = exclusion_entries(found["exclusions"])
+    mismatches: list[str] = []
+    wording: list[tuple[str, str]] = [("exclusions", f"{entry[:160]}, given twice") for entry in repeated]
+
+    named: set[str] = set()
+    for subject, carrier, how in entries:
+        if subject not in subjects:
+            mismatches.append(f"exclusions {subject} is named and is not a row under the unit's prefix")
+            continue
+        name, trade = subjects[subject]
+        if how == "taken off":
+            if trade is not None:
+                wording.append(("exclusions", f"{subject} is named taken off, and it is on the list with trade {trade}"))
+            continue
+        party = exclusion_party(name)
+        if party is None:
+            mismatches.append(f"exclusions {subject} is named, and its name {name[:80]!r} has no exclusion ending")
+            continue
+        named.add(subject)
+        if party == FIXED or trade is None:
+            wording.append(("exclusions", f"{subject} is named, and it now ends with a fixed ending or is off the "
+                                          f"list, so its carrier is not checked"))
+            continue
+        if how == "created":
+            if carrier not in subjects:
+                mismatches.append(f"exclusions {carrier}, named as created for {subject}, is not a row under the unit's prefix")
+                continue
+            carrier_name, carrier_trade = subjects[carrier]
+        else:
+            if carrier not in cited:
+                raise ReportError(f"the cited row {carrier} is not on stdin")
+            carrier_name, carrier_trade = cited[carrier]
+            if carrier_name == NOT_ON_RECORD:
+                mismatches.append(f"exclusions {carrier}, named as cited for {subject}, is not on the record")
+                continue
+        if exclusion_party(carrier_name) is not None:
+            mismatches.append(f"exclusions {carrier}, named as carrying {subject}, is itself an exclusion row")
+        elif carrier_trade is None:
+            mismatches.append(f"exclusions {carrier}, named as carrying {subject}, is off the list or has no trade")
+
+    for subject, (name, trade) in subjects.items():
+        party = exclusion_party(name)
+        if party in (None, FIXED) or trade is None or subject in named:
+            continue
+        mismatches.append(f"exclusions {subject} ends with {party} and is not named")
+    return mismatches, wording
+
+
 # A failed check of an earlier read that a printed note was named nowhere, as the owed file copies
 # the runner's note of it: the note was sent back once already.
 _NOTE_SENT_BACK_RE = re.compile(r"\bnote ([1-9][0-9]*) printed for this unit is named 0 times\b")
@@ -1315,8 +1535,11 @@ def with_handoff_owed(owed: dict | None, state: dict) -> dict | None:
 
 
 # The labels a report may leave out and still be read, by kind, each a wording finding where it
-# is missing: a manual part's `carried:` line, which no script reads (the carry file is on disk).
-OPTIONAL_LABELS = {"manual": ("carried",)}
+# is missing: a manual part's `carried:` line, which no script reads (the carry file is on disk),
+# and the `exclusions:` line. A report written before that line existed is read as it always was,
+# and a report that leaves it out names no exclusion row: the `exclusions` mode then holds every
+# exclusion row the record shows under the unit's prefix as not named.
+OPTIONAL_LABELS = {"manual": ("carried", "exclusions"), "sheet": ("exclusions",), "vocabulary": ("exclusions",)}
 
 # A range of rows on a list, as a reader writes one: `<prefix><a> to <prefix><b>`, `through` or
 # `thru` in place of `to`, the second subject written whole or as `-<b>` or `<b>` alone; or a long
@@ -1472,6 +1695,11 @@ def _findings(text: str, kind: str, owed: dict | None, owed_given: bool, spans: 
         code_strict, code_wording = code_list_findings(found["code lists"])
         strict.extend(code_strict)
         wording.extend(code_wording)
+
+    if kind in EXCLUSION_KINDS:
+        exclusion_strict, exclusion_wording = exclusion_entry_findings(found.get("exclusions", ["none"]))
+        strict.extend(exclusion_strict)
+        wording.extend(exclusion_wording)
 
     if kind in SHEET_KIND_WINDOWS:
         scan_strict, scan_wording = scan_findings(found, sheet_type)
@@ -3049,6 +3277,7 @@ def main(argv: list[str] | None = None) -> int:
     held = modes.add_parser("codes", help="hold a window 1 unit's code lists to the codes on the record citing its sheet")
     held.add_argument("run_folder", type=Path)
     held.add_argument("unit")
+    modes.add_parser("exclusions", help="hold a report's exclusions line to the record")
     room = modes.add_parser("allowance", help="print a package review's drawing searches and drawing pages")
     room.add_argument("--rows", type=int, required=True)
     room.add_argument("--codes", type=int, required=True)
@@ -3144,6 +3373,14 @@ def main(argv: list[str] | None = None) -> int:
             for check, value in wording:
                 print(wording_line(check, value))
             return 3 if mismatches and not not_held else 0
+        if args.mode == "exclusions":
+            stdin = _stdin_text("the exclusions line, a subjects line and its rows, and a cited line and its rows")
+            mismatches, wording = exclusions_findings(stdin)
+            for line in mismatches or ["exclusions whole"]:
+                print(line)
+            for check, value in wording:
+                print(wording_line(check, value))
+            return 3 if mismatches else 0
         if args.mode == "trades":
             trades_read(args.run_folder, args.pass_id, args.unit)
             stdin = _stdin_text("the unit's trade and touched lines, or none")

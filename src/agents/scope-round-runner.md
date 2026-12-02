@@ -387,6 +387,24 @@ messages carry no stamp.
      readable, and no list as `none printed`: each line is a mismatch under the check name `codes`, its value the rest of the
      line, and the unit is read again as step 2 counts its reads. Each `wording` line after them
      goes on as the report check's do.
+   - **Exclusions, on a window 1 unit, a sheet and a manual part.** Hold the report's
+     `exclusions:` line to the record off the same answer. For each subject the line names
+     `cited`, once each, make one `verify_unit(projectId, subjectPrefix: "<that subject>", sheets:
+     [])` and keep the row of that subject exactly. Then run:
+
+     ```bash
+     sh '<scripts path>/run.sh' unit_report.py exclusions <<'EOF'
+     exclusions: <the report's line, whole, its entries on the lines under it>
+     subjects:
+     <each subject of the answer that carries a name, every page of it, as `<subject> | <name> | <belongsToTrade, or none>`>
+     cited:
+     <each row a `cited` entry names, the same way, or `<subject> | not on the record`>
+     EOF
+     ```
+
+     Exit 0 prints `exclusions whole`. Exit 3 prints one line per mismatch, `exclusions <value>`:
+     each is a mismatch of this read under the check name `exclusions`, and the unit is read again
+     as step 2 counts its reads. Each `wording` line after them goes on as the report check's do.
    - Never a row list of the whole project, never `list_scope_items`, and never a walk of `search`
      calls where one `verify_unit` answers.
    - **A repeated lines unit has no sheet of its own.** Its `sheets` are the ones on its reader's
@@ -463,7 +481,7 @@ messages carry no stamp.
    check could not find back: `<sheet>` the unit's sheet, or its package's name on a review;
    `<check>` the check's name as the bullets above give it (`created`, `created subjects`,
    `updated`, `questions raised`, `questions replied`, `questions linked`, `trades`,
-   `page citations`, `codes`, `manual updates`, `field updates`, `headings`, `rows ordered`), or the
+   `page citations`, `codes`, `manual updates`, `field updates`, `headings`, `rows ordered`, `exclusions`), or the
    check the report check printed; and `<value>` the subject or id it named, for
    `field updates` the subject and the predicate, for `questions linked` the subject and the
    Question's id, for `created` the subject count and the

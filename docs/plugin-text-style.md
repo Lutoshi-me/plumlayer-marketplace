@@ -627,10 +627,10 @@ Each of these is a harness check.
     names writes, each with its package and its whole name, the half's row name, ` - by ` and who
     carries the work, and no internal note; with every file on its own package every half of every
     Which Trade line has one set of writers every other package names, each exclusion row is
-    written by one package and never on the package that writes the half's own row, its name
-    ending with the writers' package names, the trade titles where no package writes it, or the
-    owner's words, within 80 characters, and past 80 an ending of several carriers names the first
-    and `and others` while one carrier is printed whole for the review to shorten the work's words;
+    written by one package and never on the package that writes the half's own row, its name ending
+    with one writer's package name, one exclusion row for each writer, a trade's title where no
+    package writes it, `Owner` where the half names the owner and `Utility` where it names a utility
+    alone, within 80 characters, each name printed whole for the review to shorten the work's words;
     and every other printed name is the line's row name alone within 80 characters, whatever the
     package is called. A bad kind, an empty line, a short row, a number
     two files claim, a number not written as pairs of digits, a table with no header, no Home line,
@@ -1050,3 +1050,22 @@ invisible.
     or number against its `lines` call, and the manual reader gives a paragraph that crosses a
     page to the part and group whose page holds its first line; `manual-paragraphs` pins each.
     This cannot judge whether a running reader boxes one paragraph.
+61. An exclusion names one carrier, and the row that carries its work is named and held. A
+    measured run left about 15 exclusions naming a package that held no row for the work, all
+    written by sheet readers and manual parts, and 9 endings off the list, a utility named by its
+    company and `and others` among them. Both readers end an exclusion with one package's name, a
+    trade's title where no package covers it, `Owner`, `Tenant`, `Utility`, ` - Not in Contract`
+    or ` - by Separate Contract`, write one exclusion for each package the paper gives the work
+    to, and cite or create on that package the row that carries its work in the same batch; the
+    shipped `standard_lines.py` prints one exclusion row for each carrier. A sheet, a window 1 unit
+    and a manual part name each exclusion that ends with a package or a trade on `exclusions:`,
+    with its carrying row, and the runner holds that line to the record with `unit_report.py
+    exclusions`, sending the read back where one is left unnamed or its carrier is not a live row
+    with a trade; the closing report lists each exclusion whose ending names someone with no
+    package on the job. Before a note that work sits between two trades, a reader searches the
+    drawings and the manual for the work's words and the manual's lists of work not included, and
+    only words that give the work to a trade settle it. `exclusion-carried`, `standard-lines` and
+    `note-rule` pin each sentence, and `exclusion-entries` runs the mode over invented cases, a
+    failed read through to its second read and the closing list over invented folders, each break
+    refused. This cannot judge whether a carrier sits on the named package or carries the same
+    work; that is checked by hand on the next measured run.

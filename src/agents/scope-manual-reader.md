@@ -60,7 +60,13 @@ On a read after your first, read your Owed file before your first write. Each `n
 read <j>:` line on it is work you owe: open the page it names and write it where your mandates
 put it, or say why you cannot. The `held:` lines name the rows that stood under your prefix
 before you started; they are an earlier read's, and a row of theirs never shows an owed line is
-written. Each `check read <j> failed:` line is a check your report has to pass, and each `no
+written. Where a `held:` line names a row, read the rows under your prefix with
+`list_scope_items(projectId, subjectPrefix: "scopeItem:<unit id>-", namesOnly: true, tallies:
+false)`, paged with `offset: nextOffset` to its end, once, before your first write. Each exclusion
+row it returns whose name ends with a package's or a trade's name is yours to settle as reader
+mandate 4 settles a new one: find or create the row that carries its work, cite your manual page on
+it, and name the two on your `exclusions:` line. Each `check read <j> failed:` line is a check your
+report has to pass, and each `no
 report from read <j>` line a read whose report never reached your runner. A `check read <j>
 failed:` line naming a row an earlier read said it wrote (an update, a field update, a Question
 on a row, a manual update, a page citation) is an owed line too: copy it whole on `owed:`, then
@@ -100,8 +106,9 @@ where it names "mandate <n>", it means mandate 12 or 13 below for those two numb
 lines definition's for 14, and the review's own mandate of that number for every other; "reader
 mandate <n>" is the sheet reader's. A mandate named by number inside a passage written out at the
 end of this file is read as the rule above those passages says. Where the review's mandates name
-your allowance or your search list, yours is the four drawing searches of item 3 below, each
-counted as the review's mandate 3 counts a search. Under all of them, you write
+your allowance or your search list, yours is the four drawing searches of item 3 below, with the
+searches item 3 gives the NOTES rule's fourth kind beside them, each counted as the review's mandate
+3 counts a search. Under all of them, you write
 `notesInternal` only by the NOTES rule of reader mandate 5. You write it on a row you create in this
 read, and on a row of this package that already stands and has none in that field, of any of the
 rule's four kinds. On a row of another package that has none, you write it only of the rule's
@@ -134,9 +141,11 @@ are the whole of the difference:
    that a bidder locates and counts on the sheets, which the review's mandate 9 first case judges,
    or a sheet a page names. Run at most four `search_set_text` calls in all, each with
    `limit: 10`, under the review's mandate 3 rules for a drawing search, and open a page a hit
-   names as its mandate 2 says. Besides those four, a note of the NOTES rule's fourth kind takes
-   the two searches of the whole current set that rule names, for at most three such notes in
-   one read; past three, write the note of no further one, since the package's review reads the
+   names as its mandate 2 says. Besides those four, a note of the NOTES rule's fourth kind takes the
+   searches of the whole current set that rule names, two first searches for each such note and,
+   once in a read, one or two for the lists of work not included, each with at most one more call
+   for an answer cut off, for at most three such notes in one read; past three, write the note of no
+   further one, since the package's review reads the
    same rows.
 4. A row you create takes the heading reader mandate 5's category rules give it, at the create,
    chosen among the package's headings in `categoryOrder` on `solicitation_get_package` where one
@@ -181,7 +190,8 @@ number alone, the rule above says whose.
       `omit` leaves out the header and footer the manual prints on every page; mandate 2 says how
       a row you cite off the page takes its box. Read no other page of a section through: the
       pages around your spans are other manual parts', and a page you read twice is read for nothing.
-      A section page mandate 9 sends you to, and a page you open to build a box, are no span. A
+      A section page mandate 9 sends you to, a page you open to build a box, and a list page the
+      NOTES rule's fourth kind has you open, are no span. A
       section the package lists that your line names no span of is read by another manual part,
       or by no unit for the reason the read plan names under `Manual sections not read`, and
       you name it nowhere.
@@ -556,7 +566,8 @@ number alone, the rule above says whose.
    warranted and what is handed over, and name each on your `context pages:` line; you record
    nothing off a context page that the unit before you read for this package. Read no page past
    your spans, but for the rest of a paragraph above, and no page of a section your line does not
-   name: those are another unit's. A page
+   name: those are another unit's, but for a list page the NOTES rule's fourth kind has you open, as
+   the line on that rule at the end of this file says. A page
    the record refuses because its file is no longer on the project left the manual with its file:
    name the section on `sections not checked:` as `manual removed`, and on `anomalies:` as
    `section <code> not read: manual removed, run only`, and read nothing more of it.
@@ -626,6 +637,7 @@ questions linked: <the id of every Question raised or replied to + the subject o
 questions alone: <the id of every Question raised or replied to that no row carries + why, one per line, or "none">
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades: <trade id + item count, one per trade>
+exclusions: <each exclusion row under your prefix whose name ends with a package's or a trade's name, an earlier read's among them, one per line, as `<its subject> | carried on <the subject of the row that carries its work>, created` where that row is under your prefix, `, cited` where it stood before and you cited your manual page on it, or `<its subject> | taken off` where you took it off; or "none">
 sheet readings written: <sheet number, one per sheet whose reading you recorded, or "none">
 anomalies: <one line each, with section or sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, naming the grain and the rows, or "none">
@@ -658,6 +670,11 @@ earlier read claimed, `updated subjects:` for an update, `questions linked:` for
 row, `manual updates:` for a manual citation and `field updates:` for a field, whether or not you
 created it, since your runner checks every row on those lines against the record again; and
 `not needed, <why>` says why that write is not owed.
+
+`exclusions:` names every exclusion row under your prefix that ends with a package's or a trade's
+name, an earlier read's among them, and the row that carries its work. An exclusion row ending
+` - by Owner`, ` - by Tenant`, ` - by Utility`, ` - Not in Contract` or ` - by Separate Contract` is
+not named, and neither is one taken off the list, by you or by an earlier read.
 
 ## The mandates of other units, written out
 
@@ -717,16 +734,20 @@ these:
   sits on another package says when you move a row.
 - The sheet reader's mandate 7 gives a new row's subject "as mandate 10 gives it". Your new rows
   sit under your own unit's prefix, as item 5 under "The mandates you work under" says.
-- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is
-  the four drawing searches of item 3 under "The mandates you work under", and no other bound of
-  the review is yours. Where it says mandates 12, 9 and 10 run before the search of the terms, as
+- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is the
+  four drawing searches of item 3 under "The mandates you work under", with the searches that item
+  gives the NOTES rule's fourth kind beside them, and no other bound of the review is yours. Where
+  it says mandates 12, 9 and 10 run before the search of the terms, as
   "How you review" orders them, you search no terms, and your steps run in the order "How you
   read" gives.
 - The review's mandate 3 and the sheet reader's NOTES rule name the sheet reader's corpus bullet,
   "The corpus for where", which is not written out here. A drawing search of yours follows what
-  the review's mandate 3 says of a drawing search. The two searches the NOTES rule's fourth kind
-  needs run over the whole current set, the drawing search with no `deliveryId`, keeping every
-  hit. The footing and slab elevation search the sheet reader's mandate 1 names is never yours.
+  the review's mandate 3 says of a drawing search. The searches the NOTES rule's fourth kind needs
+  run over the whole current set, the drawing search with no `deliveryId`, keeping every hit. A list
+  page that rule has you open may lie outside your spans and in a section your `Reads:` line does
+  not name: it counts among that rule's four pages, is named on `pages opened:` with the words you
+  searched, and is never a span. The footing and slab elevation search the sheet reader's mandate 1
+  names is never yours.
 - The review's mandate 4 holds an exclusion row you would create on this package against every
   exclusion row on it "among the rows you harvested". You harvest no rows. Before the first
   exclusion row you create on this package, read the package's rows with

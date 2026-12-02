@@ -149,8 +149,11 @@ that relaxes any one of them reproduces a measured, named failure.
    under any category, and names the row that holds it: work another trade's pass already captured
    is updated, never created again, and the reader turns that refusal into an update on the named
    row and sends again, except where the named row is different work on another trade, which
-   takes a name saying how it differs, and except an exclusion row, whose name ends with who carries the
-   work, so it shares no name with the row that carries it, as the reader's mandate 1 says. Before raising a Question, read every Question on the project, closed
+   takes a name saying how it differs, and except an exclusion row, whose name ends with who carries
+   the work, so it shares no name with the row that carries it, and the row that carries an
+   exclusion's work on the package it names, which takes a `repeatsScopeItem` where only other
+   packages carry that name, as the reader's mandate 1 says. Before raising a Question, read every
+   Question on the project, closed
    ones included: `list_questions` with `status: "all"` and no trade filter, paged until it comes
    back whole. A trade filter drops the Questions that name other trades and the ones still at not
    known yet, and the reader's own page read carries only the open ones on its own trades. A
@@ -205,7 +208,8 @@ that relaxes any one of them reproduces a measured, named failure.
    not carry, on `belongsToTrade` and inside `packageRole:<trade>` alike. `record_batch` is atomic
    and order free, so the trade rides in the same batch as the name; `record` carries one entry, so
    there the trade entry is written first. Work the paper gives to a party it names outside the
-   package, the owner, a tenant or a named trade, is an exclusion row; work it hands to others or
+   package, the owner, a tenant, a utility or a named trade, is an exclusion row; work it hands to
+   others or
    to no one it names is an ordinary row whose note says the documents name no one for it; and
    a trade's own general costs are general requirement rows, and an alternate the set names is
    one row of its own on the record, on the trade that prices it, marked as an alternate, as
@@ -2461,6 +2465,7 @@ questions linked: <the id of every Question raised or replied to + the subject o
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades: <trade id + item count, one per trade>
 trades touched: <the catalog id of every pre-existing row the reader updated or newly cited, and of every trade a Question it raised names or its `standards:` line names, one per line, or "none">
+exclusions: <each exclusion row under the unit's prefix whose name ends with a package's or a trade's name, an earlier read's among them, one per line, as `<its subject> | carried on <the subject of the row that carries its work>, created` or `, cited`, or `<its subject> | taken off`; or "none">
 definitions kinds added: <kinds, or "none">
 schedules under rows: <each kind the reader put under a row + that row's subject, one per line, or "none">
 sheet readings written: <sheet number, one per sheet whose reading was recorded, or "none">

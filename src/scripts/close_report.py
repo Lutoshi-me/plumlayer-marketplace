@@ -20,7 +20,9 @@ Two modes:
         project's Question counts (`list_questions` with `limit: 0`), a fresh package list, the
         general requirements package where `plan/packages.json` names one, the index's
         `codeNoLocation` and `codeOnlyOnReplacedPages` rows where the last `phase: index built`
-        line counts any, the Questions a note names, or a report of a read of a recheck sheet the
+        line counts any, the exclusion rows' names and removals (EXCLUSION_CALLS: the name entries
+        holding ` - by ` and ` - Not in Contract`, and two full pages of `scopeItemRetraction`
+        entries), the Questions a note names, or a report of a read of a recheck sheet the
         run skipped says it raised, in batches of 20 (`questionIds`), and one
         `search(subject:, predicate: "name")` per row subject a note names, or a row on a sheet
         the recheck skipped carries, that the `names/` files cannot name, the recheck's first. At
@@ -166,6 +168,17 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     |                                     | `not written:` and `not needed:` notes, each `not written:`     |
     |                                     | entry while it is outstanding (below), and every note of these  |
     |                                     | kinds in no shape here, in its own words                        |
+    | exclusions that name someone with   | `plan/close/exclusion-names-by.json` and                        |
+    | no package on this job              | `exclusion-names-nic.json` (each row's newest name entry, one   |
+    |                                     | no entry there supersedes), less the rows whose newest entry of |
+    |                                     | `exclusion-retractions-000.json` and `-001.json` reads          |
+    |                                     | `retracted: true`; listed where the name's party, as            |
+    |                                     | `unit_report.exclusion_party` reads it, is neither fixed nor a  |
+    |                                     | package's name on `plan/close/packages.json`; said as possibly  |
+    |                                     | incomplete where an answer counts more entries than its pages   |
+    |                                     | hold, a name is cut, or a file is missing; with no              |
+    |                                     | `plan/close/packages.json` nothing is listed. A row renamed     |
+    |                                     | out of both name forms keeps its last name in them here         |
     | general notes left or not compared  | each standard lines unit's and manual part's report of its      |
     |                                     | latest read verified ok, and that read's `anomaly` notes in     |
     |                                     | GENERAL_NOTE_NOT_REACHED_RE's shape                             |
@@ -365,6 +378,7 @@ REASONS = (
      "with the record"),
     ("codes", "it left codes of a schedule or legend off the record"),
     ("scan", "it did not read a scanned plan, diagram, schedule or legend from its picture, or say it could not"),
+    ("exclusions", "an exclusion item it wrote was not named in its report with the item that carries the work"),
     # A package review's own checks (unit_report.review_mismatches), each named right after the
     # package or after `report`, never found further into a note, since their names are common words.
     ("role", "its report did not say rightly whether it was the package's first review or its second"),
@@ -382,7 +396,7 @@ SCAN_FAILURE = dict(REASONS)["scan"]
 # The report check's own lines, which a runner may copy after the word `report`: the failure is the
 # part named after it, never the count check `report` names alone.
 REPORT_PARTS = ("code lists", "codes", "scan", "spans", "section lines", "general notes compared", "general notes", "owed",
-                *REVIEW_CHECKS)
+                "exclusions", *REVIEW_CHECKS)
 # What a skipped unit's last read may have left off the scope list, by the check that failed, in the
 # estimator's words. None where the check found nothing missing from the list, only a report or a
 # link out of its shape; the entry then says so, unless another of the read's checks names
@@ -415,6 +429,7 @@ MISSING = {
     "codes": "Some codes of a schedule or legend on it may be missing from the scope list.",
     "scan": "What is drawn on its scanned page, such as a plan's linework or a schedule's columns, may be missing "
             "from the scope list.",
+    "exclusions": "An item for the work an exclusion leaves out may be missing from the package the exclusion names.",
     "headings written by a first review": None,
     "role": None,
     "allowance": None,
@@ -2285,6 +2300,8 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                     )
         notes_left, notes_not_reached = facts._guard("the general notes the standard lines and the manual parts left",
                                                      lambda: general_note_looks(facts), ([], [])) or ([], [])
+        exclusions, exclusions_cut = facts._guard("the exclusions that name someone with no package",
+                                                  lambda: exclusion_endings(facts.folder), ([], False)) or ([], False)
         out = ["## To look at", ""]
         count_look = 0
         for group, entries in look.items():
@@ -2302,13 +2319,18 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             ("General notes not compared with the manual", notes_not_reached),
             ("Packages that took an item after their own review, so their headings and order may need a look",
              facts.reviewed_then_written()),
+            (EXCLUSIONS_TITLE, [f"\u201c{name}\u201d" for name in exclusions]),
         ):
             unique = list(dict.fromkeys(entries))
             if unique:
                 out.append(f"- {title}:")
                 out.extend(f"  - {entry}" for entry in unique)
                 count_look += len(unique)
-        if count_look == 0:
+            if title == EXCLUSIONS_TITLE and exclusions_cut:
+                if not unique:
+                    out.append(f"- {title}:")
+                out.append(f"  {EXCLUSIONS_INCOMPLETE}")
+        if count_look == 0 and not exclusions_cut:
             out.append("Nothing beyond what is on a Question.")
         if on_question:
             out.append(
@@ -2806,6 +2828,126 @@ def _unresolved_subjects(folder: Path, led: dict) -> list[str]:
     return subjects
 
 
+# The copy's calls for the exclusion rows' names and removals. A name search's `text` matches the
+# name's value, and a compact page holds up to 500 entries; a compact removal entry is cut before
+# `retracted`, so the removals are read in full, 100 a page, two pages.
+EXCLUSION_NAME_FILES = ("exclusion-names-by.json", "exclusion-names-nic.json")
+EXCLUSION_RETRACTION_FILES = ("exclusion-retractions-000.json", "exclusion-retractions-001.json")
+EXCLUSION_CALLS = (
+    (EXCLUSION_NAME_FILES[0], {"predicate": "name", "text": " - by ", "limit": 500}),
+    (EXCLUSION_NAME_FILES[1], {"predicate": "name", "text": " - Not in Contract", "limit": 500}),
+    (EXCLUSION_RETRACTION_FILES[0], {"predicate": "scopeItemRetraction", "full": True, "limit": 100, "offset": 0}),
+    (EXCLUSION_RETRACTION_FILES[1], {"predicate": "scopeItemRetraction", "full": True, "limit": 100, "offset": 100}),
+)
+EXCLUSIONS_TITLE = "Exclusions that name someone with no package on this job"
+EXCLUSIONS_INCOMPLETE = ("This list may be incomplete: the record held more than one call returned, "
+                         "or the job's packages were not on file at the close.")
+
+
+def _search_answer(path: Path) -> tuple[list[dict], int | None]:
+    """A copied `search` answer's entries and its `count`, the real total for its filter; none where it is missing or out of shape."""
+    data = _json(path)
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        return [], None
+    count = data.get("count")
+    return [e for e in data["entries"] if isinstance(e, dict)], count if isinstance(count, int) else None
+
+
+def _newest(entries: list[dict]) -> dict[str, dict]:
+    """Each subject's newest entry, by `assertedAt`, among the entries no other entry given supersedes."""
+    replaced = {e.get("supersedesId") for e in entries if e.get("supersedesId")}
+    newest: dict[str, dict] = {}
+    for entry in entries:
+        subject = entry.get("subject")
+        if not isinstance(subject, str) or (entry.get("id") and entry.get("id") in replaced):
+            continue
+        if subject not in newest or str(entry.get("assertedAt") or "") >= str(newest[subject].get("assertedAt") or ""):
+            newest[subject] = entry
+    return newest
+
+
+def _close_package_names(folder: Path) -> set[str] | None:
+    """The names of the job's packages on the close's own copy of them, or None where that copy is not on file or holds none."""
+    data = _json(folder.joinpath(*CLOSE_FOLDER, "packages.json"))
+    rows = data.get("packages") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return None
+    names = {row["name"] for row in rows if isinstance(row, dict) and isinstance(row.get("name"), str)}
+    return names or None
+
+
+def _name_of(entry: dict) -> str | None:
+    value = entry.get("value", entry.get("valuePreview"))
+    if isinstance(value, str) and value.startswith('"'):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError:
+            pass
+    return value if isinstance(value, str) else None
+
+
+def exclusion_endings(folder: Path) -> tuple[list[str], bool]:
+    """
+    The current names of the exclusion rows whose ending names someone with no package on this
+    job, and whether the list may be incomplete. A row's current name is its newest name entry in
+    the two name answers; a row whose newest removal entry, across both removal pages, reads
+    `retracted: true` is off the list, and a restore writes `retracted: false` over it. A name is
+    listed where its party (`unit_report.exclusion_party`) is neither fixed nor exactly a
+    package's name. A name cut short cannot be read to its ending: it is left off, and the list
+    said as possibly incomplete, as it is where an answer counts more entries than it holds or a
+    file is missing.
+    """
+    close = folder.joinpath(*CLOSE_FOLDER)
+    if not any((close / name).exists() for name in EXCLUSION_NAME_FILES + EXCLUSION_RETRACTION_FILES):
+        # The copy made none of these calls, as for a run folder from before them: nothing to list.
+        return [], False
+    incomplete = False
+    names: list[dict] = []
+    for file_name in EXCLUSION_NAME_FILES:
+        entries, count = _search_answer(close / file_name)
+        names += entries
+        if count is None or count > len(entries):
+            incomplete = True
+    removals: list[dict] = []
+    counts: list[int] = []
+    for file_name in EXCLUSION_RETRACTION_FILES:
+        page, count = _search_answer(close / file_name)
+        removals += page
+        if count is None:
+            incomplete = True
+        else:
+            counts.append(count)
+    if counts and max(counts) > len(removals):
+        incomplete = True
+    taken_off = {
+        subject for subject, entry in _newest(removals).items()
+        if isinstance(entry.get("value"), dict) and entry["value"].get("retracted") is True
+    }
+    # The packages as the close's own copy holds them, and no older list: a package renamed or
+    # folded since the run was planned would make a sound ending read as naming no package. With
+    # no copy of them, no ending can be judged, so nothing is listed and the list is said as
+    # possibly incomplete.
+    packages = _close_package_names(folder)
+    if packages is None:
+        return [], True
+    listed: list[str] = []
+    for subject, entry in _newest(names).items():
+        if subject in taken_off:
+            continue
+        if entry.get("valueTruncated"):
+            incomplete = True
+            continue
+        name = _name_of(entry)
+        if name is None:
+            incomplete = True
+            continue
+        party = unit_report.exclusion_party(name)
+        if party is None or party == unit_report.FIXED or party in packages:
+            continue
+        listed.append(" ".join(name.split()))
+    return list(dict.fromkeys(listed)), incomplete
+
+
 def ids(folder: Path, project: str) -> list[str]:
     led = read_ledger(folder)
     names = names_known(folder)
@@ -2844,6 +2986,8 @@ def ids(folder: Path, project: str) -> list[str]:
         if isinstance(row, dict) and row.get("tradeCode") == GENERAL_REQUIREMENTS_CODE and isinstance(row.get("id"), str):
             call("general-requirements.json", "solicitation_get_package", {"packageId": row["id"]})
             break
+    for file_name, arguments in EXCLUSION_CALLS:
+        call(file_name, "search", {"projectId": project, **arguments})
     index_lines = [line for line in led["phases"] if line.startswith("phase: index built")]
     if index_lines:
         figures = dict(re.findall(r"([A-Za-z]+) (\d+)", index_lines[-1]))

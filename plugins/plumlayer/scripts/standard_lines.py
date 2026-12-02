@@ -52,7 +52,8 @@ the line's order, separated by `; `. This script reads those files and nothing e
         half's exclusion rows it prints `yes, exclusion rows only`. The one package that writes a
         half's exclusion rows prints one `exclusion row on: <tradeCode>, name: <name>` line for
         each, naming the package the row goes on and the exclusion row's whole name: the half's row
-        name, ` - by ` and who carries the work. Where this package writes nothing for the
+        name, ` - by ` and one carrier. Where several carry the work, each package the rows go on
+        takes one line for each carrier, all of one package's lines together. Where this package writes nothing for the
         half, it prints `carried by` or `left to` the package that writes it and the name of the row
         that package writes, so a review the paper gives the half to finds that row by its name and
         the writer's trade and cites onto it.
@@ -65,18 +66,20 @@ the line's order, separated by `; `. This script reads those files and nothing e
         them, ending with the carrier's trade file title. Trades joined by `or`: the lowest of
         their packages alone writes the row, and an exclusion row on each involved package outside
         them, ending with that one package's name. Trades joined by `and`, or `Each MEP Trade`:
-        each of their packages writes its own row, and the lowest of them an exclusion row on each
-        involved package outside them, ending with their package names joined by `and`. Trades
-        joined by `or` or `and` with no package among them: no row carries it, and the lowest
-        involved package writes an exclusion row on each involved package, ending with their trade
-        file titles joined the same way, with `or Owner` where an `or` half names the owner. The
-        owner or a utility alone: no row carries it, and an exclusion row goes on every involved
-        package, ending with the half's own words (`Owner`, `Utility or Owner`), written by the
-        lowest package that writes the line's other half, else the lowest involved package. Where
-        a name with several carriers passes NAME_MAX characters, its ending names the first and
-        `and others`; a name with one carrier is printed whole, and the review shortens the work's
-        words before ` - by `. Every other package prints `left to` the writer where the half is
-        joined by `or` or no package writes its row, and `carried by` the writers otherwise.
+        each of their packages writes its own row, and the lowest of them, on each involved package
+        outside them, one exclusion row for each of their packages, each ending with that one
+        package's name. Trades joined by `or` with no package among them: no row carries it, and
+        the lowest involved package writes an exclusion row on each involved package, ending
+        `Owner` where the half names the owner and otherwise the first trade's file title. Trades
+        joined by `and` with no package among them: the same, one exclusion row for each of their
+        trade file titles. The owner or a utility alone: no row carries it, and an exclusion row
+        goes on every involved package, ending `Owner` where the half names the owner, alone or
+        with a utility, and `Utility` where it names a utility alone, written by the lowest package
+        that writes the line's other half, else the lowest involved package. No ending joins two
+        carriers. Every name is printed whole, and the review shortens the work's words before
+        ` - by ` where it passes NAME_MAX characters. Every other package prints `left to` the
+        writer where the half is joined by `or` or no package writes its row, and `carried by` the
+        writers otherwise.
 
 Exit codes:
   0  printed.
@@ -470,24 +473,14 @@ def involved_trades(entry: dict, carriers: list[str]) -> list[str]:
     return list(dict.fromkeys(carriers + named + entry["condition_trades"]))
 
 
-def _join(words: list[str], joiner: str) -> str:
-    """Two words joined by `or` or `and`, and three or more as `a, b and c`."""
-    words = list(dict.fromkeys(words))
-    if len(words) <= 1:
-        return "".join(words)
-    return ", ".join(words[:-1]) + f" {joiner} " + words[-1]
+def exclusion_name(row_name: str, carrier: str) -> str:
+    """An exclusion row's whole name: the half's row name, ` - by ` and the one carrier it names."""
+    return f"{row_name} - by {carrier}"
 
 
-def exclusion_name(row_name: str, carriers: list[str], joiner: str) -> str:
-    """
-    An exclusion row's whole name: the half's row name, ` - by ` and who carries the work. Where
-    several carriers pass NAME_MAX, the ending names the first and `and others`.
-    """
-    carriers = list(dict.fromkeys(carriers))
-    whole = f"{row_name} - by {_join(carriers, joiner)}"
-    if len(whole) > NAME_MAX and len(carriers) > 1:
-        return f"{row_name} - by {carriers[0]} and others"
-    return whole
+def _names_owner(by: str) -> bool:
+    """Whether a half's words name the owner, alone or beside a utility or a trade."""
+    return "Owner" in re.split(r", | or | and ", by)
 
 
 def halves_for(entry: dict, involved: list[str], places: dict[str, str | None], titles: dict[str, str],
@@ -495,25 +488,27 @@ def halves_for(entry: dict, involved: list[str], places: dict[str, str | None], 
     """
     Who writes each half of a Which Trade line, from each trade file's package: the packages that
     write the half's own row, the packages that take an exclusion row, the one package that writes
-    all of those, and who those rows' names end with, with the joiner between several.
+    all of those, and who those rows' names end with, one carrier to each exclusion row.
     """
     plans: list[dict] = []
     for half in entry["halves"]:
         own = half["trades"]
         live = sorted({places[s] for s in own if places.get(s)})
         packages = sorted({places[s] for s in involved if places.get(s)})
-        plan = {"half": half, "carriers": [], "excluder": None, "ending": [], "joiner": "and"}
+        plan = {"half": half, "carriers": [], "excluder": None, "ending": []}
         if half["shape"] == "owner":
             plan["targets"] = packages
-            plan["ending"] = [half["by"]]
+            plan["ending"] = ["Owner" if _names_owner(half["by"]) else "Utility"]
         else:
             plan["targets"] = [p for p in packages if p not in live]
             if live:
                 plan["carriers"] = [live[0]] if half["shape"] in ("one", "or") else live
                 plan["ending"] = [names[p] for p in plan["carriers"]]
+            elif half["shape"] == "or":
+                plan["ending"] = ["Owner" if _names_owner(half["by"]) else titles[own[0]]]
             else:
-                plan["ending"] = [titles[s] for s in own] + (["Owner"] if half["owner"] else [])
-                plan["joiner"] = "or" if half["shape"] == "or" else "and"
+                plan["ending"] = [titles[s] for s in own]
+        plan["ending"] = list(dict.fromkeys(plan["ending"]))
         plans.append(plan)
     for at, plan in enumerate(plans):
         if not plan["targets"]:
@@ -577,9 +572,9 @@ def lines_for(package: str, names: dict[str, str], packages: dict[str, list[str]
                 out.append("    you write it: yes" if writes_row else "    you write it: yes, exclusion rows only")
                 out.append(f"    name: {half_name}")
                 if excludes:
-                    excluded = exclusion_name(half_name, plan["ending"], plan["joiner"])
                     for target in plan["targets"]:
-                        out.append(f"    exclusion row on: {target}, name: {excluded}")
+                        for carrier in plan["ending"]:
+                            out.append(f"    exclusion row on: {target}, name: {exclusion_name(half_name, carrier)}")
     if not out:
         return [NONE_LINE]
     placed = [f"{item['title']} on {places[item['slug']]}" for item in files if places[item["slug"]]]

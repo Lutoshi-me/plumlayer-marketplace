@@ -61,7 +61,13 @@ On a read after your first, read your Owed file before your first write. Each `n
 read <j>:` line on it is work you owe: open the page it names and write it where your mandates
 put it, or say why you cannot. The `held:` lines name the rows that stood under your prefix
 before you started; they are an earlier read's, and a row of theirs never shows an owed line is
-written. Each `check read <j> failed:` line is a check your report has to pass, and each `no
+written. Where a `held:` line names a row, read the rows under your prefix with
+`list_scope_items(projectId, subjectPrefix: "scopeItem:<unit id>-", namesOnly: true, tallies:
+false)`, paged with `offset: nextOffset` to its end, once, before your first write. Each exclusion
+row it returns whose name ends with a package's or a trade's name is yours to settle as reader
+mandate 4 settles a new one: find or create the row that carries its work, cite your manual page on
+it, and name the two on your `exclusions:` line. Each `check read <j> failed:` line is a check your
+report has to pass, and each `no
 report from read <j>` line a read whose report never reached your runner. A `check read <j>
 failed:` line naming a row an earlier read said it wrote (an update, a field update, a Question
 on a row, a manual update, a page citation) is an owed line too: copy it whole on `owed:`, then
@@ -101,8 +107,9 @@ where it names "mandate <n>", it means mandate 12 or 13 below for those two numb
 lines definition's for 14, and the review's own mandate of that number for every other; "reader
 mandate <n>" is the sheet reader's. A mandate named by number inside a passage written out at the
 end of this file is read as the rule above those passages says. Where the review's mandates name
-your allowance or your search list, yours is the four drawing searches of item 3 below, each
-counted as the review's mandate 3 counts a search. Under all of them, you write
+your allowance or your search list, yours is the four drawing searches of item 3 below, with the
+searches item 3 gives the NOTES rule's fourth kind beside them, each counted as the review's mandate
+3 counts a search. Under all of them, you write
 `notesInternal` only by the NOTES rule of reader mandate 5. You write it on a row you create in this
 read, and on a row of this package that already stands and has none in that field, of any of the
 rule's four kinds. On a row of another package that has none, you write it only of the rule's
@@ -135,9 +142,11 @@ are the whole of the difference:
    that a bidder locates and counts on the sheets, which the review's mandate 9 first case judges,
    or a sheet a page names. Run at most four `search_set_text` calls in all, each with
    `limit: 10`, under the review's mandate 3 rules for a drawing search, and open a page a hit
-   names as its mandate 2 says. Besides those four, a note of the NOTES rule's fourth kind takes
-   the two searches of the whole current set that rule names, for at most three such notes in
-   one read; past three, write the note of no further one, since the package's review reads the
+   names as its mandate 2 says. Besides those four, a note of the NOTES rule's fourth kind takes the
+   searches of the whole current set that rule names, two first searches for each such note and,
+   once in a read, one or two for the lists of work not included, each with at most one more call
+   for an answer cut off, for at most three such notes in one read; past three, write the note of no
+   further one, since the package's review reads the
    same rows.
 4. A row you create takes the heading reader mandate 5's category rules give it, at the create,
    chosen among the package's headings in `categoryOrder` on `solicitation_get_package` where one
@@ -182,7 +191,8 @@ number alone, the rule above says whose.
       `omit` leaves out the header and footer the manual prints on every page; mandate 2 says how
       a row you cite off the page takes its box. Read no other page of a section through: the
       pages around your spans are other manual parts', and a page you read twice is read for nothing.
-      A section page mandate 9 sends you to, and a page you open to build a box, are no span. A
+      A section page mandate 9 sends you to, a page you open to build a box, and a list page the
+      NOTES rule's fourth kind has you open, are no span. A
       section the package lists that your line names no span of is read by another manual part,
       or by no unit for the reason the read plan names under `Manual sections not read`, and
       you name it nowhere.
@@ -557,7 +567,8 @@ number alone, the rule above says whose.
    warranted and what is handed over, and name each on your `context pages:` line; you record
    nothing off a context page that the unit before you read for this package. Read no page past
    your spans, but for the rest of a paragraph above, and no page of a section your line does not
-   name: those are another unit's. A page
+   name: those are another unit's, but for a list page the NOTES rule's fourth kind has you open, as
+   the line on that rule at the end of this file says. A page
    the record refuses because its file is no longer on the project left the manual with its file:
    name the section on `sections not checked:` as `manual removed`, and on `anomalies:` as
    `section <code> not read: manual removed, run only`, and read nothing more of it.
@@ -627,6 +638,7 @@ questions linked: <the id of every Question raised or replied to + the subject o
 questions alone: <the id of every Question raised or replied to that no row carries + why, one per line, or "none">
 sent: <n>   landed: <n>   conflicts: <ids and how each resolved, or "none">
 trades: <trade id + item count, one per trade>
+exclusions: <each exclusion row under your prefix whose name ends with a package's or a trade's name, an earlier read's among them, one per line, as `<its subject> | carried on <the subject of the row that carries its work>, created` where that row is under your prefix, `, cited` where it stood before and you cited your manual page on it, or `<its subject> | taken off` where you took it off; or "none">
 sheet readings written: <sheet number, one per sheet whose reading you recorded, or "none">
 anomalies: <one line each, with section or sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, naming the grain and the rows, or "none">
@@ -659,6 +671,11 @@ earlier read claimed, `updated subjects:` for an update, `questions linked:` for
 row, `manual updates:` for a manual citation and `field updates:` for a field, whether or not you
 created it, since your runner checks every row on those lines against the record again; and
 `not needed, <why>` says why that write is not owed.
+
+`exclusions:` names every exclusion row under your prefix that ends with a package's or a trade's
+name, an earlier read's among them, and the row that carries its work. An exclusion row ending
+` - by Owner`, ` - by Tenant`, ` - by Utility`, ` - Not in Contract` or ` - by Separate Contract` is
+not named, and neither is one taken off the list, by you or by an earlier read.
 
 ## The mandates of other units, written out
 
@@ -718,16 +735,20 @@ these:
   sits on another package says when you move a row.
 - The sheet reader's mandate 7 gives a new row's subject "as mandate 10 gives it". Your new rows
   sit under your own unit's prefix, as item 5 under "The mandates you work under" says.
-- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is
-  the four drawing searches of item 3 under "The mandates you work under", and no other bound of
-  the review is yours. Where it says mandates 12, 9 and 10 run before the search of the terms, as
+- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is the
+  four drawing searches of item 3 under "The mandates you work under", with the searches that item
+  gives the NOTES rule's fourth kind beside them, and no other bound of the review is yours. Where
+  it says mandates 12, 9 and 10 run before the search of the terms, as
   "How you review" orders them, you search no terms, and your steps run in the order "How you
   read" gives.
 - The review's mandate 3 and the sheet reader's NOTES rule name the sheet reader's corpus bullet,
   "The corpus for where", which is not written out here. A drawing search of yours follows what
-  the review's mandate 3 says of a drawing search. The two searches the NOTES rule's fourth kind
-  needs run over the whole current set, the drawing search with no `deliveryId`, keeping every
-  hit. The footing and slab elevation search the sheet reader's mandate 1 names is never yours.
+  the review's mandate 3 says of a drawing search. The searches the NOTES rule's fourth kind needs
+  run over the whole current set, the drawing search with no `deliveryId`, keeping every hit. A list
+  page that rule has you open may lie outside your spans and in a section your `Reads:` line does
+  not name: it counts among that rule's four pages, is named on `pages opened:` with the words you
+  searched, and is never a span. The footing and slab elevation search the sheet reader's mandate 1
+  names is never yours.
 - The review's mandate 4 holds an exclusion row you would create on this package against every
   exclusion row on it "among the rows you harvested". You harvest no rows. Before the first
   exclusion row you create on this package, read the package's rows with
@@ -806,9 +827,11 @@ these:
    each row named for its area; and an alternate the set names, which is a row of its own beside
    the base row of the same work, as mandate 4 says, and is never cited onto that base row; and an
    exclusion row, mandate 4, on the trade that leaves the work out, beside the row of the trade that
-   carries it; and work mandate 6 makes a row of its own, which is never cited onto the broader
+   carries it; and the row that carries an exclusion row's work on the package that exclusion names,
+   mandate 4, which no row of the same work on another package stands in for; and work mandate 6
+   makes a row of its own, which is never cited onto the broader
    row.
-   Hold a batch's own rows against each other by this test too: a
+   Hold a batch's own rows against each other by this test too, its exceptions above among them: a
    schedule row and a plan row for one item are one row. Two rows each claiming the whole of one
    surface or one fixture in one place are one piece of work even under different codes, the
    disagreement below, while the layers or parts of one assembly under their own codes stay separate
@@ -1037,8 +1060,10 @@ these:
    trade and under any category, and since `record_batch` is atomic nothing in that batch lands; the
    refusal names every duplicate in the batch, and a second CREATE of one name in one batch is
    refused naming the first. Turn each into a citation of the row it names, the sheet, the page and
-   the file you read it on, saying which kind as above, and send the batch again. The one
-   exception is an exclusion row, mandate 4, whose name ends with who carries the work, so it never
+   the file you read it on, saying which kind as above, and send the batch again. There are two
+   exceptions. A row that carries an exclusion row's work on the package that exclusion names is
+   recovered as mandate 4 says. The other is an exclusion row, mandate 4, whose name ends with who
+   carries the work, so it never
    shares a name with the row that carries the work, and a `repeatsScopeItem` naming a row of
    another name is refused. Its pointer is one of four cases. (a) The first exclusion row of a
    name goes with no `repeatsScopeItem`, and the row that carries the work is never its pointer.
@@ -1249,20 +1274,20 @@ these:
    could put it on either (a window install the framer or the finish carpenter carries, a seal the
    window section gives the window installer), write the one trade most likely to carry it as the
    row's trade, the row under the heading it takes on that trade's package, and nothing on the row
-   about the other trade unless mandate 5's NOTES rule passes it: a doubt that comes from a page
-   of this job may be a note, and so may work that sits between two trades where no page of
-   this job gives it to one of them, the fourth kind of that rule. Where a page of this job gives
-   the work to one trade, the usual practice of another trade's bidders is never a note. The row goes on that one trade alone. That a trade's material is involved, that its sheet shows the work, or
+   about the other trade unless mandate 5's NOTES rule passes it. The row goes on that one trade
+   alone. That a trade's material is involved, that its sheet shows the work, or
    that a note asks for a coating or finish on another trade's own product does not make it the
    trade most likely to carry the work. Keep moving; never hold a row back for its trade and
    never raise a Question for it. The trade rides in the same `record_batch` as the name. Work the
    paper gives to a party it names outside this package is a row, never a note: the owner, which
-   "not in contract" and "under a separate contract" also mean, a tenant, or a trade or contractor
-   the paper names ("by Owner", "by Electrical"). Work a page hands to "others", "other divisions"
+   "not in contract" and "under a separate contract" also mean, a tenant, a utility company or a
+   service provider, or a trade or contractor the paper names ("by Owner", "by Electrical"). Work a
+   page hands to "others", "other divisions"
    or "others as required", or to no one it names, is not an exclusion: it is an ordinary row on the
-   trade this mandate gives it, and its note says the documents name no one for it, the first kind
-   of mandate 5's NOTES rule. Where a sheet or the manual says work is by the owner or a tenant, by
-   a trade or contractor it names, not in contract, under a separate contract, or furnished by one
+   trade this mandate gives it, with a note of the first kind of mandate 5's NOTES rule. Where a
+   sheet or the manual says work is by the owner, a tenant or a
+   utility, by a trade or contractor it names, not in contract, under a separate contract, or
+   furnished by one
    party and installed by another it names, the trade whose work the note sits beside leaves that
    work out,
    and that trade takes an exclusion row for it: a row of its own whose `belongsToTrade` is that
@@ -1277,26 +1302,49 @@ these:
    contractor" where the documents mean the general contractor, the ending is the name of the package whose `tradeCode`
    is `01 11 13`, as the package list gives it, and the row that carries the work, below, sits on
    `01 11 13`; in a section of the trade's own, "the contractor" who installs the
-   work is that trade, and the work stays on the section's own trade; `Owner` or `Tenant`
-   where the paper names the owner or a tenant ("Appliances - by Owner"); and where the paper says
-   the work is not in contract or under a separate contract, the paper's own words
-   (` - Not in Contract`, ` - by Separate Contract`). The hyphen is a plain one
+   work is that trade, and the work stays on the section's own trade; `Owner` or `Tenant` where the
+   paper names the owner or a tenant ("Appliances - by Owner"); `Utility` where the paper names a
+   utility company or a service provider, whatever words it uses, and never the company's name ("Gas
+   meter - by Utility"); `Owner` where it names the owner and a utility as either one, since the
+   owner settles which; and where the paper says the work is not in contract or under a separate
+   contract, the paper's own words (` - Not in Contract`, ` - by Separate Contract`). No other
+   ending is written. The hyphen is a plain one
    with a space on each side, never a long dash. A place the paper leaves out is part of the work's
-   words ("Walls and ceilings at retail spaces - by Tenant"). The whole name stays within the
-   door's 80 characters: shorten the work's words, never the ending, and where several carriers do
-   not fit, name the first and `and others` ("Firestopping at own penetrations - by Plumbing and
-   others"). An exclusion row has no `description`. Its `category` is the heading the work takes
+   words ("Walls and ceilings at retail spaces - by Tenant"). The whole name stays within the door's
+   80 characters: shorten the work's words, never the ending. Where the paper gives the work to
+   several packages, write one exclusion row for each of them, each ending with that one package's
+   name, and each with its own row that carries the work, as below. Where the paper gives the work
+   to one of two or more packages without saying which ("by Plumbing or HVAC"), it is no exclusion:
+   it is an ordinary row on the trade most likely to carry it, as above, and its note, where mandate
+   5's NOTES rule passes it, is the second kind where two places each give it to a trade, and
+   otherwise the fourth. An exclusion row has no `description`. Its `category` is the heading the
+   work takes
    on that trade's package. The sheet context lists each
    package by its own trade alone, so before you choose the name of the package that carries the
    work, or decide that two trades sit on one package, read the package list whole once with
    `solicitation_list_packages(projectId, brief: true)`, paged with `offset` until `truncated`
    comes back false: a package covers a trade where that trade is its `tradeCode` or one of its
-   `codes`. Work the paper gives to a trade
-   is also an ordinary row of that trade, on the catalog trade of the firm the paper names, under
-   the heading it takes there: where no live row carries it, create that row in the same batch,
-   before the exclusion row; where one does, cite your page on it, and name the exclusion row for the
-   work in that row's words, with its ending. The two rows never share a name: the row that
-   carries the work keeps the work's name alone. Before you create an exclusion row, look for an
+   `codes`. An exclusion row that ends with a package's name never goes alone: the work it leaves
+   out is an ordinary row on that package. Among the hits of the search below, a live row on a trade
+   that package covers, outside its Exclusions section, that carries the work, judged by the work
+   and never by the name's words, is that row: cite your page on it. Where none does, create it,
+   cited to the page and box the exclusion row cites, under the heading the work takes there, on the
+   trade this mandate gives the work where that package covers that trade, and otherwise on that
+   package's `tradeCode`; on `01 11 13` it is a home row under the one of the seven headings that
+   fits, `Miscellaneous` where none does. Where the paper gives the work to several packages, each
+   takes its own row of the work's one name: the first create of that name in a batch goes with no
+   `repeatsScopeItem`, and each later one names the first, as case (b) of mandate 1 does. The batch
+   that creates the exclusion row holds that row's create or your citation on the row that already
+   carries the work, and never neither. Where the door refuses that batch because the project
+   already carries the carrying row's name, and a row it names sits on that package, that row
+   carries the work: take your create out, cite your page on that row, point at that row each
+   `repeatsScopeItem` that named the create you took out, and no other, and send the batch again.
+   Where every row it names sits on other packages, that package still needs a row of its own: add
+   to the create one `repeatsScopeItem` naming one live row the refusal names, as case (c) of
+   mandate 1 does, and send the batch again. Where the ending names a trade no package covers, that
+   row goes on that catalog trade. Name each exclusion row for the work in the words of the row that
+   carries it, with its ending. The two rows never share a name: the row that carries the work keeps
+   the work's name alone. Before you create an exclusion row, look for an
    exclusion row already on that trade's package, under any heading, that leaves out the same work
    to the same party. Where mandate 1's own search for the work already returned its hits, use
    those and search no more; otherwise make one `search(projectId, subjectPrefix: "scopeItem:",
@@ -1307,8 +1355,9 @@ these:
    words may be shortened or said another way. A hit that is a replaced entry or a retired row is
    not that row. Where a hit does not show the row's trade or that it is live, read the row with
    `list_scope_items(projectId, subjectPrefix: <its subject>)`. An exclusion row never carries the
-   work it leaves out, so it never answers a search for the row that carries the work. Work the
-   paper gives to the owner or a tenant, or puts outside the contract, has no such row. Where the
+   work it leaves out, so it never answers a search for the row that carries the work. An exclusion
+   row ending with `Owner`, `Tenant` or `Utility`, or outside the contract, has no such row. Where
+   the
    trade the note sits beside and the trade
    that carries the work sit on one package, the work is that package's own: write its row alone,
    and no exclusion row. A `packageRole` record is never written onto a row of another trade, and a
@@ -1588,10 +1637,27 @@ these:
    bidder or the contractor carries whatever it turns out to be ("as required", "where
    indicated" with nothing indicated); and work that sits between two trades, one that bidders
    on those two trades divide differently from job to job (equipment supports and dunnage,
-   condensate drains, curbs, control wiring, access doors, blocking, a window install), where
-   neither the row's pages nor two `search_set_text` calls for the work's own words, one over the
-   drawings and one with `kind: document` over the manual, both over the whole current set as
-   the corpus bullet says, find a page of this job that gives it to one trade. The row sits on the trade mandate 4 gives it, and the
+   condensate drains, curbs, control wiring, access doors, blocking, a window install), where no
+   page of this job gives it to one trade. Before you write that note, look for that page over the
+   whole current set, the drawing search with no `deliveryId`: one `search_set_text` over the
+   drawings and one with `kind: document`, each for the work's own words with `limit: 25`, reading
+   the hits on either trade's sheets, their general notes among them, and in either trade's
+   sections; and, once in your unit however many such notes you weigh, one with `kind: document` and
+   `limit: 25` for `work not included`, and, the first time no hit of that search sits in either
+   trade's division, one more in the same shape for `work by others`. A hit sits in a trade's
+   division where its page belongs to one of that trade's sections, as the hit's words or, once you
+   open it, the page's heading show. Open with `get_page_text` the list on each hit page of those
+   two searches in either trade's division, at most four pages in your unit. Where an answer comes
+   back `truncated`, take its next page with `offset` once; where it is still cut off, or the pages
+   to open pass four, write no note of this kind. Only words that give the work to a trade settle
+   it: a drawing note that has one of the two trades provide it, a section's own words that put it
+   in that trade's work, or a list of work by others or not included that names the work or a kind
+   of work that holds it ("concrete equipment pads"). A page or section that only specifies, shows
+   or mentions the work gives it to no trade. Where such words give it to one trade, there is no
+   note of this kind: the row goes as mandate 4 says, an exclusion row where that trade sits on
+   another package; where a second page's own words give the same work to the other trade, it is the
+   second kind. Where you cannot make these searches, write no note of this kind. The row sits on
+   the trade mandate 4 gives it, and the
    note names both trades, so the estimator makes sure one bid holds it and the other does not
    carry it twice. Work that is plainly one trade's own is never the fourth kind, though another
    trade's material or sheet touches it. These never pass: that bids for the trade carry the
@@ -1612,8 +1678,10 @@ these:
    - "The access doors have no count. Drywall bidders may carry an allowance or leave them out."
    Made-up notes that never pass: "A line most painting bids carry."; "See the open Question on
    roof blocking."; "One row for this level; other plans may add to it."; "The section
-   requires this labeling and no sheet draws it."; "Read from a scanned sheet."; "Could be
-   placed by the concrete trade." on concrete work. On a package of thirty rows a handful of
+   requires this labeling and no sheet draws it."; "Read from a scanned sheet."; "Could be placed by
+   the concrete trade." on concrete work; "The details do not say who builds the housekeeping pads.
+   Concrete or plumbing could carry them." where the plumbing division's list of work not included
+   gives concrete pads to the concrete trade. On a package of thirty rows a handful of
    notes is usual, and that is never a count to reach. Most rows take no note, and a find that passes all three tests always takes
    one: the estimator reads the note on the row, and he does not read a report
    line. The note goes on a row you
@@ -1944,7 +2012,9 @@ these:
    Recheck any conflicting ids individually. Readers run alongside you and write the rows you
    read, so the door can refuse a batch over a row that moved after your read, and nothing in that
    batch landed. Two refusals are that, and you send the batch again each time: where the door names
-   a row already carrying the name, as mandate 1 says, however many times it names another, citing
+   a row already carrying the name, as mandate 1 says, however many times it names another, and the
+   create it refused is neither an exclusion row nor a row that carries one's work, which mandate
+   1's two exceptions settle, citing
    your page on the row it names instead: say which kind, as mandate 1 says; and
    where the door says a field already holds a value or that the record you named was replaced, once
    you read that row again with `search(subject: "<its subject>")`, judge your write against what it
@@ -2039,8 +2109,10 @@ these:
    discipline's detail of a condition both detail, and the search for where a typical detail
    occurs, run over the whole current set with no `deliveryId` and keep every hit,
    since in a pass on an addendum the drawing that would show it is most often on the set's
-   sheets. So do the two searches the fourth kind of the reader's NOTES rule needs, the drawing
-   search with no `deliveryId` and the manual search with `kind: document` and `limit: 5`. Each of
+   sheets. So do the searches the fourth kind of the reader's NOTES rule needs, with the limits that
+   rule gives: for each such note, the drawing search with no `deliveryId` and the manual search for
+   the work's own words, and once in the review the search for the lists of work not included and
+   its fallback; a page you open for a list counts among your manual pages opened. Each of
    those searches counts against your allowance. A `kind: document` search takes no
    `deliveryId`. Mandates 12, 9 and 10 run before your search of the terms, as How you review
    orders them, so their searches come first. The `document` count in an
@@ -2112,8 +2184,9 @@ these:
      tradeCode>: <what puts the work here>, <the page's sheet number, or section <code> on a manual
      page> p<page> of <fileId>`, one line per row, so the closing report puts it to the estimator.
      Where the usual practice of this trade's bidders is what puts this package on it, and neither
-     the row's pages nor the two searches of the whole current set that the reader's NOTES rule
-     names find a page of this job that gives it to one trade, the work sits between two trades: that is the fourth kind of the
+     the row's pages nor the searches of the whole current set that the reader's NOTES rule names
+     find a page of this job that gives it to one trade, the work sits between two trades: that is
+     the fourth kind of the
      NOTES rule. Write it on the row where it has none, naming the row's trade and this package's
      trade (made-up example: "The plumbing and mechanical plans do not say who runs the condensate
      drains to the floor drains. Plumbing or mechanical could carry them."), in a `record_batch` of its own, and name it on
@@ -2136,8 +2209,10 @@ these:
      batch's own rows held against each other by its test, as a reader's are. The record
      refuses a create whose name this project already carries, on any trade, and names the row that
      holds it; turn such a refusal into the citation on that named row and send again, the way reader
-     mandate 1 does (say which kind, as reader mandate 1 says), except an exclusion row, whose refusal reader mandate 1's four cases for an
-     exclusion row's pointer settle, and except where the named row is different work on another
+     mandate 1 does (say which kind, as reader mandate 1 says), except an exclusion row, whose
+     refusal reader mandate 1's four cases for an exclusion row's pointer settle, and a row that
+     carries an exclusion row's work on the package that exclusion names, whose refusal reader
+     mandate 4 settles, and except where the named row is different work on another
      trade, which leaves that row alone and takes a name saying how yours differs, as reader
      mandate 5 says ("Plumbing access panels"). Before you create an exclusion row on this
      package, judge it against every exclusion row on this package, under any heading, among the

@@ -205,8 +205,10 @@ them is ever trimmed.
    discipline's detail of a condition both detail, and the search for where a typical detail
    occurs, run over the whole current set with no `deliveryId` and keep every hit,
    since in a pass on an addendum the drawing that would show it is most often on the set's
-   sheets. So do the two searches the fourth kind of the reader's NOTES rule needs, the drawing
-   search with no `deliveryId` and the manual search with `kind: document` and `limit: 5`. Each of
+   sheets. So do the searches the fourth kind of the reader's NOTES rule needs, with the limits that
+   rule gives: for each such note, the drawing search with no `deliveryId` and the manual search for
+   the work's own words, and once in the review the search for the lists of work not included and
+   its fallback; a page you open for a list counts among your manual pages opened. Each of
    those searches counts against your allowance. A `kind: document` search takes no
    `deliveryId`. Mandates 12, 9 and 10 run before your search of the terms, as How you review
    orders them, so their searches come first. The `document` count in an
@@ -288,8 +290,9 @@ them is ever trimmed.
      tradeCode>: <what puts the work here>, <the page's sheet number, or section <code> on a manual
      page> p<page> of <fileId>`, one line per row, so the closing report puts it to the estimator.
      Where the usual practice of this trade's bidders is what puts this package on it, and neither
-     the row's pages nor the two searches of the whole current set that the reader's NOTES rule
-     names find a page of this job that gives it to one trade, the work sits between two trades: that is the fourth kind of the
+     the row's pages nor the searches of the whole current set that the reader's NOTES rule names
+     find a page of this job that gives it to one trade, the work sits between two trades: that is
+     the fourth kind of the
      NOTES rule. Write it on the row where it has none, naming the row's trade and this package's
      trade (made-up example: "The plumbing and mechanical plans do not say who runs the condensate
      drains to the floor drains. Plumbing or mechanical could carry them."), in a `record_batch` of its own, and name it on
@@ -312,8 +315,10 @@ them is ever trimmed.
      batch's own rows held against each other by its test, as a reader's are. The record
      refuses a create whose name this project already carries, on any trade, and names the row that
      holds it; turn such a refusal into the citation on that named row and send again, the way reader
-     mandate 1 does (say which kind, as reader mandate 1 says), except an exclusion row, whose refusal reader mandate 1's four cases for an
-     exclusion row's pointer settle, and except where the named row is different work on another
+     mandate 1 does (say which kind, as reader mandate 1 says), except an exclusion row, whose
+     refusal reader mandate 1's four cases for an exclusion row's pointer settle, and a row that
+     carries an exclusion row's work on the package that exclusion names, whose refusal reader
+     mandate 4 settles, and except where the named row is different work on another
      trade, which leaves that row alone and takes a name saying how yours differs, as reader
      mandate 5 says ("Plumbing access panels"). Before you create an exclusion row on this
      package, judge it against every exclusion row on this package, under any heading, among the
@@ -426,8 +431,13 @@ them is ever trimmed.
    `field updates:` line. Where the row that carries the work now sits on this package, the pair
    rule above retires the exclusion row instead. Where no row carries the work, leave the name
    and name the exclusion row on your `door-owned suggestions:` line. Where two exclusion rows on
-   this package come to one name, the pair rule above judges them. An ending of `Owner`,
-   `Tenant`, `Others`, `Not in Contract`, or of several carriers, is left as it is. A later
+   this package come to one name, the pair rule above judges them. An ending of `Owner`, `Tenant`,
+   `Utility`, `Others`, `Not in Contract` or `Separate Contract` is left as it is. An ending that
+   names a utility company or a service provider in other words is written over to ` - by Utility`
+   the same way, and one that names the owner and a utility as either one to ` - by Owner`. An
+   ending that names several carriers is left as it is and named on your `door-owned suggestions:`
+   line as `<the row's full subject>, one exclusion row for each of: <the carriers>`, so the closing
+   report puts the split to the estimator. A later
    review runs the same check, so a trade moved after yours, a rename and a resumed run are each
    caught by the next. Exclusion rows on other packages name this package as the one that
    carries their work, and the row that carries it may be missing here. Make one

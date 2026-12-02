@@ -286,9 +286,10 @@ in its place.
           by reader mandate 4's one `search` for the words that name the work, its hits read as
           reader mandate 4 says. Where one does, cite your page on it and create none. Where the half
           goes to several trades and the script gives you its exclusion rows, check the condition
-          for each of the half's trades as the condition bullet above says, write the exclusion
-          rows where it holds for any of them, and end each name with only the packages for whose
-          trades it holds.
+          for each of the half's trades as the condition bullet above says, write each printed
+          exclusion row whose ending names a trade the condition holds for, or the package of such a
+          trade, on the package its line prints, and none whose ending names a trade it does not
+          hold for.
         - `you write it: no, carried by <tradeCode>` or `you write it: no, left to <tradeCode>`: the
           review of that package writes this half, and the exclusion row for it on this package
           where the line keeps the work off this package, `left to` where the half is undecided or

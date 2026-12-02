@@ -154,14 +154,30 @@ writing it).
   same batch and nothing else in the value. Its `name` is the work, then ` - by ` and who carries
   it: the name of the package that covers the carrying trade, as `solicitation_list_packages`
   gives it; that trade's `name` off `directory_list_trades` where no package covers it; `Owner` or
-  `Tenant` where the drawings or the manual name one; and where they put it outside the contract,
-  their own words (` - Not in Contract`, ` - by Separate Contract`). Work a page hands to "others"
+  `Tenant` where the drawings or the manual name one; `Utility` where they name a utility company or
+  a service provider, never the company's name; `Owner` where they name the owner and a utility as
+  either one; and where they put it outside the contract, their own words (` - Not in Contract`,
+  ` - by Separate Contract`). No other ending is written. Work a page hands to "others"
   or to no one it names is not an exclusion: it is an ordinary row on the trade that does the work,
   with a note saying the documents name no one for it. Two names in that shape:
   `Heat trace power - by Electrical` and `Appliances - by Owner`. The whole name stays within 80 characters: shorten the work's words,
-  never the ending, and where several carriers do not fit, name the first and `and others`. An
-  exclusion row has no `description`. The row that carries the work keeps the work's name alone,
-  so the two never share a name.
+  never the ending. Where several packages carry the work, write one exclusion row for each, each
+  ending with that one package's name and each with its row that carries the work. Where the
+  drawings or the manual give the work to one of two packages without saying which, it is no
+  exclusion: it is an ordinary row on the trade most likely to carry it, and its note is the
+  person's own, as the rule on notes above says. An
+  exclusion row has no `description`. The row that carries the work keeps the work's name alone, so
+  the two never share a name. Where the ending names a package and no live row on it carries the
+  work, judged by the work, create that row in the same batch, cited to the same page, on the trade
+  that does the work where that package covers it and otherwise on that package's `tradeCode`; on
+  the general requirements package it goes under the heading that fits. Where several packages carry
+  the work, each takes its row of the one name, and each later create of that name in the batch
+  names the first with `repeatsScopeItem`. Where the record refuses the batch because the project
+  carries that row's name, and a row it names sits on that package, that row carries the work: take
+  your create out, cite on that row, point at that row each `repeatsScopeItem` that named the create
+  you took out, and no other, and send the batch again. Where every row it names sits on other
+  packages, add to the create one `repeatsScopeItem` naming one live row the refusal names, and send
+  the batch again.
 
   Before you create an exclusion row, look for one already on that trade's package, under any
   heading, that leaves out the same work to the same party: one `search(projectId,
