@@ -20,26 +20,44 @@ Usage:
     sh run.sh names_scan.py boundary <ledger> <window> --names-dir <dir>
 
 pass: every unit of the pass's plan block whose latest `verified` line in the window reads
-`result ok` must have as many distinct subjects on the names files as that line's `items`. Where
-one has fewer, or more, the scan refuses (exit 2) and names each unit and its two counts. Otherwise
-it prints a `note` line for each unit of the pass holding a name alike with another unit of the
-pass that no overlap note on the ledger joins it to yet, ready to append:
+`result ok` must have at least as many distinct subjects on the names files as that line's
+`items`. Where one has fewer, the scan refuses (exit 2) and names each unit and its two counts.
+Otherwise it prints, ready to append, one `deviation` line for each unit of the pass whose names
+outnumber its `items`, since another read numbered a row under its prefix (see below), and a
+`note` line for each unit of the pass holding a name alike with another unit of the pass that no
+overlap note on the ledger joins it to yet:
 
     note <window> <pass> - overlap <name> in <unit> and <unit>
 
 boundary: the same check over every unit of the window verified ok, and every unit of the window
 dispatched whose latest read did not verify ok (a mismatch, or no `verified` line) must have at
 least one line, its names off the record or its `none` line, since its rows stay on the record
-whatever its check found. Where any is short, the scan refuses (exit 2) and names each unit with
-its pass, grouped by pass. Otherwise it prints a `note` line for each unit of the window holding
-a name alike with another unit that no overlap note on the ledger joins it to yet, whichever pass
-each unit ran or was verified in, so a unit a replan moved is compared with every other:
+whatever its check found. A unit verified ok whose names are fewer than its `items` after the
+boundary wrote them off the record (its `names of <unit> written from the record at the
+boundary` note is on the ledger) is not short: the record holds what it holds, and writing the
+names again changes nothing. That note stands only while no later `dispatch` or `verified` line
+reads the unit: a later read is held to its names again. Where any is short, the scan refuses (exit 2) and names each unit
+with its pass, grouped by pass. Otherwise it prints one `deviation` line for each unit verified ok
+whose names on the record do not add up to its `items`, then a `note` line for each unit of the
+window holding a name alike with another unit that no overlap note on the ledger joins it to yet,
+whichever pass each unit ran or was verified in, so a unit a replan moved is compared with every
+other:
 
     note <window> boundary - overlap <name> in <unit> and <unit>
 
 and last, always:
 
     note <window> boundary - overlap scan read <n> new item names, every unit of <u> in <p> passes
+
+A unit whose names do not add up to its `items` is never left out of the scan: every name on the
+names files under its prefix is compared. Its `deviation` line goes under the unit's own pass and
+id, so the closing report names the unit by its sheet or package in its detail part, never as
+work not read, and only once a run, whichever scan finds it first:
+
+    note <window> <pass> <unit> deviation <n> names on file under its numbering, where it counted <m> items; all <n> were compared in the check for the same work written twice
+
+with `1 name` and `it was compared`, or `no names` and `there was none to compare`, where the
+names number one or none, and `1 item` or `no items` where the `items` do.
 
 Two names are alike when they read the same in lower case with every run of characters other
 than letters and digits taken as one space, once each trailing place phrase is taken off: a level,
@@ -66,6 +84,13 @@ from pathlib import Path
 NAMED_AT_MOST = 20
 # An overlap note's clause, as this scan writes it: the name, then the two units.
 _NOTED_RE = re.compile(r"^overlap (.+) in (\S+) and (\S+)$")
+# The boundary runner's note that it wrote a unit's names off the record.
+_FETCHED_RE = re.compile(r"^deviation names of (\S+) written from the record at the boundary$")
+# This scan's note on a unit whose names do not add up to its `items`, after `deviation`.
+_UNCOUNTED_RE = re.compile(
+    r"^deviation (?:[0-9]+|no) names? on file under its numbering, where it counted (?:[0-9]+|no) items?; "
+    r"(?:all [0-9]+ were compared|it was compared|there was none to compare) in the check for the same work written twice$"
+)
 
 
 class ScanError(Exception):
@@ -121,6 +146,10 @@ def read_ledger(path: Path, window: str) -> dict:
     units: dict[str, dict] = {}
     # Each overlap already on the ledger, as its name read alike and the two units it names.
     noted: set[tuple[str, frozenset[str]]] = set()
+    # The units whose names the boundary wrote off the record with no read of the unit after, and
+    # those this scan already named as not adding up.
+    fetched: set[str] = set()
+    uncounted: set[str] = set()
     # Only whole lines, each ending in a newline, as the summary script reads them, so a line still
     # being appended is not read until it is whole.
     data = path.read_bytes()
@@ -130,11 +159,20 @@ def read_ledger(path: Path, window: str) -> dict:
         if len(parts) < 4 or parts[0] not in ("dispatch", "verified", "note") or parts[1] != window:
             continue
         if parts[0] == "note":
-            overlap = _NOTED_RE.match(" ".join(parts[4:]))
+            clause = " ".join(parts[4:])
+            overlap = _NOTED_RE.match(clause)
             if overlap:
                 noted.add((alike_key(overlap.group(1)), frozenset((overlap.group(2), overlap.group(3)))))
+            fetch = _FETCHED_RE.match(clause) if parts[2] == "boundary" else None
+            if fetch:
+                fetched.add(fetch.group(1))
+            if parts[3] != "-" and _UNCOUNTED_RE.match(clause):
+                uncounted.add(parts[3])
             continue
         unit = units.setdefault(parts[3], {"pass": parts[2], "verified": None, "since": False})
+        # A read of the unit after its names were written off the record ends that note's excuse:
+        # the read's names are held to its `items` again.
+        fetched.discard(parts[3])
         if parts[0] == "dispatch":
             unit["since"] = True
             if unit["verified"] is None:
@@ -147,7 +185,7 @@ def read_ledger(path: Path, window: str) -> dict:
         except (ValueError, IndexError):
             raise ScanError(f"{path} line {number}: a verified line with no whole `items` or no `result`") from None
         unit.update({"pass": parts[2], "verified": {"items": items, "result": result}, "since": False})
-    return {"units": units, "noted": noted}
+    return {"units": units, "noted": noted, "fetched": fetched, "uncounted": uncounted}
 
 
 def read_names(folder: Path) -> dict[str, dict]:
@@ -193,9 +231,19 @@ def plan_units(plan: Path, window: str, pass_id: str) -> list[str]:
     return list(block["units"])
 
 
-def short_units(units: dict[str, dict], names: dict[str, dict], wanted: list[str], whole_only: bool) -> list[str]:
-    """Each unit of `wanted` whose names are not whole, as one clause naming its counts."""
+def short_units(
+    units: dict[str, dict], names: dict[str, dict], wanted: list[str], whole_only: bool, fetched: set[str],
+) -> tuple[list[str], list[tuple[str, int, int]]]:
+    """
+    Each unit of `wanted` whose names are not whole, as one clause naming its counts; and each unit
+    verified ok whose names are whole as far as the record goes and still do not add up to its
+    `items`, as its id, its count of names and its `items`. Names that outnumber the `items` are
+    whole: another read numbered a row under the unit's prefix. Names fewer than the `items` are
+    whole once the boundary wrote them off the record (a unit in `fetched`, which holds it only
+    while no read of the unit follows that note), since writing them again reads the same record.
+    """
     short: list[str] = []
+    uncounted: list[tuple[str, int, int]] = []
     for unit_id in wanted:
         unit = units.get(unit_id)
         if unit is None:
@@ -204,12 +252,40 @@ def short_units(units: dict[str, dict], names: dict[str, dict], wanted: list[str
         count = len(held["subjects"])
         verified = unit["verified"]
         if verified is not None and verified["result"] == "ok" and not unit["since"]:
-            if count != verified["items"]:
+            if count == verified["items"]:
+                continue
+            if count > verified["items"] or unit_id in fetched:
+                uncounted.append((unit_id, count, verified["items"]))
+            else:
                 short.append(f"{unit_id} (pass {unit['pass']}): {count} names of {verified['items']} items")
         elif not whole_only and count == 0 and not held["none"]:
             why = "its latest check read mismatch" if verified is not None else "it has no verified line"
             short.append(f"{unit_id} (pass {unit['pass']}): no names, {why}")
-    return short
+    return short, uncounted
+
+
+def uncounted_notes(uncounted: list[tuple[str, int, int]], units: dict[str, dict], named: set[str], window: str) -> list[str]:
+    """
+    One `deviation` line under its own pass for each unit whose names do not add up to its `items`
+    and that no such line on the ledger names yet, in words the closing report shows after the
+    unit's sheet or package.
+    """
+    lines: list[str] = []
+    for unit_id, count, items in uncounted:
+        if unit_id in named:
+            continue
+        counted = "no items" if items == 0 else "1 item" if items == 1 else f"{items} items"
+        if count == 0:
+            held, compared = "no names", "there was none to compare"
+        elif count == 1:
+            held, compared = "1 name", "it was compared"
+        else:
+            held, compared = f"{count} names", f"all {count} were compared"
+        lines.append(
+            f"note {window} {units[unit_id]['pass']} {unit_id} deviation {held} on file under its numbering, "
+            f"where it counted {counted}; {compared} in the check for the same work written twice"
+        )
+    return lines
 
 
 def overlaps(scope: list[str], names: dict[str, dict], noted: set[tuple[str, frozenset[str]]], window: str, where: str) -> list[str]:
@@ -281,18 +357,22 @@ def main(argv: list[str] | None = None) -> int:
         units = ledger["units"]
         if args.mode == "pass":
             wanted = plan_units(args.plan, args.window, args.pass_id)
-            short = short_units(units, names, wanted, whole_only=True)
+            # A pass writes nothing from the record on its own, so only names that outnumber the
+            # `items` pass here; fewer are written again off the record first.
+            short, uncounted = short_units(units, names, wanted, whole_only=True, fetched=set())
             if short:
                 raise NotWhole(
                     f"pass {args.pass_id}: the names of {len(short)} unit(s) are not whole; write each unit's "
                     f"lines off its verify_unit answer and run this again: " + "; ".join(short)
                 )
+            for line in uncounted_notes(uncounted, units, ledger["uncounted"], args.window):
+                print(line)
             for line in overlaps([u for u in wanted if u in units], names, ledger["noted"], args.window, args.pass_id):
                 print(line)
             return 0
 
         wanted = sorted(units)
-        short = short_units(units, names, wanted, whole_only=False)
+        short, uncounted = short_units(units, names, wanted, whole_only=False, fetched=ledger["fetched"])
         if short:
             by_pass: dict[str, list[str]] = {}
             for clause in short:
@@ -304,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
                 f"window {args.window}: the names of {len(short)} unit(s) in {len(by_pass)} pass(es) are not whole: "
                 + "; ".join(named) + more
             )
+        for line in uncounted_notes(uncounted, units, ledger["uncounted"], args.window):
+            print(line)
         for line in overlaps(wanted, names, ledger["noted"], args.window, "boundary"):
             print(line)
         total = sum(len(names.get(u, {"subjects": {}})["subjects"]) for u in wanted)

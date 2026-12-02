@@ -345,6 +345,15 @@ BOOKKEEPING = (
     (re.compile(r"(?:^| )read again granted for read ([0-9]+)$"), "you asked for it to be read again, and read {0} was its read"),
     (re.compile(r"(?:^| )read again withdrawn for read ([0-9]+)$"), "the ask to read it again was taken back, since read {0} could not be made in this run"),
     (re.compile(rf"(?:^| ){re.escape(pass_summary.GO_ON_NOTE)}$"), "you said to go on after three of its reads were cut off or could not be made"),
+    # The names scan's own line is the whole clause, so a clause that says more before it is not taken.
+    (re.compile(r"^([0-9]+) (names?) on file under its numbering, where it counted ([0-9]+|no) (items?); "
+                r"(?:all [0-9]+ were compared|it was compared) in the check for the same work written twice$"),
+     "its read counted {2} {3} and the run's list of its rows held {0} {1}; I checked each name on that list for the "
+     "same work written twice"),
+    (re.compile(r"^no names on file under its numbering, where it counted ([0-9]+) (items?); "
+                r"there was none to compare in the check for the same work written twice$"),
+     "its read counted {0} {1} and the run's list of its rows held no names, so I had none of its names to check for "
+     "the same work written twice"),
 )
 
 # What the index of every page each item appears on leaves uncited, kind by kind, in plain words.

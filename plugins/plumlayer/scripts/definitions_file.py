@@ -7,18 +7,28 @@ definitions_file.py: turn one code list a schedule or legend prints into the bat
     sheet <sheet number>
     file <fileId>
     page <pageInPdf>
+    acronyms <ACRONYM> <ACRONYM> ...
     columns <column>	<column>	...
     headers	<header>	<header>	...
     <code>	<cell>	<cell>	...	<x0,y0,x1,y1 or ->
     EOF
 
 The first four lines name the list's kind (the same kind as the argument), the sheet and page it is
-printed on and the drawing file of that page. The `columns` line names each column the list prints,
+printed on and the drawing file of that page. The `acronyms` line, given only where it is needed,
+names each acronym of five or more letters the list's headers print, in capitals, a space or tab
+between each. The `columns` line names each column the list prints,
 in order, each one word in camel case as the reader writes a definition's column, a tab between
 each. The `headers` line follows it: each column's header as the list prints it, in the columns'
 order, a tab before each and one place for each column, written as the reader mandate says (`BOD
 Model Number`). A place is left empty where the list prints no header over that column, as a legend
-often prints none; the line itself is never left out. A header's letters and digits, read without
+often prints none; the line itself is never left out. Each run of letters in a header, read apart
+from the digits and signs beside it (`WEIGHT/lbs` holds `WEIGHT` and `lbs`), is held on its own
+where it is written in capitals, a letter outside A to Z counting as a letter of its run: a run of
+four letters or fewer is taken as an acronym or a unit, with a period after it or without (`HP`,
+`LBS.`, `CO2`, `W.C.`, `IN.WG`), since a unit stays as printed and nothing here can tell one from a
+shortened word; and a run of five or more letters is a word the schedule prints in capitals,
+written as a word (`Weight`), unless the `acronyms` line names it. A run in mixed
+or lower case passes. A header's letters and digits, read without
 case, are its column's letters and digits, except over `name`, which carries the description column
 whatever it is headed. Then one line per code: the code, its cells in the columns' order, and last
 the box of the schedule row or legend line it was read from, its four page points as the page text
@@ -36,8 +46,11 @@ line gave one. A kind's declaration and its trade stay in the reader's own batch
 
 Refuses, in one line on stderr and with nothing written: a header line missing or given twice, a
 kind other than the argument's, a page that is not a whole number above 0, a column that is not one
-word in camel case or is named twice, a headers line missing after the columns line, holding a
-place count other than the columns' or a header that does not spell its column, a code given twice, a row
+word in camel case or is named twice, an `acronyms` line naming a word not in capital letters, of
+four letters or fewer, or that no header holds, a headers line missing after the columns line,
+holding a place count other than the columns', a header holding a run in capitals that is not
+taken as an acronym (its refusal says to write it as a word or name it on the `acronyms` line) or
+a header that does not spell its column, a code given twice, a row
 with more cells than columns, a code with no cell to write (its refusal says to leave it out and
 name it as not readable), a box that is not four numbers or `-`, and a file of more than 20,000
 entries, the most one `record_batch_file` call takes.
@@ -61,8 +74,14 @@ import ledger
 INSTRUMENT = "scope-vocabulary-reader"
 MAX_ENTRIES = 20_000
 HEADERS = ("kind", "sheet", "file", "page")
+# The labeled line a list gives only where a header prints a long acronym.
+ACRONYMS = "acronyms"
+# A word in capitals of more letters than this is a word, unless the acronyms line names it.
+ACRONYM_MOST_LETTERS = 4
 BATCHES_FOLDER = "batches"
 _CAMEL_RE = re.compile(r"^[a-z][A-Za-z0-9]*$")
+# A run of letters, of any alphabet, as a header's capitals are read.
+_LETTERS_RE = re.compile(r"[^\W\d_]+")
 _NUMBER_RE = re.compile(r"^-?[0-9]+(?:\.[0-9]+)?$")
 HEADER_EVIDENCE_KEY = "columnHeader"
 MAX_HEADER_CHARS = 120
@@ -93,8 +112,50 @@ def _box(text: str, code: str) -> list[int | float] | None:
     return box
 
 
-def _headers(line: str, columns: list[str]) -> list[str]:
+def _acronyms(value: str | None) -> list[str]:
+    """
+    The acronyms line's words, each in capital letters and of five or more letters; none where the
+    list gives no such line.
+    """
+    if value is None:
+        return []
+    words = [w for w in re.split(r"[ \t,]+", value) if w]
+    for word in words:
+        if not _LETTERS_RE.fullmatch(word) or not word.isupper():
+            raise DefinitionsError(
+                f"the `acronyms` line names {word!r}; name each acronym in capital letters as the "
+                "schedule prints it, a space between each")
+        if len(word) <= ACRONYM_MOST_LETTERS:
+            raise DefinitionsError(
+                f"the `acronyms` line names {word!r}, of {ACRONYM_MOST_LETTERS} letters or fewer; take it "
+                "off the line, since a word in capitals that short is already taken as an acronym or a unit")
+    return words
+
+
+def _capital_runs(header: str) -> list[str]:
+    """
+    Each run of letters in the header written in capitals, a letter outside A to Z counted as a
+    letter of its run.
+    """
+    return [found.group(0) for found in _LETTERS_RE.finditer(header) if found.group(0).isupper()]
+
+
+def _capital_word(header: str, acronyms: list[str]) -> str | None:
+    """
+    The header's first run of letters written in capitals that is not taken as an acronym or a
+    unit: one of five or more letters the acronyms line does not name. None where every such run
+    passes: four capital letters or fewer, whatever sign or period follows, and runs in mixed or
+    lower case.
+    """
+    for run in _capital_runs(header):
+        if len(run) > ACRONYM_MOST_LETTERS and run not in acronyms:
+            return run
+    return None
+
+
+def _headers(line: str, columns: list[str], acronyms: list[str] | None = None) -> list[str]:
     """The headers line's header for each column, empty where the list prints none."""
+    acronyms = acronyms or []
     if not re.match(r"headers(?:[ \t]|$)", line):
         raise DefinitionsError(NO_HEADERS_LINE)
     rest = line[len("headers"):]
@@ -112,15 +173,23 @@ def _headers(line: str, columns: list[str]) -> list[str]:
             continue
         if len(header) > MAX_HEADER_CHARS:
             raise DefinitionsError(f"the header over {column} is longer than {MAX_HEADER_CHARS} characters")
-        worded = [w for w in header.split() if re.search(r"[A-Za-z]", w)]
-        if len(worded) > 1 and all(w == w.upper() for w in worded):
+        word = _capital_word(header, acronyms)
+        if word is not None:
             raise DefinitionsError(
-                f"the header {header!r} is in the schedule's capitals; write its words in Title Case, "
-                "each acronym in capitals and each unit as printed")
+                f"the header {header!r} holds {word!r} in the schedule's capitals; write a word as a word "
+                "(`Finish`, not `FINISH`), and where the schedule prints an acronym read letter by letter, "
+                "name it on an `acronyms` line before the columns line (`acronyms KCMIL`) and send the "
+                "list again")
         if column != NAME_COLUMN and re.sub(r"[^A-Za-z0-9]", "", header).lower() != column.lower():
             raise DefinitionsError(
                 f"the header {header!r} does not spell its column {column}; check the column's name "
                 "against the header the list prints")
+    held = {run for header in headers for run in _capital_runs(header)}
+    for acronym in acronyms:
+        if acronym not in held:
+            raise DefinitionsError(
+                f"the `acronyms` line names {acronym!r}, which no header holds in capitals; take it off "
+                "the line, or write the header as the schedule prints it")
     return headers
 
 
@@ -157,8 +226,9 @@ def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
                     if columns.count(column) > 1:
                         raise DefinitionsError(f"the column {column} is named twice")
                 continue
-            if key not in HEADERS:
-                raise DefinitionsError(f"line {number} is none of the kind, sheet, file, page or columns lines: {line.strip()[:60]}")
+            if key not in HEADERS and key != ACRONYMS:
+                raise DefinitionsError(
+                    f"line {number} is none of the kind, sheet, file, page, acronyms or columns lines: {line.strip()[:60]}")
             if key in header:
                 raise DefinitionsError(f"the {key} line is given twice")
             if not value:
@@ -166,7 +236,7 @@ def entries_of(text: str, kind: str) -> tuple[list[dict], int]:
             header[key] = value
             continue
         if headers is None:
-            headers = _headers(line.lstrip(" "), columns)
+            headers = _headers(line.lstrip(" "), columns, _acronyms(header.get(ACRONYMS)))
             continue
         fields = line.split("\t")
         code = fields[0].strip()

@@ -24933,6 +24933,38 @@ def _codes_definitions_arm(scripts: Path, root: Path) -> list[str]:
     legend_lines = [json.loads(line) for line in legend.read_text(encoding="utf-8").splitlines()] if legend.is_file() else []
     if code != 0 or len(legend_lines) != 1 or "columnHeader" in legend_lines[0]["evidence"]:
         errors.append(f"a list with no printed headers did not write its cells without one: exit {code}, {out!r}, {err!r}")
+    # A header written in capitals, each run of letters held on its own: a run of four letters or
+    # fewer is taken as an acronym or a unit, with a period after it or without; a longer run
+    # passes only where the acronyms line names it; and a name on the acronyms
+    # line no header holds, or of four letters or fewer, is refused. Each header that passes is
+    # in the written file as sent, over a cell of its own.
+    passes = (
+        ("a header made only of acronyms", _codes_table(["A\tDoor\t480 / 5 / 10\t-"], columns="name\tvHpKva",
+                                                       headers="Description\tV / HP / KVA"), "vHpKva", "V / HP / KVA"),
+        ("a long acronym the acronyms line names", _codes_table(
+            ["A\tDoor\t250\t-"], columns="name\tkcmil", headers="Description\tKCMIL").replace("columns\t", "acronyms KCMIL\ncolumns\t", 1),
+         "kcmil", "KCMIL"),
+        ("a long acronym the acronyms line names, joined to a unit", _codes_table(
+            ["A\tDoor\t2\t-"], columns="name\tkcmilFt", headers="Description\tKCMIL/FT").replace(
+            "columns\t", "acronyms KCMIL\ncolumns\t", 1), "kcmilFt", "KCMIL/FT"),
+        ("short acronyms joined to digits, signs and periods", _codes_table(
+            ["A\tDoor\t1\t2\t3\t4\t-"], columns="name\tco2\tfla208v\tinWg\twC",
+            headers="Description\tCO2\tFLA @ 208V\tIN.WG\tW.C."), "inWg", "IN.WG"),
+        # A unit stays as printed, and nothing in a header tells a unit with a period from a shortened word.
+        ("a unit or short word in capitals with a period", _codes_table(
+            ["A\tDoor\t1\t2\t3\t4\t-"], columns="name\tlbs\tno\tmaxKw\tinWg",
+            headers="Description\tLBS.\tNO.\tMAX./KW\tIN.WG."), "lbs", "LBS."),
+        ("a long acronym the acronyms line names, with a period", _codes_table(
+            ["A\tDoor\t250\t-"], columns="name\tkcmil", headers="Description\tKCMIL.").replace(
+            "columns\t", "acronyms KCMIL\ncolumns\t", 1), "kcmil", "KCMIL."),
+    )
+    for label, table, column, header in passes:
+        code, out, err = _codes_run(script, [str(folder), "i1-A6-8", "doorType"], table)
+        written = folder / "batches" / "i1-A6-8-doorType.jsonl"
+        cells = [json.loads(line) for line in written.read_text(encoding="utf-8").splitlines()] if code == 0 and written.is_file() else []
+        held = [e["evidence"].get("columnHeader") for e in cells if e["predicate"] == column]
+        if code != 0 or not out.startswith("entries ") or held != [header]:
+            errors.append(f"{label} was refused or its header not written as sent: exit {code}, {out!r}, {err!r}, {held}")
     part_code, part_out, _ = _codes_run(script, [str(folder), "i1-A6-1", "doorType", "2"], _codes_table(_CODES_FIVE))
     if part_code != 0 or not part_out.endswith("i1-A6-1-doorType-2.jsonl"):
         errors.append(f"a part's file is not named for its part: {part_out!r}")
@@ -24956,7 +24988,27 @@ def _codes_definitions_arm(scripts: Path, root: Path) -> list[str]:
         ("an empty place left out", _codes_table(_CODES_FIVE, headers="Material\tFire Rating"),
          "2 places and the list 3 columns"),
         ("a header in the schedule's capitals", _codes_table(_CODES_FIVE, headers="Description\tMaterial\tFIRE RATING"),
-         "is in the schedule's capitals"),
+         "holds 'RATING' in the schedule's capitals; write a word as a word"),
+        ("a one-word header in capitals", _codes_table(["A\tDoor\t-"], columns="name\tweight", headers="Description\tWEIGHT"),
+         "holds 'WEIGHT' in the schedule's capitals; write a word as a word"),
+        ("a long word in capitals with a period", _codes_table(["A\tDoor\t-"], columns="name\tmounting",
+                                                               headers="Description\tMOUNTING."),
+         "holds 'MOUNTING' in the schedule's capitals"),
+        ("a long acronym with no acronyms line", _codes_table(["A\tDoor\t-"], columns="name\tkcmil", headers="Description\tKCMIL"),
+         "name it on an `acronyms` line before the columns line"),
+        ("a name on the acronyms line no header holds", _codes_table(
+            ["A\tDoor\t-"], columns="name\tkcmil", headers="Description\tKCMIL").replace(
+            "columns\t", "acronyms KCMIL MBTUH\ncolumns\t", 1),
+         "the `acronyms` line names 'MBTUH', which no header holds in capitals"),
+        ("a long word in capitals joined to a unit", _codes_table(["A\tDoor\t-"], columns="name\tweightLbs",
+                                                                  headers="Description\tWEIGHT/lbs"),
+         "holds 'WEIGHT' in the schedule's capitals"),
+        ("a long word in capitals with a letter outside A to Z", _codes_table(["A\tDoor\t-"], columns="name\tetage",
+                                                                              headers="Description\tÉTAGE"),
+         "holds 'ÉTAGE' in the schedule's capitals"),
+        ("a short name on the acronyms line", _codes_table(
+            ["A\tDoor\t-"], columns="name\thp", headers="Description\tHP").replace("columns\t", "acronyms HP\ncolumns\t", 1),
+         "the `acronyms` line names 'HP', of 4 letters or fewer"),
         ("headers typed with spaces", _codes_table(_CODES_FIVE, headers=None).replace(
             "columns\tname\tmaterial\tfireRating\n", "columns\tname\tmaterial\tfireRating\nheaders Description Material Fire Rating\n"),
          "puts a tab before each header"),
@@ -25126,7 +25178,12 @@ def check_code_lists(plugin_path: Path, marketplace_root: Path) -> Result:
         "C1 a five-code table written as 11 entries in the record's definition shape, a blank cell not written, a code "
         "with no box written with no box, a part named for its part, and a code twice, a row past its columns, a column "
         "off camel case or named twice, another kind, a code with no cell, a bad box, a file over 20,000 entries and a "
-        "list with no header each refused with nothing written; C2 the codes command whole on a schedule, short on "
+        "list with no header each refused with nothing written, a header of acronyms, short acronyms joined to digits, "
+        "signs and periods, a unit or short word in capitals with a period, and a long acronym the acronyms line names, "
+        "alone, joined to a unit or with a period, written with each "
+        "header as sent, and a word in capitals, alone, joined to a unit, with a period or with a letter outside A to Z, "
+        "a long acronym the line does not name, a name on "
+        "the line no header holds and a name on it of four letters or fewer each refused; C2 the codes command whole on a schedule, short on "
         "one, short past what another sheet holds, short on a schedule no code cites, whole on a legend of drawn "
         "symbols and a notes sheet with no list, whole on a schedule whose only list another sheet holds and a "
         "legend whose every code is not readable, whole on two tables of one kind sharing a code, whole with a code "
@@ -26476,6 +26533,181 @@ def check_names_alike_by_place(plugin_path: Path, marketplace_root: Path) -> Res
         f"{len(_NAMES_ALIKE)} pairs apart by place alone read alike, {len(_NAMES_NOT_ALIKE)} pairs "
         f"apart by their work, a word after floor or a place inside the name read apart, and one "
         f"overlap note for two place rows, written once; bound: invented names, not a real run's"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: names scan past a unit that does not add up
+# --------------------------------------------------------------------------- #
+#
+# On a measured run one manual part numbered its new rows under two other parts' prefixes, so the
+# record held one more row under each of those parts than its `items` counted. The window boundary
+# scan refused on the two parts, writing their names off the record again changed nothing, and the
+# check for the same work written twice did not run on the whole job. The shipped `names_scan.py`
+# now takes names that outnumber a unit's `items`, and names fewer than its `items` once the
+# boundary wrote them off the record with no read of the unit after, as whole: it compares every
+# name on the names files, prints one deviation line for each such unit under the unit's own
+# pass, and prints it once a run, in pass mode or at the boundary. Names fewer than the `items`
+# that the boundary has not written off the record, or that a read of the unit after that note
+# left short, still refuse. The closing report names the deviation line in its detail part only,
+# never under what could not be read. The check runs the scripts over an invented ledger, read
+# plan and names folder. Honest bound: invented files, and whether the runner appends what the
+# script prints is the live run's.
+
+_UNCOUNTED_LEDGER = (
+    "dispatch 3 i1-W3-M4 i1-rev-099000-1c-1 sheets none purpose read the manual pages\n"
+    "verified 3 i1-W3-M4 i1-rev-099000-1c-1 created 4 items 1 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok\n"
+    "dispatch 3 i1-W3-M4 i1-rev-099000-1c-2 sheets none purpose read the manual pages\n"
+    "verified 3 i1-W3-M4 i1-rev-099000-1c-2 created 6 items 2 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok\n"
+    "dispatch 3 i1-W3-M5 i1-rev-099100-1c-1 sheets none purpose read the manual pages\n"
+    "verified 3 i1-W3-M5 i1-rev-099100-1c-1 created 3 items 1 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok\n"
+)
+_UNCOUNTED_NAMES = (
+    "i1-rev-099000-1c-1\tscopeItem:i1-rev-099000-1c-1-1\tPaint at stair walls\n"
+    "i1-rev-099000-1c-2\tscopeItem:i1-rev-099000-1c-2-1\tPrimer at new gypsum board\n"
+    "i1-rev-099000-1c-2\tscopeItem:i1-rev-099000-1c-2-2\tTouch-up paint\n"
+    "i1-rev-099000-1c-2\tscopeItem:i1-rev-099000-1c-2-3\tShop finish on steel\n"
+    "i1-rev-099100-1c-1\tscopeItem:i1-rev-099100-1c-1-1\tTouch-up paint\n"
+)
+_UNCOUNTED_NOTE = (
+    "note 3 i1-W3-M4 i1-rev-099000-1c-2 deviation 3 names on file under its numbering, where it counted "
+    "2 items; all 3 were compared in the check for the same work written twice"
+)
+# The read plan's two blocks, as pass_summary.py reads a window 3 plan.
+_UNCOUNTED_PLAN = (
+    "# Read plan: window 3\n\n"
+    "### i1-W3-M4. Invented package\n\n"
+    "units: 2\n"
+    "1. i1-rev-099000-1c-1: invented manual pages, trade Painting, package i1-pkg-1\n"
+    "2. i1-rev-099000-1c-2: invented manual pages, trade Painting, package i1-pkg-1\n\n"
+    "### i1-W3-M5. Invented package\n\n"
+    "units: 1\n"
+    "1. i1-rev-099100-1c-1: invented manual pages, trade Painting, package i1-pkg-2\n"
+)
+# What the closing report's detail part says for the deviation line above.
+_UNCOUNTED_SAID = (
+    "its read counted 2 items and the run's list of its rows held 3 names; I checked each name on that list "
+    "for the same work written twice"
+)
+
+
+def check_names_scan_uncounted(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "names-scan-uncounted-unit"
+    scripts = plugin_path / "scripts"
+    script = scripts / "names_scan.py"
+    for needed in (script, scripts / "ledger.py", scripts / "close_report.py"):
+        if not needed.is_file():
+            return Result(name, False, detail=f"not found: {needed}")
+    errors: list[str] = []
+
+    def scan(folder: Path, ledger_text: str, pass_id: str | None = None) -> tuple[int, list[str], str]:
+        (folder / "ledger.md").write_text(ledger_text, encoding="utf-8")
+        mode = ["pass", str(folder / "ledger.md"), "3", pass_id, "--plan", str(folder / "read-plan.md")] if pass_id else [
+            "boundary", str(folder / "ledger.md"), "3"]
+        done = subprocess.run([sys.executable, "-X", "utf8", str(script), *mode, "--names-dir", str(folder / "names")],
+                              capture_output=True)
+        return (done.returncode, done.stdout.decode("utf-8").splitlines(), done.stderr.decode("utf-8").strip())
+
+    def lines(*texts: str) -> str:
+        return "".join(f"{text}\n" for text in texts)
+
+    folder = Path(__file__).parent / ".test-results" / "names-scan-uncounted"
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "names").mkdir(parents=True)
+    names_file = folder / "names" / "i1-W3-M4.txt"
+    names_file.write_text(_UNCOUNTED_NAMES, encoding="utf-8")
+    (folder / "read-plan.md").write_text(_UNCOUNTED_PLAN, encoding="utf-8")
+    # Another read numbered a row under 1c-2's prefix: 3 names against its 2 items.
+    code, out, err = scan(folder, _UNCOUNTED_LEDGER)
+    want = [
+        _UNCOUNTED_NOTE,
+        "note 3 boundary - overlap Touch-up paint in i1-rev-099000-1c-2 and i1-rev-099100-1c-1",
+        "note 3 boundary - overlap scan read 5 new item names, every unit of 3 in 2 passes",
+    ]
+    if code != 0 or out != want:
+        errors.append(f"a unit whose names outnumber its items stopped or changed the scan: exit {code}, {out}, {err!r}")
+    # The note on the ledger, the scan names the unit no more.
+    code, out, err = scan(folder, _UNCOUNTED_LEDGER + lines(*want[:2]))
+    if code != 0 or out != want[2:]:
+        errors.append(f"a unit already named was named again: exit {code}, {out}, {err!r}")
+    # Only the extra name, the one past the unit's counted items, is alike with another unit's row:
+    # the scan finds it, so a scan that compared only the counted names would not.
+    names_file.write_text(_UNCOUNTED_NAMES.replace("\tTouch-up paint\n", "\tCaulk at frames\n", 1).replace(
+        "\tShop finish on steel\n", "\tTouch-up paint\n"), encoding="utf-8")
+    code, out, err = scan(folder, _UNCOUNTED_LEDGER)
+    if code != 0 or out != want:
+        errors.append(f"a name past a unit's counted items was not compared: exit {code}, {out}, {err!r}")
+    names_file.write_text(_UNCOUNTED_NAMES, encoding="utf-8")
+    # Pass mode names the unit under its own pass; the boundary after the pass's lines are on the
+    # ledger names it no more, so the line is printed once across the two scans.
+    code, out, err = scan(folder, _UNCOUNTED_LEDGER, pass_id="i1-W3-M4")
+    if code != 0 or out != [_UNCOUNTED_NOTE]:
+        errors.append(f"pass mode did not name a unit whose names outnumber its items once: exit {code}, {out}, {err!r}")
+    passed = lines(*out) if code == 0 else ""
+    code, out, err = scan(folder, _UNCOUNTED_LEDGER + passed)
+    if code != 0 or out != want[1:]:
+        errors.append(f"the boundary named again a unit its pass already named: exit {code}, {out}, {err!r}")
+    # Names fewer than the items refuse until the boundary has written them off the record.
+    short = _UNCOUNTED_LEDGER.replace("created 3 items 1 ", "created 3 items 2 ")
+    code, out, err = scan(folder, short)
+    if code != 2 or out or "i1-rev-099100-1c-1 (pass i1-W3-M5): 1 names of 2 items" not in err:
+        errors.append(f"names fewer than the items were not refused: exit {code}, {out}, {err!r}")
+    fetched_note = "note 3 boundary - deviation names of i1-rev-099100-1c-1 written from the record at the boundary"
+    fetched = short + lines(fetched_note)
+    code, out, err = scan(folder, fetched)
+    said = ("note 3 i1-W3-M5 i1-rev-099100-1c-1 deviation 1 name on file under its numbering, where it counted "
+            "2 items; it was compared in the check for the same work written twice")
+    if code != 0 or said not in out or len(out) != 4:
+        errors.append(f"names fewer than the items, written off the record, stopped the scan: exit {code}, {out}, {err!r}")
+    # A read of the unit after that note ends its excuse: the read's names are held to its items
+    # again, one name short or none at all.
+    again = fetched + lines(
+        "dispatch 3 i1-W3-M5 i1-rev-099100-1c-1 sheets none purpose read the manual pages",
+        "verified 3 i1-W3-M5 i1-rev-099100-1c-1 created 0 items 2 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0 result ok",
+    )
+    code, out, err = scan(folder, again)
+    if code != 2 or out or "i1-rev-099100-1c-1 (pass i1-W3-M5): 1 names of 2 items" not in err:
+        errors.append(f"a unit read again after its names were written off the record was not held to them: "
+                      f"exit {code}, {out}, {err!r}")
+    names_file.write_text("".join(l for l in _UNCOUNTED_NAMES.splitlines(keepends=True)
+                                  if not l.startswith("i1-rev-099100-1c-1\t")), encoding="utf-8")
+    code, out, err = scan(folder, again)
+    if code != 2 or out or "i1-rev-099100-1c-1 (pass i1-W3-M5): 0 names of 2 items" not in err:
+        errors.append(f"a unit read again with every name gone was not refused: exit {code}, {out}, {err!r}")
+    names_file.write_text(_UNCOUNTED_NAMES, encoding="utf-8")
+    # The closing report on a made-up ledger holding the line, each line taken by `ledger.py
+    # append`: the line is in the detail part once, never under what could not be read, and the
+    # count of what could not be read is the count without it.
+    reported: dict[str, tuple[int, str, str, str]] = {}
+    for case, deviation in (("without", []), ("with", [_UNCOUNTED_NOTE])):
+        at = folder / f"close-{case}"
+        at.mkdir()
+        body = ["phase: reading started 2026-01-31T22:10:00Z", *_UNCOUNTED_LEDGER.splitlines()[:4], *deviation]
+        added = subprocess.run([sys.executable, "-X", "utf8", str(scripts / "ledger.py"), "append", str(at / "ledger.md")],
+                               input=lines(*body).encode("utf-8"), capture_output=True)
+        done = subprocess.run([sys.executable, "-X", "utf8", str(scripts / "close_report.py"), "write", str(at)],
+                              capture_output=True)
+        short_text = done.stdout.decode("utf-8")
+        text = (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
+        could = text.split("## What I could not read", 1)[-1].split("\n## ", 1)[0]
+        counted = next((l for l in short_text.splitlines() if l.startswith("Could not read:")), "")
+        reported[case] = (added.returncode + done.returncode, text, could, counted)
+    code, text, could, counted = reported["with"]
+    if code != 0 or text.count(_UNCOUNTED_SAID) != 1 or "### What failed and how it was fixed" not in text \
+            or _UNCOUNTED_SAID not in text.split("### What failed and how it was fixed", 1)[1]:
+        errors.append(f"the closing report did not name the line once in its detail part: exit {code}, {text[-1500:]!r}")
+    if "item names" in could or "numbering" in could or counted != reported["without"][3] or not counted:
+        errors.append(f"the closing report named the line under what it could not read or counted it there: "
+                      f"{could!r}, {counted!r} against {reported['without'][3]!r}")
+    detail = (
+        "a unit whose names outnumber its items, and one whose names stay fewer once written off the "
+        "record, are each named once under their own pass, in pass mode or at the boundary, and the "
+        "scan compares every name, a name past the counted items included; names fewer than the items "
+        "not yet written off the record, or left short by a read after that, still refuse; the closing "
+        "report names the line once in its detail part and never as work not read; bound: invented files"
     )
     if errors:
         detail += " | " + "; ".join(errors)
@@ -29430,6 +29662,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_alternates_once(plugin_path, marketplace_root),
         check_exclusion_carried(plugin_path, marketplace_root),
         check_names_alike_by_place(plugin_path, marketplace_root),
+        check_names_scan_uncounted(plugin_path, marketplace_root),
         check_one_row_headings(plugin_path, marketplace_root),
         check_manual_section_home(plugin_path, marketplace_root),
         check_no_description(plugin_path, marketplace_root),
