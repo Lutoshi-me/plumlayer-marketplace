@@ -1141,10 +1141,13 @@ Say so plainly in one sentence: "What I've already started will finish first, th
 
 A unit whose two reads both failed their check is skipped, and its pass finishes without it. The
 estimator can ask for one to be read again, in his own words, while the run is going or after it
-closed out: "read A-201 again", "read the drywall review again", "read the drywall manual pages
-again". It is read once more, against the live list. You match his words to a name the script
-prints, and the script writes the one note that records his ask; you never write that note or type
-a unit id into a ledger line yourself.
+closed out: "read A-201 again", "read the drywall second review again", "read manual pages for
+drywall (section 092900, pages 4 to 9) again". The closing report names each one skipped by the
+name the script below prints for it alone, and its list ends with how to type it. It is read once
+more, against the live list. You match his words to a name the script prints, and the script
+writes the one note that records his ask; you never write that note or type a unit id into a
+ledger line yourself. Where his words fit more than one name, such as two manual parts of one
+package, ask him which one, naming each.
 
 1. **When he asks.** List what is skipped, single quoted:
 
@@ -2176,9 +2179,15 @@ again what was skipped says in its step 2, and closes out again.
 <!-- user-facing -->
    Say the short version in your own words, a few plain sentences: that the run finished and how
    long it took, the sheets read, the items added with the trades that got the most, the
-   Questions raised, how many things could not be read and up to five of them by name, how many
-   items are flagged to look at, how many package changes, and the link to the full report, the
-   way `size-delivery.md` links its plan. Never paste the script's lines as they printed.
+   Questions raised, how many sheets, drawing files' repeated notes, package reviews, manual
+   parts, packages' standard lines, sheets of the new drawings and sets of items checked for
+   retiring were read and could not be confirmed, with up to five by name, and apart from them
+   how many other things could not be read or checked, with up to five by name, how many items
+   are flagged to look at, how many package changes, and the link to the full report, the way
+   `size-delivery.md` links its plan. Never paste the script's lines as they printed, except the
+   words in quotation marks on its line that starts "To have one of these read again": where it
+   prints that line, tell the estimator to type "Read", the name of the one he wants as the
+   report lists it, and "again", giving those words as examples.
 
    On a chain, a project manual whose read failed is said first, and two lines follow the short
    version: "Setup's report is above, from <time>; it names <n> facts left off.", the time and the
@@ -2206,8 +2215,14 @@ Read again at your request: <sheets, reviews or manual pages>.
 
 What I could not read
 - <sheet>: I read it <k> times and could not confirm what I wrote. The last time, <plain reason>.
-  Anything it wrote stays on the scope list. Check this sheet yourself.
-- The <package> review, or manual pages for <package> (section <code>, pages <a> to <b>): the same.
+  <What that read may have left off the scope list: a schedule's codes, a scanned plan's linework,
+  some manual pages.> Anything it wrote stays on the scope list. Check this sheet yourself.
+- <sheet>: I read it <k> times and could not confirm what I wrote. The last time, <plain reason>.
+  What it wrote is on the scope list, and the read was not confirmed. Check this sheet yourself.
+- The notes <the drawing file of a sheet to a sheet> repeats: the same, and check the notes
+  printed on that file's sheets against the scope list yourself.
+- The <package> review, the <package> second review, the <package> standard lines, or manual
+  pages for <package> (section <code>, pages <a> to <b>): the same.
 - You asked for <sheet> to be read again, and it was not read again before this report.
 - <sheet>: I read it <k> times and could not confirm what I wrote. ... You asked for it to be read
   again, and it could not be read again in this run.
@@ -2217,9 +2232,15 @@ What I could not read
 - The items no longer on the new drawings: I tried <k> times to retire them and could not confirm
   that they are retired, so check each one; they are named under the recheck of the new drawings.
 - <sheet>, <part>: it is a scan, and I could not read that part from its picture.
+- <sheet>: it is a scan, and I read it from its text alone, without its picture, so anything drawn
+  on it that is not printed as text, such as a plan's linework or a detail's parts, may not be on
+  an item.
 - Left out of the read plan at the start: <sheets> (<the reason given>).
 - Section <code>, or its pages <a> to <b>, for <package>: no unit read it, because <reason>.
 - <package>: I could not search for <words>. Search them in the drawings on plumlayer.com.
+
+To have one of these read again, type "Read", its name as this list gives it, and "again", such as
+"Read <sheet> again" or "Read manual pages for <package> (section <code>, pages <a> to <b>) again".
 
 Open Questions, by trade
 - These count the open Questions on the project. Each trade's figure includes the open Questions
@@ -2265,22 +2286,25 @@ defined, and the items added by trade.
 
 The report's figures each come off the run folder, as the table in `close_report.py` names: items
 added off the trades files, each unit once, never off a `pass:` line's `created`, which counts
-entries; the time off `phase: reading started`; the open Questions by trade off the copy of
+entries, each unit's latest set taken whole, whatever its read's result; the time off `phase:
+reading started`; the open Questions by trade off the copy of
 `list_questions` with `limit: 0`, every Question under a heading that says so where the copy
 carries no open counts, and a line that the figures may be short where its scan was cut short; the manual sections and pages no unit read off the window 3 read
 plan's `## Manual sections not read`, each package's standard lines not written where its standard
 lines unit was skipped, its headings and row order not settled where its review was skipped, and
 each package that took a row from another package's review after its own review finished, off the
 ledger, and the scanned sheets off the `anomaly` notes that carry
-`not read from the picture:`, each sheet and part once. Every item a reader was not sure how finely
+`not read from the picture:`, each sheet and part once, and off each sheet's latest whole report
+that gives a scanned page and does not say the page was read from the picture. Every item a reader was not sure how finely
 to split goes under its own heading, all of them, and the short version gives their count. On a
 pass on an addendum it names the packages it did not review and why, off the window 3 read plan.
-What I could not read and the short version's count of it are printed from one list, and the
+What I could not read and the short version's two counts of it, the units read and not confirmed
+and everything else, are printed from one list, and the
 report says every sheet and manual page planned was read and checked only where each window's
 planned units, held one by one to the ledger, all verified ok and that list is empty; on an early
 stop it says what was planned, what was finished and what was not started. A unit he asked to read
 again counts off its latest read like any other, so once that read verifies ok it leaves What I
-could not read and its items are counted on its trade; the report written again keeps the time the
+could not read; whatever that read ends in, its items are counted off its set; the report written again keeps the time the
 run first finished and names, under its first paragraph, what was read again at his request, only
 a read that was checked. A unit he asked for that was not read again before the report is in the
 list, and so is one whose ask you took back.

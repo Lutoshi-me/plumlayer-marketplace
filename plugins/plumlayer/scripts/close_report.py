@@ -41,12 +41,15 @@ Two modes:
         every other section is written.
 
 What the run could not do is one collection, `gaps`, and the report's `What I could not read` and
-the short version's `Could not read` are both printed from it, so the two never disagree. It holds
-every skipped unit with the reason off its last read, every sheet the recheck skipped with its
+the short version's two counts of it, `Read and not confirmed` (the units skipped or asked for)
+and `Could not read` (everything else), are printed from it, so the two never disagree. It holds
+every skipped unit with the reason off its last read and what that read may have left off the
+scope list, every sheet the recheck skipped with its
 rows named under the recheck, every unit the estimator asked to read again that was not read again
 before the report, a schedule sheet skipped in window 1 with the
 sentence that later sheets may be less complete for it, every `unread` note of every window
-whatever its clause, every scanned sheet or part not read from its picture, every kind of index
+whatever its clause, every scanned sheet or part not read from its picture, every sheet its
+latest report says was read from its text alone, every kind of index
 leftover, the sheets left out at the start or by the delivery's plan, every manual section no
 review could read, every entry of a verified review's or manual part's `sections not checked:` and
 `families not checked:` lines, every standard line whose condition a review found after the line
@@ -63,7 +66,9 @@ no package's trade, each by sheet number and standard. To look at names each not
 unit left off rows and each one a manual part did not reach, off the unit's own verified report,
 by its package, sheet and standard. Each entry is told apart by what it is about,
 its unit, read, file, section and pages, never by the sentence it prints, except that a manual
-section's sentence, which names its pages, is printed once however many entries read it.
+section's sentence, which names its pages, is printed once however many entries read it. Where the
+list names a skipped sheet or package part of windows 1 to 3, it ends with one line, no entry of
+the collection, saying what to type to have one read again (`read_again_line`).
 
 A note is classified only by the whole shape its producer writes, the patterns beside each
 producer's name below the imports, never by a few words inside it. A note of a kind the report
@@ -94,19 +99,29 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     | checked                             | verified ok, `phase: window 3 complete` is on the ledger and    |
     |                                     | the collection of what could not be done is empty               |
     | items added, by trade               | `trades/<pass>.txt` `trade` lines of each unit, the pass its    |
-    |                                     | latest `verified` line names; never a `pass:` line's `created`  |
+    |                                     | latest `verified` line names, whatever its result, the set      |
+    |                                     | whole; never the `names/` files or a `pass:` line's `created`   |
     | items updated, Questions, replies   | each unit's latest `verified` line: `updated` (windows 1 to 3), |
     |                                     | `questions`, `replied` (windows 1 to 3 and r)                   |
     | items combined                      | window 3 `anomaly` notes in SAME_WORK_RE's shape, `combined`    |
     | skipped units and their reason      | the `unread ... not read again` note, and the notes of the      |
     |                                     | unit's latest read ending `, read <k>`, by the REASONS check    |
-    |                                     | named right after the sheet, otherwise in the note's own words  |
+    |                                     | named right after the sheet (after `report`, the report check's |
+    |                                     | part it names), otherwise in the note's own words; what may be  |
+    |                                     | missing by MISSING, or NOT_CONFIRMED where none is named; each  |
+    |                                     | named as `lead_pass.py skipped` names it alone (`unit_name`,    |
+    |                                     | `manual_name`); the line to type to have one read again         |
+    | units read and not confirmed, and   | the collection's entries for skipped units and units asked for, |
+    | everything else, in the short       | counted apart, by kind (UNIT_KINDS); What went wrong counts the |
+    | version and What went wrong         | skipped units, whatever their last read ended in                |
     | read again at his request           | each unit whose latest `read again granted for read <n>` note's |
     |                                     | read settled, with no date; one asked for and neither verified  |
     |                                     | ok nor skipped since is in the collection, and a skipped unit   |
     |                                     | whose ask was taken back says so                                |
     | scanned parts not read              | `anomaly` notes carrying `not read from the picture:`           |
-    |                                     | at its place, the whole note in PICTURE_RE's shape              |
+    |                                     | at its place, the whole note in PICTURE_RE's shape; and each    |
+    |                                     | sheet whose latest whole report gives a scanned page and does   |
+    |                                     | not say it was read from the picture (`text_only_sheets`)       |
     | other unread pages, files, sections | `unread` notes of any clause                                    |
     | left out of the read plan           | `plan/window-1.json` `excluded` keys and `exclude` reasons      |
     | left by the delivery's plan         | `plan/window-1.json` `leftByPlan` keys                          |
@@ -202,6 +217,8 @@ MAX_IDS = 50
 QUESTIONS_PER_CALL = 20
 SHORT_CAP = 3000
 SHORT_NAMED = 5
+# How a drawing file is told from another that prints the same first and last sheet.
+FILE_PLACES = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 GENERAL_REQUIREMENTS_CODE = "01 11 13"
 QUESTIONS_TITLE = "Every Question on the project, open and closed, by trade"
 OPEN_QUESTIONS_TITLE = "Open Questions, by trade"
@@ -323,18 +340,85 @@ REASONS = (
     ("field updates", "a change it said it made to an item is not on the record"),
     ("rows ordered", "the order of the items under a heading did not save as it said"),
     ("no report", "it ended without a report I could check"),
+    ("headings written by a first review", "it gave items headings after it stopped at the searches or drawing pages "
+     "its package's size allows, which the package's second review sets"),
     ("headings", "a heading it said it gave an item is not on that item"),
     ("created", "the count of items it said it created did not match the record"),
     ("updated", "an item it said it updated does not show the update on the record"),
     ("trades", "an item it created carries no trade"),
     ("spans", "it did not read exactly the manual pages it was given"),
+    ("section lines", "its report did not say, for each run of manual pages it read, what those pages put on the package"),
+    ("general notes compared", "its report did not compare each general note it was given with the manual once"),
+    ("general notes", "its report did not name each general note it was given once"),
     ("report", "its report's counts did not match its own lists"),
     ("owed", "it did not answer what the read before it left unwritten"),
-    ("code lists", "its report did not name each list of codes on the page in the shape it is asked for"),
+    ("code lists", "it did not list the page's lists of codes the way the check needs, so they could not be compared "
+     "with the record"),
     ("codes", "it left codes of a schedule or legend off the record"),
     ("scan", "it did not read a scanned plan, diagram, schedule or legend from its picture, or say it could not"),
+    # A package review's own checks (unit_report.review_mismatches), each named right after the
+    # package or after `report`, never found further into a note, since their names are common words.
+    ("role", "its report did not say rightly whether it was the package's first review or its second"),
+    ("allowance", "its report did not give the number of searches and drawing pages the package's size allows"),
+    ("terms", "its list of words to search the drawings for did not match the searches it ran"),
+    ("bounds", "it did not say rightly which limit on searches or drawing pages it reached"),
+    ("searches", "it ran more searches than the package's size allows, or did not count them the way the check needs"),
+    ("pages", "it opened more drawing pages than the package's size allows"),
+    ("left", "it did not say rightly which steps of the review it left for the package's second review"),
 )
+REVIEW_CHECKS = ("headings written by a first review", "role", "allowance", "terms", "bounds", "searches", "pages", "left")
 REASON_FALLBACK = "the check of what it wrote did not pass, and its notes do not say which part"
+# The report check's own lines, which a runner may copy after the word `report`: the failure is the
+# part named after it, never the count check `report` names alone.
+REPORT_PARTS = ("code lists", "codes", "scan", "spans", "section lines", "general notes compared", "general notes", "owed",
+                *REVIEW_CHECKS)
+# What a skipped unit's last read may have left off the scope list, by the check that failed, in the
+# estimator's words. None where the check found nothing missing from the list, only a report or a
+# link out of its shape; the entry then says so, unless another of the read's checks names
+# something that may be missing.
+MISSING = {
+    "created subjects": None,
+    "questions replied": "A reply it said it wrote may be missing from its Question.",
+    "questions raised": "A Question it said it raised may be missing from the project.",
+    "questions linked": "A Question it said it put on an item may be missing from that item.",
+    "questions alone": None,
+    "recheck report refused": "What it found for the item its report left out or named twice is not known.",
+    "reader stopped answering": "Whatever it had not reached when it stopped may be missing from the scope list.",
+    "page citations": "A page it said it cited may be missing from the item's sheets.",
+    "manual updates": "A manual page it said it cited may be missing from the item.",
+    "field updates": "A change it said it made may be missing from the item.",
+    "rows ordered": "The items under one of its headings may be out of order.",
+    "no report": "What it may have missed is not known, since it left no report.",
+    "headings": "A heading it said it gave an item may be missing from that item.",
+    "created": "An item it said it added may be missing from the scope list.",
+    "updated": "An update it said it made may be missing from the item.",
+    "trades": "An item it added may show on no trade's page.",
+    "spans": "Some of the manual pages it was given may not have been read, so what those pages require may be "
+             "missing from the scope list.",
+    "section lines": "What some of its manual pages require may be missing from the scope list.",
+    "general notes compared": "A general note may not have been compared with the manual section for its work.",
+    "general notes": "A standard that a general note names may be missing from the items it governs.",
+    "report": None,
+    "owed": "What the read before it left unwritten may still be missing from the scope list.",
+    "code lists": None,
+    "codes": "Some codes of a schedule or legend on it may be missing from the scope list.",
+    "scan": "What is drawn on its scanned page, such as a plan's linework or a schedule's columns, may be missing "
+            "from the scope list.",
+    "headings written by a first review": None,
+    "role": None,
+    "allowance": None,
+    "terms": "Some of the package's words may not have been searched for in the drawings, so work they name may be "
+             "missing from the scope list.",
+    "bounds": "What it did not reach after its limit may be missing from the scope list.",
+    "searches": None,
+    "pages": None,
+    "left": "Steps of the review it did not reach may not have been done by a second review.",
+}
+MISSING_STOPPED = "Whatever it had not reached when it stopped may be missing from the scope list."
+MISSING_UNKNOWN = "What may be missing is not known."
+# A skipped unit whose failed checks name nothing that may be missing: a failed check shows the
+# report disagrees with itself, never that the read was whole, so the entry says only what is known.
+NOT_CONFIRMED = "What it wrote is on the scope list, and the read was not confirmed."
 _READ_END_RE = re.compile(r", read ([1-9][0-9]*)$")
 # The runner's deviation notes with no read ending that report no failure, each whole with the sheet
 # or package it names before it: the detail part names them, and the collection of what could not
@@ -531,6 +615,25 @@ def read_plan_3(folder: Path) -> dict:
 
 
 GONE_PACKAGE = "a package no longer on the job"
+# Each kind of unit a run reads and can skip, counted as the estimator reads it, in the order the
+# short version and What went wrong name them.
+UNIT_KINDS = (
+    ("sheet", "sheet", "sheets"),
+    ("repeated", "drawing file's repeated notes", "drawing files' repeated notes"),
+    ("review", "package review", "package reviews"),
+    ("manual", "manual part", "manual parts"),
+    ("standard", "package's standard lines", "packages' standard lines"),
+    ("recheck", "sheet of the new drawings", "sheets of the new drawings"),
+    ("retire", "set of items checked for retiring", "sets of items checked for retiring"),
+)
+
+
+def kinds_said(kinds: list[str]) -> str:
+    """A list of unit kinds counted in words: `14 sheets, 18 manual parts and 3 package reviews`."""
+    pieces = [_plural(kinds.count(kind), one, many) for kind, one, many in UNIT_KINDS if kind in kinds]
+    if len(pieces) <= 1:
+        return "".join(pieces)
+    return ", ".join(pieces[:-1]) + f" and {pieces[-1]}"
 
 
 def gone_units(folder: Path, planned: dict) -> tuple[dict[str, dict], dict[str, str | None]]:
@@ -726,8 +829,11 @@ class Facts:
         if window == "3":
             planned = self.plan3["units"].get(unit)
             if planned:
+                # A package's second review is named apart from its first, so the estimator can ask
+                # for either one to be read again.
+                review = "second review" if unit_report.is_second_review(unit) else "review"
                 return {
-                    "review": f"the {planned['package']} review",
+                    "review": f"the {planned['package']} {review}",
                     "standard": f"the {planned['package']} standard lines",
                 }.get(planned["kind"], f"the {planned['package']} manual pages")
             gone = self.gone_units.get(unit)
@@ -738,9 +844,27 @@ class Facts:
                 return f"the {what} of {gone['package'] or GONE_PACKAGE}"
             return "a package review"
         if plan_inventory._is_repeated_unit(unit):
-            return "the notes one drawing file repeats"
+            # By its file, so two files' repeated notes are told apart.
+            return f"the notes {self.file_said(self.repeated_file(unit))} repeats"
         sheets = self.led["sheets_of"].get((window, unit))
         return ", ".join(sheets) if sheets else "a sheet"
+
+    def repeated_file(self, unit: str) -> str:
+        """The drawing file a repeated lines unit reads, off the window 1 plan or its dispatch line."""
+        for entry in (self.window_1 or {}).get("repeatedSets") or []:
+            if isinstance(entry, dict) and entry.get("unitId") == unit and isinstance(entry.get("fileId"), str):
+                return entry["fileId"]
+        found = re.search(r"\brepeated lines of file (\S+)", self.led["purpose_of"].get(("1", unit), ""))
+        return found.group(1) if found else ""
+
+    def unit_kind(self, window: str, unit: str) -> str:
+        """What a unit reads, as UNIT_KINDS counts it: a sheet, a file's repeated notes, or a package's part."""
+        if window == "r":
+            return "retire" if RETIRE_UNIT_RE.search(unit) else "recheck"
+        if window == "3":
+            planned = self.plan3["units"].get(unit) or self.gone_units.get(unit)
+            return planned["kind"] if planned else "review"
+        return "repeated" if plan_inventory._is_repeated_unit(unit) else "sheet"
 
     def reviewed_then_written(self) -> list[str]:
         """
@@ -842,15 +966,26 @@ class Facts:
         return SUBJECT_RE.sub(row, text)
 
     def file_said(self, file_id: str) -> str:
-        """One drawing file named by the first and last sheet numbers it prints, never by its id."""
+        """
+        One drawing file named by the first and last sheet numbers it prints, never by its id. Where
+        two files or more print the same first and last sheet, each is told apart by its place among
+        them in the order the set lists its files (`the second of the 2 drawing files of ...`).
+        """
         sheets = self.inventory.get("sheets") if isinstance(self.inventory, dict) else None
-        numbers = [
-            str(row.get("sheetNumber")) for row in sheets or []
-            if isinstance(row, dict) and row.get("fileId") == file_id and row.get("sheetNumber")
-        ] if isinstance(sheets, list) else []
+        of_file: dict[str, list[str]] = {}
+        for row in sheets if isinstance(sheets, list) else []:
+            if isinstance(row, dict) and isinstance(row.get("fileId"), str) and row.get("sheetNumber"):
+                of_file.setdefault(row["fileId"], []).append(str(row["sheetNumber"]))
+        numbers = of_file.get(file_id)
         if not numbers:
             return "one drawing file"
-        return f"the drawing file of {numbers[0]}" if len(numbers) == 1 else f"the drawing file of {numbers[0]} to {numbers[-1]}"
+        span = numbers[0] if len(numbers) == 1 else f"{numbers[0]} to {numbers[-1]}"
+        alike = [other for other, theirs in of_file.items() if (theirs[0], theirs[-1], len(theirs) == 1) == (numbers[0], numbers[-1], len(numbers) == 1)]
+        if len(alike) == 1:
+            return f"the drawing file of {span}"
+        place = alike.index(file_id)
+        nth = FILE_PLACES[place] if place < len(FILE_PLACES) else f"number {place + 1}"
+        return f"the {nth} of the {len(alike)} drawing files of {span}"
 
     # ---- figures -------------------------------------------------------- #
 
@@ -862,6 +997,12 @@ class Facts:
         return None
 
     def items_by_trade(self) -> dict[str, int]:
+        """
+        The items each unit of windows 1 to 3 added, by trade, summed: each unit's latest set, whole,
+        off the trades file of the pass its latest `verified` line names, whatever that read's
+        result, since the runner writes a set off the record's own answer for the unit. A unit with
+        no set there counts nothing. A read again whose set counts fewer shows the fewer.
+        """
         by_trade: dict[str, int] = {}
         files: dict[str, dict] = {}
         for (window, unit), latest in self.led["latest"].items():
@@ -1039,26 +1180,41 @@ class Facts:
 
     def failure_said(self, note: dict) -> str:
         """One read's deviation note in plain words, by the check its runner names after the sheet."""
+        return self._failure(note)[0]
+
+    def _failure(self, note: dict) -> tuple[str, str | None]:
+        """
+        One read's deviation note in plain words, and what that failure may have left off the scope
+        list (MISSING's sentence for its check), None where it left nothing off.
+        """
         clause = note["clause"]
         blocked = pass_summary.BLOCKED_NOTE_RE.search(clause)
         if blocked:
             why = {"sign-in": "the Plumlayer sign-in had expired", "refused by the client": f"{app.name()} did not allow a call",
                    "server": "Plumlayer did not answer"}[blocked.group(2)]
-            return f"it stopped because {why}"
+            return f"it stopped because {why}", MISSING_STOPPED
         if pass_summary.INTERRUPTED_NOTE_RE.search(clause):
-            return "it was cut off when the session stopped"
+            return "it was cut off when the session stopped", MISSING_STOPPED
         if CHECKED_OFF_RE.match(clause):
-            return "its report file was not whole, so its check was made off the report the reading returned"
+            return "its report file was not whole, so its check was made off the report the reading returned", None
         end = _READ_END_RE.search(clause)
         body = clause[: end.start()] if end else clause
-        found = _check_of(body, self.note_sheet(note["window"], note["unit"]))
-        if found:
-            return found
+        parts = _check_parts(body, self.note_sheet(note["window"], note["unit"]))
+        if parts:
+            return dict(REASONS)[parts[0]], MISSING[parts[0]]
         group = self.group_name(note["window"], note["unit"])
-        return f"its check noted “{self.say(body, group)}”"
+        return f"its check noted “{self.say(body, group)}”", MISSING_UNKNOWN
 
     def skip_reason(self, window: str, unit: str) -> str:
         """The plain words for how a skipped unit's latest read failed, off that read's own lines."""
+        return self.skip_failure(window, unit)[0]
+
+    def skip_failure(self, window: str, unit: str) -> tuple[str, list[str]]:
+        """
+        How a skipped unit's latest read failed, off that read's own lines, and what it may have left
+        off the scope list: each sentence MISSING gives its failed checks, once, and none where no
+        failed check names anything that may be missing.
+        """
         attempt = self.led["dispatch"].get((window, unit), 0)
         notes = [
             note for note in self.led["notes"]
@@ -1067,11 +1223,16 @@ class Facts:
             and not CHECKED_OFF_RE.match(note["clause"]) and not RESTORED_RE.match(note["clause"])
         ]
         found: list[str] = []
+        missing: list[str] = []
         for note in notes:
-            words = self.failure_said(note)
+            words, left = self._failure(note)
             if words not in found:
                 found.append(words)
-        return "; ".join(found) if found else REASON_FALLBACK
+            if left and left not in missing:
+                missing.append(left)
+        if not found:
+            return REASON_FALLBACK, [MISSING_UNKNOWN]
+        return "; ".join(found), missing
 
     # ---- what was planned, and what was finished ------------------------ #
 
@@ -1152,25 +1313,32 @@ def _check_parts(body: str, sheet: str | None) -> tuple[str, str] | None:
     The check a runner's failure note names, `<sheet> <check> <value>` with its read ending taken
     off, and the value after it: the check is the words right after the sheet, whole. Where the note
     does not open with the unit's sheet, the first place after a space where a check's name stands
-    whole is taken. A note naming no check there is None, and is said in its own words.
+    whole is taken. A note naming no check there is None, and is said in its own words. A runner
+    that copies a report check's line after the word `report` (`report code lists ...`) names the
+    part that line names, so `report` alone is the check of its counts against its lists. A package
+    review's own checks (REVIEW_CHECKS) are taken only right after the package or after `report`.
     """
-    if sheet and body.startswith(f"{sheet} "):
+    after_sheet = bool(sheet and body.startswith(f"{sheet} "))
+    if after_sheet:
         places = [body[len(sheet) + 1:]]
     else:
         places = [body[at.end():] for at in re.finditer(" ", body)]
     for rest in places:
         for name, _words in REASONS:
+            # A review check's name is a common word, so it is taken only right after the package.
+            if name in REVIEW_CHECKS and not after_sheet:
+                continue
             if rest == name:
                 return name, ""
             if rest.startswith(f"{name} "):
-                return name, rest[len(name) + 1:]
+                value = rest[len(name) + 1:]
+                if name == "report":
+                    part = next((p for p in REPORT_PARTS if value == p or value.startswith((f"{p} ", f"{p}:"))), None)
+                    if part:
+                        return part, value[len(part):].lstrip(": ")
+                return name, value
     return None
 
-
-def _check_of(body: str, sheet: str | None) -> str | None:
-    """The plain words for the check a runner's failure note names, or None."""
-    parts = _check_parts(body, sheet)
-    return dict(REASONS)[parts[0]] if parts else None
 
 
 def _claim_of(facts: "Facts", note: dict) -> tuple[str, str] | None:
@@ -1277,6 +1445,92 @@ def general_note_gaps(facts: Facts) -> list[tuple[tuple, str, str]]:
     return out
 
 
+# A sheet reader's `text read:` value for a page whose text is not its own text layer: a scan.
+SCANNED_TEXT_RE = re.compile(r"^(?:ocr|textlayerandocr)\b")
+# The sheet types whose lines read as whole sentences, which a reader reads from their text alone.
+WORDS_SHEET_TYPES = ("notes", "cover-index")
+# A sheet reader is told to name a page `read from the picture` on its `pages read:` line where it
+# read the page from a render. That statement is the picture read: a render named without it is
+# none, so whether a render failed, came back blank or was never looked at needs no reading of the
+# words around it. The words of its own clause can take the statement back: a word that denies
+# before it (`not read from the picture`, `failed to read from the picture`), read back to the
+# last `and` or `so`, since what comes before those speaks of something else (`no text layer so
+# read from the picture`); or a denial right after it (`read from the picture was not possible`).
+_PICTURE_SAID_RE = re.compile(r"\bread from (?:the|its) picture\b", re.IGNORECASE)
+_CLAUSE_START_RE = re.compile(r"\b(?:and|so|then|instead|therefore)\b", re.IGNORECASE)
+_DENIED_BEFORE_RE = re.compile(
+    r"\b(?:not|never|cannot|unable|none|nothing|neither|nor|without|fail\w*)\b|n't\b", re.IGNORECASE)
+# A denial within the three words after the statement, unless those words open a reason or a
+# place (`read from the picture since the text failed`), which speak of something else.
+_DENIED_AFTER_RE = re.compile(
+    r"^\s*(?!(?:since|because|as|after|when|where|while|to|for|with|at|on|in|of)\b)"
+    r"(?:\w+\s+){0,2}(?:not|never|impossible|unsuccessful|fail\w*|\w+n't)\b",
+    re.IGNORECASE,
+)
+_PIECE_SPLIT_RE = re.compile(r"[;,()\n]|\.(?![0-9])|\bbut\b|\bthough\b", re.IGNORECASE)
+
+
+def read_from_picture(pages_read: str) -> bool:
+    """
+    Whether a `pages read:` value states that the page was read from its picture: the reader's own
+    words `read from the picture` or `read from its picture`, in any capitals, in a piece of the
+    line whose own clause does not take them back.
+    """
+    for piece in _PIECE_SPLIT_RE.split(pages_read):
+        for said in _PICTURE_SAID_RE.finditer(piece):
+            clause = _CLAUSE_START_RE.split(piece[:said.start()])[-1]
+            if not _DENIED_BEFORE_RE.search(clause) and not _DENIED_AFTER_RE.match(piece[said.end():]):
+                return True
+    return False
+
+
+def latest_report_text(facts: Facts, window: str, unit: str, kind: str) -> str | None:
+    """
+    The latest read's own report of a unit of windows 1 and 2, where the report check reads it
+    whole: `<unit>.md`, or `<unit>.read-<n>.md` where the runner renamed it, as the summary takes
+    it. None where neither is on file or the report is cut off.
+    """
+    try:
+        history = pass_summary.unit_report_script.unit_history(facts.folder / pass_summary.LEDGER_NAME, window, unit)
+        read = history["latest"][0] if history["latest"] else history["dispatches"]
+        path = pass_summary.unit_report(facts.folder / pass_summary.REPORTS_FOLDER, unit, read, history["dispatches"])
+        text = unit_report.report_text(path.read_bytes())
+    except Exception:
+        return None
+    if not text or unit_report.problems(text, kind)[0]:
+        return None
+    return text
+
+
+def text_only_sheets(facts: Facts) -> list[tuple[str, str, str]]:
+    """
+    Each sheet of windows 1 and 2, skipped or verified ok, whose latest read's own report gives a
+    scanned page (`text read:` of `ocr` or `textLayerAndOcr`) and does not say on `pages read:`
+    that the page was read from its picture (`read_from_picture`), a render named without those
+    words being no such statement: a sheet read from its text alone. A sheet whose type reads as sentences (WORDS_SHEET_TYPES), a
+    file's repeated lines and a unit with no whole report on file are left out. Each with its
+    window, unit and sheet.
+    """
+    out: list[tuple[str, str, str]] = []
+    for window, kind in (("1", "vocabulary"), ("2", "sheet")):
+        for unit in [*facts.ok[window], *facts.skipped[window]]:
+            if plan_inventory._is_repeated_unit(unit):
+                continue
+            text = latest_report_text(facts, window, unit, kind)
+            if not text:
+                continue
+            found = unit_report.sections(text, unit_report.LABELS[kind])
+            if not SCANNED_TEXT_RE.match(unit_report.text_read_of(found).lower()):
+                continue
+            if read_from_picture(" ".join(found.get("pages read") or [])):
+                continue
+            sheet_type, _why = unit_report.scan_sheet_type(facts.folder, kind, unit)
+            if sheet_type in WORDS_SHEET_TYPES:
+                continue
+            out.append((window, unit, facts.unit_name(window, unit)))
+    return sorted(out, key=lambda found: (found[0], found[2]))
+
+
 def general_note_looks(facts: Facts) -> tuple[list[str], list[str]]:
     """
     Off each standard lines unit's and manual part's own report, where its latest read verified ok
@@ -1326,35 +1580,43 @@ def gaps(facts: Facts) -> list[dict]:
     seen: set[tuple] = set()
     led = facts.led
 
-    def add(key: tuple, name: str, line: str) -> None:
+    def add(key: tuple, name: str, line: str, unit: tuple[str, str] | None = None) -> None:
+        """One entry; `unit` the window and id of a unit read and not confirmed, skipped or asked for."""
         if key not in seen:
             seen.add(key)
-            out.append({"name": name, "line": line})
+            out.append({"name": name, "line": line, "unit": unit})
 
-    # Each skipped unit, with the reason off its last read.
+    # Each skipped unit, with the reason off its last read and what that read may have left off.
     for window in ("1", "2", "3"):
         for unit, clause in facts.skipped[window].items():
             times = re.search(r"read ([1-9][0-9]*) times", clause)
             k = times.group(1) if times else "two"
             name = facts.manual_name(unit) if window == "3" else facts.unit_name(window, unit)
+            reason, missing = facts.skip_failure(window, unit)
+            planned = facts.plan3["units"].get(unit) if window == "3" else None
+            if planned and planned["kind"] == "standard":
+                missing = [*missing, f"Some of {planned['package']}'s standard lines may be missing, and its review added none."]
+            # What may be missing where any failed check names it; otherwise only what is known.
+            said = f"{' '.join(missing)} Anything it wrote stays on the scope list." if missing else NOT_CONFIRMED
+            kind = facts.unit_kind(window, unit)
+            check = {
+                "sheet": "Check this sheet yourself.",
+                "repeated": "Check the notes printed on that file's sheets against the scope list yourself.",
+            }.get(kind, "Check it yourself.")
             line = (
                 f"{_cap(name)}: I read it {k} times and could not confirm what I wrote. "
-                f"The last time, {facts.skip_reason(window, unit)}. Anything it wrote stays on the scope "
-                f"list. Check {'this sheet' if window in ('1', '2') else 'it'} yourself."
+                f"The last time, {reason}. {said} {check}"
             )
             if window == "1" and not plan_inventory._is_repeated_unit(unit):
                 line += (
                     " It was read first for the marks and terms the later sheets use, and it was not "
                     "read again with them, so those sheets may be less complete for it."
                 )
-            planned = facts.plan3["units"].get(unit) if window == "3" else None
-            if planned and planned["kind"] == "standard":
-                line += f" Some of {planned['package']}'s standard lines may be missing, and its review added none."
-            elif planned and planned["kind"] == "review":
+            if planned and planned["kind"] == "review":
                 line += f" The headings and the order of the items on {planned['package']} were not settled."
             if unit in facts.withdrawn[window]:
                 line += " You asked for it to be read again, and it could not be read again in this run."
-            add(("skipped", window, unit), name, line)
+            add(("skipped", window, unit), name, line, (window, unit))
     # The general notes whose standards reached no row, said once for the run.
     for key, name, line in general_note_gaps(facts):
         add(key, name, line)
@@ -1378,7 +1640,7 @@ def gaps(facts: Facts) -> list[dict]:
             if titles:
                 line += (f" A read of it raised {' and '.join(titles)}, which {'stays' if len(titles) == 1 else 'stay'} "
                          f"on the project; check {'it' if len(titles) == 1 else 'each'} before it is sent.")
-        add(("skipped", "r", unit), name, line)
+        add(("skipped", "r", unit), name, line, ("r", unit))
     # Each unit he asked to read again whose asked-for read has not settled.
     for window in ("1", "2", "3", "r"):
         for unit in facts.asked.get(window, {}):
@@ -1386,7 +1648,7 @@ def gaps(facts: Facts) -> list[dict]:
                 continue
             name = facts.asked_name(window, unit)
             add(("asked", window, unit), name,
-                f"You asked for {name} to be read again, and it was not read again before this report.")
+                f"You asked for {name} to be read again, and it was not read again before this report.", (window, unit))
     # Every other `unread` note, whatever its clause.
     for note in led["notes"]:
         if note["kind"] != "unread" or plan_inventory.SKIPPED_NOTE_RE.search(" " + note["clause"]):
@@ -1421,6 +1683,12 @@ def gaps(facts: Facts) -> list[dict]:
             body = facts.say(note_body(note), group)
             add(("picture", picture.group(1), picture.group(2), picture.group(3)), f"{picture.group(1)} (a scan)",
                 f"{body}. It is a scan, and I could not read that part from its picture, so some of what is drawn there may not be on an item.")
+    # Each scanned sheet its latest read's own report says was read from its text alone. A note
+    # above names one part of a sheet, so it never stands for the whole sheet read from its text.
+    for window, unit, sheet in text_only_sheets(facts):
+        add(("text only", window, unit), f"{sheet} (a scan)",
+            f"{sheet}: it is a scan, and I read it from its text alone, without its picture, so anything drawn on it "
+            f"that is not printed as text, such as a plan's linework or a detail's parts, may not be on an item.")
     # What the index left uncited, every kind it counts, off the last index line.
     index_lines = [line for line in led["phases"] if line.startswith("phase: index built")]
     if index_lines:
@@ -1677,6 +1945,32 @@ def gaps(facts: Facts) -> list[dict]:
     return out
 
 
+def read_again_line(facts: Facts, collection: list[dict]) -> str | None:
+    """
+    The line that ends What I could not read where it names a skipped sheet or package part of
+    windows 1 to 3: what to type to have one read again, "Read", its name as the list gives it, and
+    "again", with one example of each kind the list holds, each the first of its kind. Each name is
+    one `lead_pass.py skipped` prints for that unit alone, which the scope-run skill matches. None
+    where nothing of those windows was skipped.
+    """
+    examples: dict[str, str] = {}
+    for entry in collection:
+        window, unit = entry["unit"] or ("", "")
+        if window not in ("1", "2", "3") or unit not in facts.skipped[window]:
+            continue
+        examples.setdefault(facts.unit_kind(window, unit), entry["name"])
+    if not examples:
+        return None
+    said = [f'"Read {_typed(examples[kind])} again"' for kind, _one, _many in UNIT_KINDS if kind in examples]
+    joined = said[0] if len(said) == 1 else ", ".join(said[:-1]) + f" or {said[-1]}"
+    return f'To have one of these read again, type "Read", its name as this list gives it, and "again", such as {joined}.'
+
+
+def _typed(name: str) -> str:
+    """A name as it reads after "Read": a manual part's name opens in lower case there."""
+    return name[0].lower() + name[1:] if name.startswith("Manual pages") else name
+
+
 def mark_outstanding(facts: Facts) -> None:
     """
     Mark each `not written:` note still outstanding: the entries of a unit's latest read that
@@ -1820,12 +2114,17 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
     def could_not_read() -> list[str]:
         nonlocal collection, progress
         collection = gaps(facts)
-        short["could_not"] = [entry["name"] for entry in collection]
+        short["could_not"] = [entry["name"] for entry in collection if not entry["unit"]]
+        short["not_confirmed"] = [entry["name"] for entry in collection if entry["unit"]]
+        short["not_confirmed_kinds"] = [facts.unit_kind(*entry["unit"]) for entry in collection if entry["unit"]]
+        short["read_again"] = read_again_line(facts, collection)
         progress = facts.progress()
         rows, complete, all_ok = progress
         out = ["## What I could not read", ""]
         if collection:
             out += [f"- {entry['line']}" for entry in collection]
+            if short["read_again"]:
+                out += ["", short["read_again"]]
         elif complete and all_ok:
             out.append("Nothing. Every sheet and manual page planned was read and checked.")
         else:
@@ -2092,8 +2391,10 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
             wrong.append(f"{_plural(blocked, 'read')} stopped because a call to Plumlayer could not be made; none counted against its sheet or package.")
         if cut:
             wrong.append(f"{_plural(cut, 'read')} cut off when the session stopped; none counted against its sheet or package.")
-        # The failed checks are the reads whose `verified` line reads mismatch, each once.
-        again = last_skipped = waiting = 0
+        # The failed checks are the reads whose `verified` line reads mismatch, each once. A skipped
+        # unit is counted once, whatever its last read ended in (a mismatch, no report, a reader
+        # that stopped answering), so the count is the units named above.
+        again = waiting = 0
         for (window, unit), results in led["results"].items():
             reads = led["dispatch"].get((window, unit), 0)
             for attempt, result in results.items():
@@ -2101,14 +2402,16 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                     continue
                 if attempt < reads:
                     again += 1
-                elif unit in facts.skipped.get(window, {}):
-                    last_skipped += 1
-                else:
+                elif unit not in facts.skipped.get(window, {}):
                     waiting += 1
         if again:
             wrong.append(f"{_plural(again, 'check')} of a read did not pass, and each of those was read again.")
-        if last_skipped:
-            wrong.append(f"{_plural(last_skipped, 'check')} did not pass on a last read, and each of those was skipped and is named above.")
+        skipped = [facts.unit_kind(window, unit) for window in ("1", "2", "3", "r") for unit in facts.skipped.get(window, {})]
+        if skipped:
+            one = len(skipped) == 1
+            wrong.append(f"{len(skipped)} of what I read did not pass {'its' if one else 'their'} check on "
+                         f"{'its' if one else 'their'} last read, so {'it was' if one else 'each was'} skipped "
+                         f"and is named above: {kinds_said(skipped)}.")
         if waiting:
             wrong.append(f"{_plural(waiting, 'check')} did not pass on a read that was not yet read again when this report was written.")
         out.extend(f"- {entry}" for entry in wrong) if wrong else out.append("Nothing.")
@@ -2312,24 +2615,44 @@ def _recheck_lines(facts: Facts) -> list[str]:
 
 
 def short_version(short: dict, stopped: str | None, finished: str, took: str | None, report: Path) -> list[str]:
-    out = [
-        (f"The scope run stopped {_when(finished)}: {stopped}." if stopped else
-         f"The scope run finished {_when(finished)}" + (f", {took} after it started." if took else "."))
-    ]
-    out.append(f"Sheets read: {short.get('read', 0)} of {short.get('total') or 'the planned'}.")
     top = sorted(short.get("by_trade", {}).items(), key=lambda pair: (-pair[1], pair[0]))[:SHORT_NAMED]
-    out.append(f"Items added: {short.get('added', 0)}" + (f", most on {', '.join(f'{c} ({n})' for c, n in top)}." if top else "."))
-    out.append(f"Questions raised: {short.get('raised', 0)}.")
+    # The units read and not confirmed are counted apart from everything else the run could not
+    # read or check, so neither count stands for the other; together they are the report's list.
+    unconfirmed = short.get("not_confirmed", [])
     could = short.get("could_not", [])
-    if could:
-        named = ", ".join(could[:SHORT_NAMED]) + (f", and {len(could) - SHORT_NAMED} more" if len(could) > SHORT_NAMED else "")
-        out.append(f"Could not read: {len(could)} ({named}).")
-    else:
-        out.append("Could not read: none.")
-    out.append(f"Flagged to look at: {short.get('look', 0)}, of them not sure how finely to split: {short.get('grain', 0)}.")
-    out.append(f"Package changes: {short.get('changes', 0)}.")
-    out.append(f"The full report: {report}")
-    text = "\n".join(out)
+
+    def lines(shown: int) -> list[str]:
+        def named(names: list[str]) -> str:
+            if not shown:
+                return ", each named in the full report"
+            return " (" + ", ".join(names[:shown]) + (f", and {len(names) - shown} more" if len(names) > shown else "") + ")"
+
+        out = [
+            (f"The scope run stopped {_when(finished)}: {stopped}." if stopped else
+             f"The scope run finished {_when(finished)}" + (f", {took} after it started." if took else "."))
+        ]
+        out.append(f"Sheets read: {short.get('read', 0)} of {short.get('total') or 'the planned'}.")
+        out.append(f"Items added: {short.get('added', 0)}" + (f", most on {', '.join(f'{c} ({n})' for c, n in top)}." if top else "."))
+        out.append(f"Questions raised: {short.get('raised', 0)}.")
+        if unconfirmed:
+            kinds = kinds_said(short.get("not_confirmed_kinds", []))
+            out.append(f"Read and not confirmed: {len(unconfirmed)}" + (f", {kinds}" if kinds else "") + f"{named(unconfirmed)}.")
+        label = "Also could not read or check" if unconfirmed else "Could not read"
+        out.append(f"{label}: {len(could)}{named(could)}." if could else f"{label}: none.")
+        if short.get("read_again"):
+            out.append(short["read_again"])
+        out.append(f"Flagged to look at: {short.get('look', 0)}, of them not sure how finely to split: {short.get('grain', 0)}.")
+        out.append(f"Package changes: {short.get('changes', 0)}.")
+        out.append(f"The full report: {report}")
+        return out
+
+    # Names are long where a manual part lists its sections, so fewer are named before any count
+    # is dropped: every count line stays while the short version fits with no name at all.
+    for shown in range(SHORT_NAMED, -1, -1):
+        out = lines(shown)
+        text = "\n".join(out)
+        if len(text) <= SHORT_CAP:
+            break
     while len(text) > SHORT_CAP and len(out) > 2:
         out.pop(-2)
         text = "\n".join(out)

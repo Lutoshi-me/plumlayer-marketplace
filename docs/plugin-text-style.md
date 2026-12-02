@@ -762,7 +762,7 @@ Each of these is a harness check.
     rest of the window until the index follows it. In the recheck a unit whose reads are spent is a
     stop. The closing report prints what the run could not read and the short version's count of
     it from one list, counts manual pages only off a reader's own report that passes its check,
-    counts failed checks off mismatch lines, and says every sheet was read only where every planned
+    counts failed checks off mismatch lines and each skipped unit once (item 57), and says every sheet was read only where every planned
     unit verified ok and the list is empty. Each is held over invented run folders the shipped
     scripts build, every resume row of the skill's table among them, and each fails on the text and
     scripts before the repair. This cannot judge a live run's waits; that is the live run's.
@@ -996,3 +996,23 @@ invisible.
     rules, and one that does is told not to read them twice). The banned-string and retired
     vocabulary scans run over Codex's package too. This cannot judge what a running app does with
     the text; that is the measured run's.
+57. The closing report counts what it could not confirm as what it is, and says what to do about
+    it. A measured run's short version counted every entry of What I could not read as a sheet or
+    manual part read twice and not confirmed, 99 where 36 were; its What went wrong counted 33 of
+    the same 36, only those whose last read was a mismatch; a sheet read again at the
+    estimator's request, adding no new item, took its earlier items off its trade's total, with the
+    count check's words as its reason where the runner named the code lists; ten scanned sheets
+    read from their text alone were not listed; and nothing said how to have a skipped sheet read
+    again. Now the short version counts the units read and not confirmed, by kind, apart from
+    everything else it could not read or check, What went wrong counts every skipped unit, a unit's
+    items are counted whole off its latest trades set, whatever that read's result, never a mix of
+    two sets or the names files, a runner's `report <part>` note is the part it names and a review's own
+    checks are said in plain words, each skipped unit says what its last read may have left off the
+    scope list, or where no failed check names anything, that what it wrote is on the list and the
+    read was not confirmed, never that nothing is missing, each sheet whose latest whole report
+    gives a scanned page and does not say the page was read from the picture is listed, each
+    skipped unit is named as `lead_pass.py skipped` names it alone, and the list ends with the words
+    to type to have one read again, an example of every kind it holds. `closing-counts` holds each
+    over one invented run folder holding the files the runner writes, each break refused, and
+    `closing-report` and `no-stops-repair` hold the two counts against the list. This cannot judge
+    how a live lead says the short version; that is the live run's.

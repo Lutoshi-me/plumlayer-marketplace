@@ -21092,8 +21092,18 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
     if len(out) >= close.SHORT_CAP or not short or not short[-1].startswith("The full report: ") or not short[-1].endswith("closing-report.md"):
         errors.append(f"the short version is not under {close.SHORT_CAP} characters ending with the report's path: {short[-2:]}")
     could_not = [line for line in sections.get("What I could not read", "").splitlines() if line.startswith("- ")]
-    if f"Could not read: {len(could_not)} (A-0.02, A-1.02, A-1.03, Manual pages for Invented drywall" not in out:
+    # The four units read and not confirmed are counted and named apart from everything else, and
+    # the two counts together are the report's list.
+    if ("Read and not confirmed: 4, 3 sheets and 1 manual part (A-0.02, A-1.02, A-1.03, Manual pages for Invented drywall" not in out
+            or f"Also could not read or check: {len(could_not) - 4} (" not in out):
         errors.append(f"the short version does not count and name what the report could not read: {len(could_not)} in the report, {out!r}")
+    # The list ends with what to type to have one read again, in the words the skill matches, and
+    # that line is no entry of the list.
+    if ("To have one of these read again, type \"Read\", its name as this list gives it, and \"again\", such as "
+            "\"Read A-0.02 again\" or \"Read manual pages for Invented drywall (section 092116, pages 61 to 70) again\"."
+            not in sections.get("What I could not read", "")
+            or "To have one of these read again" not in out):
+        errors.append(f"the report and its short version do not say how to have a skipped sheet read again: {out!r}")
     if "pages of the project manual" in text or "1 review or manual part was checked whose pages read are not known" not in text:
         errors.append("the report counts manual pages read off a review whose report is not on file")
     if "of them not sure how finely to split: 1" not in out:
@@ -21190,8 +21200,75 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
     code, out, err = run(["write", str(many)])
     many_text = (many / "closing-report.md").read_text(encoding="utf-8") if (many / "closing-report.md").is_file() else ""
     many_gaps = [l for l in sections_of(many_text).get("What I could not read", "").splitlines() if l.startswith("- ")]
-    if code != 0 or len(out) >= close.SHORT_CAP or f"and {len(many_gaps) - 5} more" not in out or len(many_gaps) < 44:
+    # The 44 units read and not confirmed, four of the fixture's and the forty, are named five and counted.
+    if (code != 0 or len(out) >= close.SHORT_CAP or "Read and not confirmed: 44, " not in out or "and 39 more" not in out
+            or _repair_short_count(out) != len(many_gaps) or len(many_gaps) < 44):
         errors.append(f"the short version over 44 things not read does not fit its cap naming five: {len(out)} characters, {out[:300]!r}")
+    # Long names, as manual parts that list ten sections each carry: fewer are named, and every
+    # count line stays.
+    long_names = [f"the Invented package manual pages, sections {', '.join(f'0{s} 1{n} 00 pages {n}0 to {n}9' for s in range(10))}"
+                  for n in range(5)]
+    long_short = close.short_version(
+        {"read": 10, "total": 12, "added": 5, "by_trade": {"Painting": 5}, "raised": 1, "not_confirmed": long_names,
+         "not_confirmed_kinds": [], "could_not": [n.replace("Invented", "Other") for n in long_names],
+         "read_again": "To have one read again, type its name.", "look": 2, "grain": 1, "changes": 3},
+        None, "2026-01-01T10:00:00Z", None, root / "closing-report.md")
+    long_text = "\n".join(long_short)
+    for wanted in ("Read and not confirmed: 5", "Also could not read or check: 5", "To have one read again", "Flagged to look at: 2",
+                   "Package changes: 3", "The full report: "):
+        if wanted not in long_text:
+            errors.append(f"the short version over long names drops a line it has to keep: {wanted!r} is not in {long_text[:400]!r}")
+    if len(long_text) > close.SHORT_CAP:
+        errors.append(f"the short version over long names is over its cap: {len(long_text)} characters")
+    # Names too long for even one to fit: both counts stay with no name, and the count still adds up.
+    longest = [name * 8 for name in long_names]
+    bare_text = "\n".join(close.short_version(
+        {"read": 10, "total": 12, "added": 5, "by_trade": {"Painting": 5}, "raised": 1, "not_confirmed": longest,
+         "not_confirmed_kinds": [], "could_not": longest[:3], "look": 2, "grain": 1, "changes": 3},
+        None, "2026-01-01T10:00:00Z", None, root / "closing-report.md"))
+    if ("Read and not confirmed: 5, each named in the full report." not in bare_text
+            or "Also could not read or check: 3, each named in the full report." not in bare_text
+            or "Package changes: 3" not in bare_text or len(bare_text) > close.SHORT_CAP or _repair_short_count(bare_text) != 8):
+        errors.append(f"the short version over names too long to show does not keep both counts with no name: {bare_text[:500]!r}")
+    # The reader's own statement is the picture read: a render named without it is none, whatever
+    # is said of the render, and the words just before the statement can take it back.
+    for said, wanted in (
+        ("X-1.02 p2, render (failed), read from its text", False),
+        ("X-1.02 p2, 2 renders (not read)", False),
+        ("X-1.02 p2, render (could not load)", False),
+        ("X-1.02 p2, render without tiling failed", False),
+        ("X-1.02 p2, render returned blank", False),
+        ("X-1.02 p2, 2 renders (the plan and one corner)", False),
+        ("X-1.02 p2, never read from the picture", False),
+        ("X-1.02 p2, could not be read from the picture", False),
+        ("X-1.02 p2, render failed, not read from its picture", False),
+        ("X-1.02 p2, failed to read from the picture", False),
+        ("X-1.02 p2, read from the picture was not possible", False),
+        ("X-1.02 p2, was not able to get it read from the picture", False),
+        ("X-1.02 p2, text gave nothing so read from the picture", True),
+        ("X-1.02 p2, read from the picture since the ocr failed", True),
+        ("X-1.02 p2, the plan could not be read from text and was read from the picture", True),
+        ("X-1.02 p2, Read from the picture", True),
+        ("X-1.02 p2, 2 renders, read from the picture", True),
+        ("X-1.02 p2, read from the picture (no text layer)", True),
+        ("X-1.02 p2, no text layer so read from the picture", True),
+        ("X-1.02 p2, read from the picture to check blank schedule cells", True),
+        ("X-1.02 p2, read from its picture, 1 render of the stair failed", True),
+    ):
+        if close.read_from_picture(said) is not wanted:
+            errors.append(f"`pages read: {said}` is {'not ' if wanted else ''}taken as a picture read")
+    # Two drawing files that print the same first and last sheet are told apart, and a file alone
+    # in its sheets is named as before.
+    class _Inventory:
+        inventory = {"sheets": [
+            {"fileId": "file-a", "sheetNumber": "A-101"}, {"fileId": "file-a", "sheetNumber": "A-103"},
+            {"fileId": "file-b", "sheetNumber": "A-101"}, {"fileId": "file-b", "sheetNumber": "A-103"},
+            {"fileId": "file-c", "sheetNumber": "S-201"},
+        ]}
+    said_files = [close.Facts.file_said(_Inventory(), file_id) for file_id in ("file-a", "file-b", "file-c", "file-z")]
+    if said_files != ["the first of the 2 drawing files of A-101 to A-103", "the second of the 2 drawing files of A-101 to A-103",
+                      "the drawing file of S-201", "one drawing file"]:
+        errors.append(f"two drawing files of the same sheets are not told apart, or a file alone is misnamed: {said_files}")
 
     # ------------------------------------------------------------------ #
     # The text
@@ -21240,6 +21317,324 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
         f"skill, recheck.md and the runner, no settings file or rule string anywhere, "
         f"{refused} of {mutations} mutations refused; bound: an invented folder and copies in the "
         f"shape the verbs return, not a live run's"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: what the closing report counts and tells the estimator about the units it could not confirm
+# --------------------------------------------------------------------------- #
+#
+# A measured run's short version counted every entry of What I could not read as a sheet read twice
+# and not confirmed (99 said, 36 such units), and its What went wrong counted only the units whose
+# last read was a mismatch (33 of 36). A skipped entry whose check failed only on its report said
+# nothing was missing from the scope list, which a failed check never shows. Scanned sheets read
+# from their text alone were not listed, or listed where a render failed, and nothing said how to
+# have a skipped sheet read again, in words naming the one skipped. One invented run folder holds
+# each case, its files only those the runner writes for each kind of read: trades and names for a
+# read that verified ok, no trades or names for a mismatch, and the boundary's names for a unit
+# whose latest read failed.
+
+_CC_OK = "sent 1 landed 1 conflicts 0 result ok"
+_CC_BAD = "sent 1 landed 1 conflicts 0 result mismatch"
+
+
+def _closing_counts_fixture(at: Path, labels: dict[str, tuple[str, ...]]) -> None:
+    at.mkdir(parents=True)
+    for sub in ("plan", "trades", "reports", "names"):
+        (at / sub).mkdir()
+    sheets = (("X-1.01", "floor-plan"), ("X-1.02", "detail"), ("X-1.03", "detail"), ("X-1.04", "enlarged-plan"),
+              ("X-1.05", "detail"), ("X-1.06", "floor-plan"), ("X-1.07", "floor-plan"), ("X-1.08", "detail"),
+              ("X-1.09", "notes"), ("X-1.10", "enlarged-plan"), ("X-1.11", "detail"), ("X-1.12", "floor-plan"),
+              ("X-1.14", "detail"))
+    rows = [{"unitKey": f"{s}@file-x#{n}", "sheetNumber": s, "discipline": "X", "sheetType": t, "fileId": "file-x",
+             "pageInPdf": n, "pageTitle": f"an invented sheet {s}"} for n, (s, t) in enumerate(sheets, 1)]
+    rows += [{"unitKey": f"Y-1.0{n}@file-y#{n}", "sheetNumber": f"Y-1.0{n}", "discipline": "Y", "sheetType": "detail",
+              "fileId": "file-y", "pageInPdf": n, "pageTitle": f"an invented sheet Y-1.0{n}"} for n in (1, 2)]
+    (at / "run.json").write_text(json.dumps({"label": "an invented set"}), encoding="utf-8")
+    (at / "inventory.json").write_text(json.dumps({"sheets": rows}), encoding="utf-8")
+    (at / "plan" / "window-1.json").write_text(json.dumps({"window": 1, "units": [], "repeatedSets": [
+        {"unitId": "RS1-1", "fileId": "file-x", "pageInPdf": 1}, {"unitId": "RS1-2", "fileId": "file-y", "pageInPdf": 1}]}),
+        encoding="utf-8")
+    (at / "plan" / "window-2.json").write_text(json.dumps({"units": [
+        {"id": f"A2-{n}", "unitKey": f"{s}@file-x#{n}"} for n, (s, _t) in enumerate(sheets, 1)], "deferredCount": 0}),
+        encoding="utf-8")
+    lines = ["phase: reading started 2026-01-31T10:00:00Z"]
+    # Window 1: each file's repeated notes skipped, the two told apart by their file.
+    for unit, file_id in (("RS1-1", "file-x"), ("RS1-2", "file-y")):
+        for k in (1, 2):
+            lines += [f"dispatch 1 RS1 {unit} sheets none purpose repeated lines of file {file_id}",
+                      f"verified 1 RS1 {unit} created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+                      f"note 1 RS1 {unit} deviation {file_id} created 1 under the prefix, reader created 2, read {k}"]
+        lines.append(f"note 1 RS1 {unit} unread {file_id} read 2 times, not read again")
+    lines += ["pass: 1 RS1 units 2 created 2 updated 0 questions 0 replied 0 skipped 2 lead-verified yes",
+              "phase: window 1 complete"]
+    # Window 2: nine sheets verified ok on one read, then three skipped.
+    for n, (sheet, _t) in enumerate(sheets[:9], 1):
+        lines += [f"dispatch 2 A2 A2-{n} sheets {sheet} purpose the sheet",
+                  f"verified 2 A2 A2-{n} created 1 items 1 updated 0 questions 0 replied 0 {_CC_OK}"]
+    # X-1.07: one corner not read from its picture, the whole sheet read from its text.
+    lines.append("note 2 A2 A2-7 anomaly X-1.07 p7 not read from the picture: the north corner, a faint scan, run only")
+    lines += [
+        # X-1.10: both reads failed only the report's own check of its code lists.
+        "dispatch 2 A2 A2-10 sheets X-1.10 purpose the sheet",
+        f"verified 2 A2 A2-10 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2 A2-10 deviation X-1.10 report code lists invented kind printed 3 recorded 3 (a note), read 1",
+        "dispatch 2 A2 A2-10 sheets X-1.10 purpose the sheet",
+        f"verified 2 A2 A2-10 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2 A2-10 deviation X-1.10 report code lists invented kind printed 3 recorded 3 (a note), read 2",
+        "note 2 A2 A2-10 unread X-1.10 read 2 times, not read again",
+        # X-1.11: its last read ended with no report, so it has no mismatch line on that read.
+        "dispatch 2 A2 A2-11 sheets X-1.11 purpose the sheet",
+        f"verified 2 A2 A2-11 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2 A2-11 deviation X-1.11 created 1 under the prefix, reader created 2, read 1",
+        "dispatch 2 A2 A2-11 sheets X-1.11 purpose the sheet",
+        "note 2 A2 A2-11 deviation X-1.11 no report, read 2",
+        "note 2 A2 A2-11 unread X-1.11 read 2 times, not read again",
+        # X-1.12: its last read failed the report's count check and a check that may leave something off.
+        "dispatch 2 A2 A2-12 sheets X-1.12 purpose the sheet",
+        f"verified 2 A2 A2-12 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2 A2-12 deviation X-1.12 report created 2 and created subjects 1, read 1",
+        "dispatch 2 A2 A2-12 sheets X-1.12 purpose the sheet",
+        f"verified 2 A2 A2-12 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2 A2-12 deviation X-1.12 report created 2 and created subjects 1, read 2",
+        "note 2 A2 A2-12 deviation X-1.12 scan text read ocr on a floor-plan sheet, and the report names the page neither "
+        "read from the picture nor not read from the picture, read 2",
+        "note 2 A2 A2-12 unread X-1.12 read 2 times, not read again",
+        # X-1.14: two reads with different sets, its first read passing and its last failing; the
+        # latest set counts whole.
+        "dispatch 2 A2b A2-14 sheets X-1.14 purpose the sheet",
+        f"verified 2 A2b A2-14 created 5 items 5 updated 0 questions 0 replied 0 {_CC_OK}",
+        "dispatch 2 A2c A2-14 sheets X-1.14 purpose the sheet",
+        f"verified 2 A2c A2-14 created 0 items 5 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2c A2-14 deviation X-1.14 report created 2 and created subjects 1, read 2",
+        "dispatch 2 A2c A2-14 sheets X-1.14 purpose the sheet",
+        f"verified 2 A2c A2-14 created 0 items 5 updated 0 questions 0 replied 0 {_CC_BAD}",
+        "note 2 A2c A2-14 deviation X-1.14 report created 2 and created subjects 1, read 3",
+        "note 2 A2c A2-14 unread X-1.14 read 3 times, not read again",
+        "pass: 2 A2 units 12 created 12 updated 0 questions 0 replied 0 skipped 3 lead-verified yes",
+        "phase: window 2 complete",
+    ]
+    # Window 3: the doors package's two manual parts and its standard lines skipped, its review
+    # verified; the roofing package's first and second reviews both skipped.
+    window3 = (
+        ("W3-A1", "rev-081000-1c-1", "Invented doors spans"),
+        ("W3-A1", "rev-081000-1c-2", "Invented doors report section lines 087100 p20-p22 not named"),
+        ("W3-A1", "rev-081000-1s-1", "Invented doors report created 2 and created subjects 1"),
+        ("W3-1", "rev-075000-1", "Invented roofing report role second, continue, the handoff gives first"),
+        ("W3-R1", "rev-075000-1r-1", "Invented roofing role first, the handoff gives second, continue"),
+    )
+    for pass_id, unit, note in window3:
+        for k in (1, 2):
+            lines += [f"dispatch 3 {pass_id} {unit} sheets none purpose the package",
+                      f"verified 3 {pass_id} {unit} created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
+                      f"note 3 {pass_id} {unit} deviation {note}, read {k}"]
+        lines.append(f"note 3 {pass_id} {unit} unread {note.split(' report')[0].split(' role')[0].split(' spans')[0]} "
+                     f"read 2 times, not read again")
+        if unit == "rev-081000-1s-1":
+            lines += ["dispatch 3 W3-1 rev-081000-1 sheets none purpose review the package",
+                      f"verified 3 W3-1 rev-081000-1 created 1 items 1 updated 0 questions 0 replied 0 {_CC_OK}"]
+    lines += ["pass: 3 W3-A1 units 3 created 3 updated 0 questions 0 replied 0 skipped 3 pages-opened 0 searches 0 "
+              "reports-restored 0 lead-verified yes",
+              "pass: 3 W3-1 units 2 created 2 updated 0 questions 0 replied 0 skipped 1 pages-opened 0 searches 0 "
+              "reports-restored 0 lead-verified yes",
+              "pass: 3 W3-R1 units 1 created 1 updated 0 questions 0 replied 0 skipped 1 pages-opened 0 searches 0 "
+              "reports-restored 0 lead-verified yes",
+              "phase: window 3 complete"]
+    (at / "ledger.md").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    (at / "read-plan.md").write_text("\n".join((
+        "# Read plan: window 3", "", "## Passes", "",
+        "### W3-A1",
+        "1. rev-081000-1c-1: Invented doors, trade 08 11 13, package pkg-doors, manual part after none, reads 081000 p10-p14 of file-m1 skipped",
+        "2. rev-081000-1c-2: Invented doors, trade 08 11 13, package pkg-doors, manual part after rev-081000-1c-1, reads 087100 p20-p22 of file-m1 skipped",
+        "3. rev-081000-1s-1: Invented doors, trade 08 11 13, package pkg-doors, standard lines after rev-081000-1c-2 skipped",
+        "", "### W3-1",
+        "1. rev-081000-1: Invented doors, trade 08 11 13, package pkg-doors verified",
+        "2. rev-075000-1: Invented roofing, trade 07 50 00, package pkg-roof skipped",
+        "", "### W3-R1",
+        "1. rev-075000-1r-1: Invented roofing, trade 07 50 00, package pkg-roof skipped",
+        "",
+    )), encoding="utf-8")
+    # Trades and names written through the trades command's two files, one set per unit and pass,
+    # off the record's answer for the unit, for a read that failed too, as the runners of a
+    # measured run wrote them for most skipped units (X-1.10, X-1.14); the boundary's names for
+    # each unit whose latest read failed.
+    ok_units = [f"A2-{n}" for n in range(1, 10)]
+    sets = {
+        "A2": ([*(f"{u} trade 09 21 16 1" for u in ok_units), "A2-10 trade 09 21 16 4"], ["A2-10 read 2"]),
+        "A2b": (["A2-14 trade 09 21 16 4", "A2-14 trade 26 00 00 1"], ["A2-14 read 1"]),
+        "A2c": (["A2-14 trade 09 21 16 2"], ["A2-14 read 3"]),
+        "W3-1": (["rev-081000-1 trade 08 11 13 1"], ["rev-081000-1 read 1"]),
+    }
+    for pass_id, (trade_lines, written) in sets.items():
+        (at / "trades" / f"{pass_id}.txt").write_text("".join(f"{line}\n" for line in trade_lines), encoding="utf-8")
+        (at / "trades" / f"{pass_id}.written").write_text("".join(f"{line}\n" for line in written), encoding="utf-8")
+    # The names a read that passed wrote, every subject under its unit's numbering, more than its
+    # latest set counts: they stay out of the count.
+    names = [*((u, 1) for u in ok_units), ("A2-14", 5)]
+    (at / "names" / "A2.txt").write_text("".join(f"{u}\tscopeItem:{u}-{k}\tInvented row {u} {k}\n"
+                                                 for u, n in names for k in range(1, n + 1)), encoding="utf-8")
+    (at / "names" / "W3-1.txt").write_text("rev-081000-1\tscopeItem:rev-081000-1-1\tInvented door row\n", encoding="utf-8")
+    for window, units in (("1", ("RS1-1", "RS1-2")), ("2", ("A2-10", "A2-11", "A2-12")),
+                          ("3", tuple(unit for _p, unit, _n in window3))):
+        (at / "names" / f"boundary-{window}.txt").write_text(
+            "".join(f"{u}\tscopeItem:{u}-1\tInvented row {u}\n" for u in units), encoding="utf-8")
+    sheet = labels["sheet"]
+    reports = {
+        # Read from its picture, the words opening with a capital letter.
+        "A2-1.md": {"pages read": "X-1.01 p1, Read from the picture", "text read": "ocr"},
+        # A render named that failed or was not read is no picture read.
+        "A2-2.md": {"pages read": "X-1.02 p2, render failed, read from its text", "text read": "ocr"},
+        "A2-3.md": {"pages read": "X-1.03 p3, a render was not read", "text read": "textLayerAndOcr"},
+        "A2-4.md": {"pages read": "X-1.04 p4, never read from the picture", "text read": "ocr"},
+        # A whole sheet read from its text, one corner of it named as not read from its picture.
+        "A2-7.md": {"pages read": "X-1.07 p7, no renders", "text read": "ocr"},
+        # A page whose text read is none, and a notes sheet read from its text.
+        "A2-8.md": {"pages read": "X-1.08 p8, no renders", "text read": "none"},
+        "A2-9.md": {"pages read": "X-1.09 p9, no renders", "text read": "ocr"},
+        # X-1.14's first and last reports, each naming its own set on `trades:`.
+        "A2-14.read-1.md": {"pages read": "X-1.14 p13", "text read": "textLayer", "trades": "09 21 16 4, 26 00 00 1"},
+        "A2-14.md": {"pages read": "X-1.14 p13", "text read": "textLayer", "trades": "09 21 16 2"},
+    }
+    for name, values in reports.items():
+        (at / "reports" / name).write_text(_filled_report("sheet", name.split(".", 1)[0], sheet, **values), encoding="utf-8")
+    # X-1.05: a report cut off after its first lines, which is no whole report.
+    whole = _filled_report("sheet", "A2-5", sheet, **{"pages read": "X-1.05 p5, no renders", "text read": "ocr"})
+    cut = [line for line in whole.splitlines() if line.startswith(("unit:", "pages read:", "text read:"))]
+    (at / "reports" / "A2-5.md").write_text("".join(f"{line}\n" for line in cut), encoding="utf-8")
+    # X-1.06: its latest report already renamed for a read that was not dispatched.
+    (at / "reports" / "A2-6.read-1.md").write_text(_filled_report(
+        "sheet", "A2-6", sheet, **{"pages read": "X-1.06 p6, no renders", "text read": "ocr"}), encoding="utf-8")
+
+
+def _cc_listed_name(line: str) -> str:
+    """The name on one line `lead_pass.py skipped` prints, `<unit id>: <name>, read <k> times`."""
+    return line.split(": ", 1)[1].rsplit(", read ", 1)[0]
+
+
+def check_closing_counts(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "closing-counts"
+    scripts = plugin_path / "scripts"
+    script = scripts / "close_report.py"
+    if not script.is_file():
+        return Result(name, False, detail=f"closing report script not found at {script}")
+    try:
+        lead = _load_script_module(scripts / "lead_pass.py", "lead_pass")
+        close = _load_script_module(script, "close_report")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the closing report or lead pass script: {e}")
+    root = Path(__file__).parent / ".test-results" / "closing-counts"
+    shutil.rmtree(root, ignore_errors=True)
+    at = root / "run"
+    _closing_counts_fixture(at, close.unit_report.LABELS)
+    errors: list[str] = []
+    try:
+        code, out, err = _run_script_main(close, ["write", str(at)])
+    except SystemExit as e:
+        code, out, err = (e.code if isinstance(e.code, int) else 2), "", ""
+    text = (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
+    if code != 0 or not text:
+        return Result(name, False, detail=f"the report is not written: exit {code}, {err or out!r}")
+    could = text.split("## What I could not read", 1)[-1].split("\n## ", 1)[0]
+    entries = [line[2:] for line in could.splitlines() if line.startswith("- ")]
+    wrong = text.split("## What went wrong along the way", 1)[-1].split("\n## ", 1)[0]
+
+    def expect(case: str, what: str, ok: bool, seen) -> None:
+        if not ok:
+            errors.append(f"{case}: {what}: {str(seen)[:500]}")
+
+    def entry(opening: str) -> str:
+        return next((e for e in entries if e.startswith(opening)), "")
+
+    # The eleven skipped units are counted apart from everything else, by kind.
+    expect("count", "the short version does not count the eleven skipped units apart from the rest, by kind",
+           "Read and not confirmed: 11, 4 sheets, 2 drawing files' repeated notes, 2 package reviews, 2 manual parts "
+           "and 1 package's standard lines (" in out, out)
+    expect("count", "What went wrong does not count every skipped unit",
+           "- 11 of what I read did not pass their check on their last read, so each was skipped and is named above: "
+           "4 sheets, 2 drawing files' repeated notes, 2 package reviews, 2 manual parts and 1 package's standard lines."
+           in wrong, wrong)
+
+    # R1: each unit's items come whole off its latest set, whatever that read's result: X-1.14's
+    # failed last read's set (2 on 09 21 16 and none on 26 00 00), never its first read's set, the
+    # most any read gave each trade (4 and 1, off its reports' `trades:` lines), or its names (5);
+    # X-1.10's failed read's set (4) counts too.
+    added = text.split("### What I added, by trade", 1)[-1].split("\n#", 1)[0]
+    by_trade = dict(re.findall(r"^- (.+?): ([0-9]+)$", added, re.M))
+    expect("items", "the items by trade are not each unit's latest set, whole",
+           by_trade == {"09 21 16": "15", "08 11 13": "1"} and "I added 16 items" in text, added)
+
+    # R2: no entry says nothing is missing; one whose only failure is its report's own check says
+    # what is known, and one with a sentence saying what may be missing prints that alone.
+    expect("not confirmed", "an entry still says nothing is missing", "Nothing is missing" not in text, could)
+    expect("not confirmed", "a read failing only its report's check does not say what is known",
+           all(entry(f"{s}: ").endswith(f"{tail}. What it wrote is on the scope list, and the read was not confirmed. "
+                                        "Check this sheet yourself.")
+               for s, tail in (("X-1.14", "did not match its own lists"), ("X-1.10", "could not be compared with the record"))),
+           [entry("X-1.14: "), entry("X-1.10: ")])
+    standard = entry("The Invented doors standard lines: ")
+    expect("not confirmed", "the standard lines entry does not print its may-be-missing sentence alone",
+           "Some of Invented doors's standard lines may be missing, and its review added none. Anything it wrote stays"
+           in standard and "was not confirmed" not in standard, standard)
+    expect("not confirmed", "a read with no report does not say what may be missing is not known",
+           "The last time, it ended without a report I could check. What it may have missed is not known, since it "
+           "left no report. Anything" in entry("X-1.11: "), entry("X-1.11: "))
+    twelve = entry("X-1.12: ")
+    expect("not confirmed", "a read failing a check that may leave something off prints both sentences",
+           "may be missing from the scope list. Anything it wrote" in twelve and "was not confirmed" not in twelve, twelve)
+
+    # R3: the scanned sheets read from their text alone, each by its latest whole report.
+    scans = sorted(e.split(":", 1)[0] for e in entries if "it is a scan, and I read it from its text alone" in e)
+    expect("scan", "the sheets read from their text alone are not exactly X-1.02, X-1.03, X-1.04, X-1.06 and X-1.07",
+           scans == ["X-1.02", "X-1.03", "X-1.04", "X-1.06", "X-1.07"], scans)
+    expect("scan", "the corner of X-1.07 not read from its picture is not named on its own as well",
+           any(e.startswith("X-1.07 p7") and "I could not read that part from its picture" in e for e in entries), entries)
+
+    # R4: each skipped entry is named as one line of `lead_pass.py skipped` names it, alone.
+    listed = [_cc_listed_name(line) for line in lead.skipped_lines(at) if ": " in line]
+    skipped = [e.split(": I read it ", 1)[0] for e in entries if ": I read it " in e]
+    unmatched = [n for n in skipped if sum(1 for line in listed if line.lower() == n.lower()) != 1]
+    expect("names", "a skipped entry's name does not match exactly one line of lead_pass.py skipped",
+           len(skipped) == 11 and not unmatched, (unmatched, listed))
+    for opening in ("The Invented roofing review: ", "The Invented roofing second review: ",
+                    "Manual pages for Invented doors (section 081000, pages 10 to 14): ",
+                    "Manual pages for Invented doors (section 087100, pages 20 to 22): ",
+                    "The notes the drawing file of X-1.01 to X-1.14 repeats: ",
+                    "The notes the drawing file of Y-1.01 to Y-1.02 repeats: "):
+        expect("names", f"no entry opens {opening!r}", bool(entry(opening)), skipped)
+    repeated = entry("The notes the drawing file of Y-1.01 to Y-1.02 repeats: ")
+    expect("names", "a file's repeated notes are told to be checked as a sheet",
+           "Check this sheet yourself" not in repeated
+           and repeated.endswith("Check the notes printed on that file's sheets against the scope list yourself."), repeated)
+    line = ("To have one of these read again, type \"Read\", its name as this list gives it, and \"again\", such as "
+            "\"Read X-1.10 again\", \"Read the notes the drawing file of X-1.01 to X-1.14 repeats again\", \"Read the "
+            "Invented roofing review again\", \"Read manual pages for Invented doors (section 081000, pages 10 to 14) "
+            "again\" or \"Read the Invented doors standard lines again\".")
+    expect("read again", "the list does not end with what to type, an example of every kind it holds",
+           could.rstrip().endswith(line) and line in out, could[-700:])
+
+    # R5: a review's own checks in plain words, after `report` and bare.
+    role = "its report did not say rightly whether it was the package's first review or its second"
+    expect("reason", "a first review's `report role` failure is not said in plain words",
+           f"The last time, {role}." in entry("The Invented roofing review: "), entry("The Invented roofing review: "))
+    expect("reason", "a second review's bare `role` failure is not said in plain words",
+           f"The last time, {role}." in entry("The Invented roofing second review: "),
+           entry("The Invented roofing second review: "))
+    expect("reason", "the code lists reason speaks of a report's shape",
+           "shape" not in entry("X-1.10: ") and "the way the check needs" in entry("X-1.10: "), entry("X-1.10: "))
+    detail = (
+        "one invented run folder holding the files the runner writes for each read: eleven skipped units of five "
+        "kinds counted apart from the rest; each unit's items off its latest set, whole, a failed read's set "
+        "included, never the most any read gave a trade or the names files; no entry saying nothing is "
+        "missing, one failing only its report's check "
+        "saying what is known; the scanned sheets read from their text alone, a capital `Read from the picture`, a "
+        "render that failed or was not read, a cut-off report, a renamed latest report and a corner not read from its "
+        "picture among them; each skipped entry's name matching exactly one line of lead_pass.py skipped, a first and "
+        "a second review, two manual parts of one package and two files' repeated notes among them, and the line to "
+        "type naming every kind; a review's role check said plainly after `report` and bare; bound: an invented "
+        "folder, not a live run's"
     )
     if errors:
         detail += " | " + "; ".join(errors)
@@ -22104,11 +22499,15 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
             ("U1", "Invented electrical: I could not search for invented busway"),
         ):
             expect(item, f"the collection does not hold {words[:80]!r} once", sum(words in entry for entry in could) == 1, could)
-        expect("U1", "the short version's count is not the collection's", f"Could not read: {len(could)} (" in short, short)
-        first_five = [entry["name"] for entry in close_mod.gaps(close_mod.Facts(at, None))][:5]
-        expect("U1", "the short version does not name the first five of the collection, in order",
-               len(first_five) == 5 and f"Could not read: {len(could)} ({', '.join(first_five)}, and {len(could) - 5} more)." in short,
-               f"{first_five} | {short}")
+        collection = close_mod.gaps(close_mod.Facts(at, None))
+        unconfirmed = [entry["name"] for entry in collection if entry["unit"]]
+        others = [entry["name"] for entry in collection if not entry["unit"]]
+        expect("U1", "the short version's two counts are not the collection's",
+               len(unconfirmed) + len(others) == len(could) and f"Read and not confirmed: {len(unconfirmed)}, " in short
+               and f"Also could not read or check: {len(others)} (" in short, short)
+        expect("U1", "the short version does not name the first five of the collection's other entries, in order",
+               len(others) > 5 and f"Also could not read or check: {len(others)} ({', '.join(others[:5])}, and {len(others) - 5} more)." in short,
+               f"{others[:5]} | {short}")
         expect("U1", "a unit skipped after a read that named an entry does not keep it, or an answered entry is kept",
                "an invented vapor barrier" in text and "an invented stud gauge" in text and "an invented track" not in text,
                text.split("## To look at", 1)[-1][:900])
@@ -22118,7 +22517,8 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         expect("U2", "a read checked off the returned report is counted a failed check, or a skipped unit's last failure is "
                      "said as read again",
                "- 3 checks of a read did not pass, and each of those was read again." in text
-               and "- 1 check did not pass on a last read, and each of those was skipped" in text, text.split("## What went wrong", 1)[-1][:600])
+               and "- 2 of what I read did not pass their check on their last read, so each was skipped and is named "
+                   "above: 1 sheet and 1 manual part." in text, text.split("## What went wrong", 1)[-1][:600])
         expect("U2", "the report says every sheet and page was read while its collection holds entries",
                "Every sheet and manual page planned was read and checked" not in text)
         # An empty folder, and a run that stopped in window 2: what was planned, finished, not started.
@@ -22953,8 +23353,13 @@ def _repair_collection(report: str) -> list[str]:
 
 
 def _repair_short_count(short: str) -> int | None:
-    found = re.search(r"Could not read: ([0-9]+) \(", short)
-    return int(found.group(1)) if found else (0 if "Could not read: none." in short else None)
+    """The short version's count of the report's list: the units read and not confirmed and everything else."""
+    unconfirmed = re.search(r"Read and not confirmed: ([0-9]+)[,( ]", short)
+    others = re.search(r"(?:Also could not read or check|Could not read): ([0-9]+)(?: \(|, each named in the full report\.)", short)
+    none = re.search(r"(?:Also could not read or check|Could not read): none\.", short)
+    if not others and not none:
+        return None
+    return (int(unconfirmed.group(1)) if unconfirmed else 0) + (int(others.group(1)) if others else 0)
 
 
 def _repair_w1(plugin_path: Path, root: Path) -> list[str]:
@@ -29749,6 +30154,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_citation_kind(plugin_path, marketplace_root),
         check_failed_unit(plugin_path, marketplace_root),
         check_closing_report(plugin_path, marketplace_root),
+        check_closing_counts(plugin_path, marketplace_root),
         check_no_stops_repair(plugin_path, marketplace_root),
         check_slim_review(plugin_path, marketplace_root),
         check_slim_review_repair(plugin_path, marketplace_root),
