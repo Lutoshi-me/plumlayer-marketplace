@@ -27,8 +27,7 @@ you installed Plumlayer.
 ## Setup: Codex
 
 To run Plumlayer from Codex on your own ChatGPT plan, follow [Set up Plumlayer in Codex](SETUP-CODEX.md).
-It covers installing Codex, turning off model training, Git on Windows, adding the plugin, signing in
-to Plumlayer, the two Codex settings a scope list run needs, and which model each helper runs on.
+It covers installing Codex, Git on Windows, adding the plugin, signing in to Plumlayer, the two Codex settings a scope list run needs, and which model each helper runs on.
 
 The rest of this section is for working on the plugin from a local checkout.
 

@@ -9,7 +9,7 @@ You need:
   scope list for a full drawing set uses a large share of a plan's usage, so Plus or Pro is the
   practical choice.
 - A Plumlayer account.
-- On Windows, Git for Windows (step 3 installs it).
+- On Windows, Git for Windows (step 2 installs it).
 
 ## 1. Install Codex
 
@@ -17,27 +17,11 @@ You need:
    install it.
 2. Open Codex and sign in with your ChatGPT account.
 
-## 2. Turn off model training
-
-On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may use what you do in Codex to train its
-models. That includes the drawings, the project manual and the project details that pass through
-Codex while it works on your projects.
-
-1. In Codex, open Settings, then Data controls.
-2. Turn off "Improve the model for everyone".
-
-The same setting covers ChatGPT and Codex, so you can also turn it off in ChatGPT under Settings,
-then Data controls. Even with the setting off, OpenAI may use a whole conversation when you rate one
-of its answers with a thumbs up or down, so leave the ratings alone in Plumlayer work.
-
-Business, Enterprise and Edu plans don't use your work for training unless your company turns it
-on.
-
-## 3. On Windows, install Git and make its shell reachable
+## 2. On Windows, install Git and make its shell reachable
 
 Codex uses Git to fetch the Plumlayer plugin, and Plumlayer's own steps on your computer run through
 the shell that comes with Git. On a Mac, skip this step; if the Mac asks to install its command line
-developer tools when you add the plugin in step 4, press Install.
+developer tools when you add the plugin in step 3, press Install.
 
 1. Download Git for Windows from https://git-scm.com/downloads/win and install it with the choices
    the installer offers.
@@ -51,7 +35,7 @@ developer tools when you add the plugin in step 4, press Install.
    `C:\Program Files\Git\bin`.
 3. Close Codex completely and open it again, so it picks up the change.
 
-## 4. Add the Plumlayer plugin
+## 3. Add the Plumlayer plugin
 
 1. In Codex, open Plugins.
 2. Press Add a marketplace. In Source, type `Lutoshi-me/plumlayer-marketplace`, leave the other
@@ -65,7 +49,7 @@ codex plugin marketplace add Lutoshi-me/plumlayer-marketplace
 codex plugin add plumlayer@plumlayer
 ```
 
-## 5. Sign in to Plumlayer
+## 4. Sign in to Plumlayer
 
 Codex asks you to connect Plumlayer when you install it, or the first time a step uses it. When it
 asks, your browser opens: sign in with your Plumlayer account and allow access. Codex then reads and
@@ -77,7 +61,7 @@ a terminal, run `codex mcp login plumlayer`.
 Your sign-in runs out after a while. When Codex says Plumlayer needs you to sign in again, do this
 step again, then tell Codex to go on.
 
-## 6. Let Plumlayer's helpers start helpers of their own
+## 5. Let Plumlayer's helpers start helpers of their own
 
 A scope list run splits the work into helpers: Codex starts a helper for each group of sheets, and
 that helper starts one more for each sheet. Codex lets a helper start another only when your
@@ -90,7 +74,7 @@ instructions for Codex say so.
    Plumlayer's skills start helpers, and some of those helpers start helpers of their own. When a Plumlayer helper's task or its rules file says to start a helper, that is an explicit request for sub-agents: start it as the task says, with the model and reasoning effort the task names.
    ```
 
-## 7. Let more helpers run at once
+## 6. Let more helpers run at once
 
 Codex runs three helpers at once unless you raise it, so a scope list run reads one sheet at a time.
 Raise it to twelve, and the run reads six sheets at a time.
@@ -115,7 +99,7 @@ Raise it to twelve, and the run reads six sheets at a time.
 
 More helpers at once finish the run sooner, and use your plan's usage sooner too.
 
-## 8. Choose the model and permissions for a run
+## 7. Choose the model and permissions for a run
 
 Below the message box in Codex:
 
@@ -126,7 +110,7 @@ Below the message box in Codex:
    until you approve it. With Approve for me, Codex approves the ordinary ones itself, which OpenAI
    says can use more of your plan.
 
-## 9. Start a project
+## 8. Start a project
 
 1. Put the project's drawings and project manual in a folder of their own.
 2. In Codex, start a new chat in that folder. Type `$`, choose `plumlayer:project-setup` from the
@@ -149,7 +133,7 @@ Plumlayer chooses the model for each helper Codex starts:
 - GPT-6.2-Astra, at high: the helper that reads open Questions against a new delivery, and the
   helper that folds the bid packages into what one kind of firm bids.
 
-The chat you talk to runs on the model you choose in step 8. Where your plan or your version of
+The chat you talk to runs on the model you choose in step 7. Where your plan or your version of
 Codex does not offer one of these models, that helper runs on the chat's model instead.
 
 ## What Plumlayer does on your computer
