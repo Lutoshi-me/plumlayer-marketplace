@@ -208,6 +208,13 @@ Claude Code still gives its own words for nearly every fill-in: the exact wordin
 measured on. Move it onto a default only once a Claude Code scope run on the default's words matches
 the last one.
 
+`copies.json` names passages the build copies word for word from one source file into another, so a
+helper carries the rules it applies from other helpers' files in its own file and opens none of
+theirs: each passage's heading, the file it comes from, and the lines it starts and ends at. The
+copy goes in place of the one `{{copied-rules}}` line of the file it goes into, before the fill-ins
+are filled in. The harness check `copied-rules` proves each copy equals its source and opens and
+ends on the lines it pins for it. Change a passage only in its own file, then run the build.
+
 `VERSION` holds the plugin's version. The build writes it into every manifest and into both version
 fields of `.claude-plugin/marketplace.json`, so a release bumps one file and runs the build.
 
@@ -224,6 +231,7 @@ the line a helper that already holds its rules finds, so it does not read them t
 SETUP-CODEX.md                      # the setup page for running Plumlayer from Codex
 VERSION                             # the plugin's version, written into every manifest by the build
 build.py                            # writes each app's package from src/ and apps/
+copies.json                         # passages the build copies word for word from one source file into another
 docs/                               # authoring contracts for this repo's shipped text
 fills/                              # each fill-in's default, plain words for any app
 apps/claude-code/, apps/codex/      # each app's configuration and its own fill-ins

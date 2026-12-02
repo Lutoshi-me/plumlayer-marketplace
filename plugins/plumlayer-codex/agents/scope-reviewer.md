@@ -196,10 +196,11 @@ them is ever trimmed.
    `<section> p<page> no box: <the rows>, <why no line carries them>, run only`. Wherever you cite
    a page on a row that already exists, under any mandate of yours, say which kind, as reader
    mandate 1 says; a manual page is never `shownOnly`.
-3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list. Rank your
-   harvested words most distinguishing first: a mark or a code, then a product or assembly name of
-   several words, then the distinguishing noun of a section title, then the catalog name and its
-   aliases. Your allowance, as "The bounds of one review" gives it, is how many `search_set_text`
+3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list.
+   Rank your harvested words most distinguishing first: a mark or a code, then a product or
+   assembly name of several words, then the distinguishing noun of a section title, then the
+   catalog name and its aliases.
+   Your allowance, as "The bounds of one review" gives it, is how many `search_set_text`
    calls this review runs, every one of them with
    `kind: drawing` and `limit: 8` but the `kind: document` searches mandates 9 and 12 ask for,
    each with `limit: 5`: you are looking for

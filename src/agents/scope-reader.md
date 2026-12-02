@@ -509,9 +509,22 @@ of them is ever trimmed.
    bboxPts, frame: "page-points" }`, the section number as the manual prints it. The box is built
    as a schedule row's is, from the lowest `x0` and `y0` to the highest `x1` and `y1` of the
    entries `get_page_text` gave you for the paragraph the row was read from, sent as they are and
-   never converted. A manual page most often comes back `lineGrouping: "none"`, one entry per
-   word, so the box runs over every word of that paragraph across all its lines, and takes in the
-   article heading or the page's running header only where the row was read from them. Each fact
+   never converted. A paragraph is one lettered or numbered item of an article (`A.`, `B.`, `1.`,
+   `2.`), from the line that prints its letter or number to the line before the next letter or
+   number at any level, so a fact that a numbered item under a lettered one states rests on the
+   numbered item. Where an article's text carries no letter or number, a paragraph runs from a
+   line that opens a sentence after a heading, or after a line that ends a sentence short of the
+   column's width, to the next line that ends a sentence that way. That is a judgment made off the
+   `text` read, which gives no line's width: check it against the boxes the paragraph's `lines`
+   call returns, and where a line you took as ending short runs the column's full width, or one
+   you took as running full ends short, read the paragraph's lines again as those boxes show
+   them. A paragraph that runs onto the
+   next page is boxed on each page it prints on, over its lines on that page, and a fact it states
+   is cited on the page that prints the words the fact rests on, on both pages where those words
+   run across them. A manual page comes back one entry per line or, with `lineGrouping: "none"`,
+   one entry per word; either way the box runs over every entry of that paragraph's lines and no
+   other, and takes in the article heading or the page's running header only where the row was
+   read from them. Each fact
    a row's `name`, `description` or quantity takes off the manual is cited on the page that prints
    the words it rests on, with the box around the paragraph that states it: a row whose fields
    gather facts from several paragraphs carries one citation per paragraph, two on one page where
@@ -523,10 +536,13 @@ of them is ever trimmed.
    Before you send the write, hold each fact it adds against your boxes: a fact whose words no box
    covers takes its own citation, and a box whose words state none of the row's facts is not sent.
    A paragraph the row already cites on the page that prints it takes no second box. No box on a manual page
-   takes a read of the whole page or section in the `lines` form: read the page in the `text` form, find
-   the paragraph's lines there, and read only those lines in `lines`, with `offset` at the first
-   and `limit` at their count and the same `repeated` value, since line `i` of one form is line `i`
-   of the other. Where no
+   takes a read of the whole page or section in the `lines` form. Read the page in the `text` form,
+   find each cited paragraph's lines there, and read each paragraph's lines in a `lines` call of
+   its own, with `offset` at its first line, `limit` at its line count and the same `repeated`
+   value, since line `i` of one form is line `i` of the other. Build the paragraph's box from that
+   call's entries alone. A `lines` call that returned lines of two paragraphs builds no box: read
+   each paragraph's lines again on its own. Send the `lines` calls for the paragraphs of one page
+   together, in one message. Where no
    entry of the page's read carries the words (the read came back bounded or `workerCapped`, or
    missed them), leave `bboxPts` and `frame` out of both shapes, cite the page alone, and name it
    on your `anomalies:` line as `<section> p<page> no box: <the rows>, <why no line carries them>,

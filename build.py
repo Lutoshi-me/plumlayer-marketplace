@@ -36,6 +36,18 @@ same for every app. The build adds the lines `app.json` gives that agent under `
 (its model and tool list) at the end of the frontmatter, so a package differs from another only in
 its configuration and its fill-ins.
 
+`copies.json` at the repo root names passages the build copies word for word from one source
+file into another: for each file it copies into, a list of entries, each with the `heading` the
+copy goes under, the source file it comes `from` (a path under `src/`), and two patterns, `start`
+and `end`, each matching exactly one line of that file. A passage is the lines from the `start`
+line to the line before the `end` line, its trailing blank lines dropped. The file it goes into
+holds the line `{{copied-rules}}` once, alone, and the build puts in its place, for each entry in
+order, the heading, a blank line, the passage, and a blank line between one entry and the next.
+The copy is taken from the source text before its fill-ins are filled in, so each app's package
+carries that app's own words in both places. A pattern that matches no line or several, an `end`
+at or before its `start`, a marker left in a file the table does not name, and a marker inside a
+passage or a source each stop the build.
+
 `VERSION` holds the plugin's version. The build writes it into every manifest it copies that
 carries a `version` field, and into both version fields of `.claude-plugin/marketplace.json`.
 
@@ -61,6 +73,10 @@ REQUIRED_FILLS = ("app", "version-cmd", "version-number")
 FILL_DEPTH = 3
 VERSION_FILE = ROOT / "VERSION"
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
+# Passages copied word for word from one source file into another, and the line they go in place of.
+COPIES = ROOT / "copies.json"
+COPY_MARK = "{{copied-rules}}"
+COPY_KEYS = ("heading", "from", "start", "end")
 
 # Files a fill-in is expanded in: the skills and agent rules. A helper program is copied byte for
 # byte, since its own braces are code; it reads which app it runs in off the package manifest.
@@ -222,6 +238,70 @@ def _agent(text: str, settings: str, where: str) -> str:
     return "".join(lines[:end]) + added + "".join(lines[end:])
 
 
+def _copy_table() -> dict[str, list[dict]]:
+    """`copies.json`: for each file a passage is copied into, its entries in order."""
+    if not COPIES.is_file():
+        return {}
+    table = json.loads(COPIES.read_text(encoding="utf-8"))
+    if not isinstance(table, dict):
+        raise BuildError("copies.json holds no table of the files passages are copied into")
+    for rel, entries in table.items():
+        if not isinstance(entries, list) or not entries:
+            raise BuildError(f"copies.json: {rel} names no passage")
+        for number, entry in enumerate(entries, 1):
+            missing = [key for key in COPY_KEYS if not isinstance(entry, dict) or not isinstance(entry.get(key), str)
+                       or not entry[key]]
+            if missing:
+                raise BuildError(f"copies.json: {rel}: entry {number} gives no {', '.join(missing)}")
+    return table
+
+
+def _one(lines: list[str], pattern: str, where: str) -> int:
+    """The index of the one line `pattern` matches."""
+    found = [i for i, line in enumerate(lines) if re.search(pattern, line)]
+    if len(found) != 1:
+        raise BuildError(f"{where}: `{pattern}` matches {len(found)} lines")
+    return found[0]
+
+
+def passage(source: str, entry: dict, where: str) -> list[str]:
+    """The lines of one copied passage, cut from its source's text: the `start` line to the line
+    before the `end` line, its trailing blank lines dropped."""
+    lines = source.splitlines()
+    start = _one(lines, entry["start"], f"{where} of {entry['from']}")
+    end = _one(lines, entry["end"], f"{where} of {entry['from']}")
+    if end <= start:
+        raise BuildError(f"{where}: `{entry['end']}` comes at or before `{entry['start']}` in {entry['from']}")
+    cut = lines[start:end]
+    while cut and not cut[-1].strip():
+        cut.pop()
+    if any(COPY_MARK in line for line in cut):
+        raise BuildError(f"{where}: the passage from {entry['from']} holds {COPY_MARK}")
+    return cut
+
+
+def with_copies(rel: str, text: str, entries: list[dict], sources: dict[str, str]) -> str:
+    """The text with its one `{{copied-rules}}` line replaced by each entry's heading and passage."""
+    where = f"copies.json: {rel}"
+    marks = [i for i, line in enumerate(text.splitlines()) if line.strip() == COPY_MARK]
+    if len(marks) != 1 or text.count(COPY_MARK) != 1:
+        raise BuildError(f"{where}: src/{rel} holds {text.count(COPY_MARK)} {COPY_MARK}, not one alone on its line")
+    block: list[str] = []
+    for entry in entries:
+        if entry["from"] not in sources:
+            raise BuildError(f"{where}: {entry['from']} is no file of the source")
+        if COPY_MARK in sources[entry["from"]]:
+            raise BuildError(f"{where}: {entry['from']} itself holds {COPY_MARK}")
+        if block:
+            block.append("")
+        block += [entry["heading"], ""] + passage(sources[entry["from"]], entry, where)
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
+    line = lines[marks[0]]
+    lines[marks[0]] = newline.join(block) + line[len(line.rstrip("\r\n")):]
+    return "".join(lines)
+
+
 def _stamp(data: bytes, version: str, where: str) -> bytes:
     """A manifest with its `version` field set to the plugin's version, its layout kept."""
     text = data.decode("utf-8")
@@ -244,11 +324,24 @@ def package(app: str, config: dict, version: str) -> dict[str, bytes]:
     out: dict[str, bytes] = {}
     settings = config["agent settings"]
     agents_seen = set()
+    copies = _copy_table()
+    sources = {
+        path.relative_to(SOURCE).as_posix(): path.read_bytes().decode("utf-8")
+        for path in _files(SOURCE) if path.suffix in TEXT_SUFFIXES
+    }
+    unknown = sorted(set(copies) - set(sources))
+    if unknown:
+        raise BuildError(f"copies.json names files the source has not: {unknown}")
     for path in _files(SOURCE):
         rel = path.relative_to(SOURCE).as_posix()
         data = path.read_bytes()
         if path.suffix in TEXT_SUFFIXES:
-            text = expand(data.decode("utf-8"), fills, app, f"src/{rel}")
+            raw = sources[rel]
+            if rel in copies:
+                raw = with_copies(rel, raw, copies[rel], sources)
+            elif COPY_MARK in raw:
+                raise BuildError(f"src/{rel} holds {COPY_MARK}, and copies.json names no passage for it")
+            text = expand(raw, fills, app, f"src/{rel}")
             if rel.startswith("agents/") and rel.endswith(".md"):
                 name = path.stem
                 if name not in settings:

@@ -7681,6 +7681,11 @@ TOOLS_PROHIBITION_ONLY = {
         # who decides whether to ask it, and putting a closed Question back is his.
         "ask_question", "reopen_question",
     },
+    "scope-manual-reader": {
+        # A manual part never takes a row off the list or splits one: the sheet reader's split,
+        # copied into its file, is named for the package review on a section line instead.
+        "retire_scope_item",
+    },
 }
 
 _CONNECTOR_DECLARATION_RE = re.compile(re.escape(CONNECTOR_TOOL_PREFIX) + r"([a-z][a-z0-9_]*)")
@@ -7724,6 +7729,8 @@ def _agent_tool_surface(path: Path) -> tuple[set[str], set[str], bool]:
     declared = set(_CONNECTOR_DECLARATION_RE.findall(tools_line))
     wildcard = f"{CONNECTOR_TOOL_PREFIX}*" in tools_line
 
+    # The whole built file, the passages the build copies in from other agents' files among it: a
+    # verb a copied passage calls is a call the receiving agent makes, whatever the source holds.
     body = _agent_body_lines(path)
     fence_mask = _fenced_code_line_mask(body)
     prose = " ".join(l for l, fenced in zip(body, fence_mask) if not fenced)
@@ -7813,10 +7820,25 @@ def check_agent_tool_surface(plugin_path: Path, marketplace_root: Path) -> Resul
                 f"{fixture_name}: expected one refusal naming '{wanted}', got {got}"
             )
 
+    # The passages the build copies into the manual reader are read with the rest of its file: a
+    # call to a verb it does not hold, put in the last copied passage alone, is refused.
+    copied = agents_dir / "scope-manual-reader.md"
+    if copied.is_file():
+        text = copied.read_text(encoding="utf-8")
+        work = Path(__file__).parent / ".test-results" / "agent-tool-surface"
+        work.mkdir(parents=True, exist_ok=True)
+        broken = work / "scope-manual-reader.md"
+        broken.write_text(text.rstrip("\n") + "\n  Then `solicitation_delete_package(packageId)`.\n", encoding="utf-8")
+        got = _agent_tool_surface_errors(broken, "scope-manual-reader", "the copied block")
+        if text.find(COPIED_RULES_HEADING) < 0 or not any("solicitation_delete_package" in e for e in got):
+            errors.append("a verb the manual reader does not hold, called in its copied passages alone, passes")
+        shutil.rmtree(work, ignore_errors=True)
+
     detail = (
-        f"{len(agent_files)} agent definitions scanned, {declared_count} connector verbs declared "
-        f"against {len(CONNECTOR_VERBS)} the connector registers, {named_count} named in their "
-        f"text, {len(expected)} fixtures"
+        f"{len(agent_files)} agent definitions scanned, whole, the manual reader's copied passages among "
+        f"them, {declared_count} connector verbs declared against {len(CONNECTOR_VERBS)} the connector "
+        f"registers, {named_count} named in their text, {len(expected)} fixtures and a call put in the "
+        f"copied passages alone refused"
     )
     if errors:
         detail += " | " + "; ".join(errors)
@@ -12871,16 +12893,16 @@ _REVIEWER_RETIRED_MANUAL = (
 )
 # The manual reader holds the moved mandates and settles nothing.
 _MANUAL_READER_PHRASES = (
-    "`Read` mandate 2 to the line before mandate 5 and mandate 6 to the line before mandate 7.",
-    "Of its mandate 10, read the one bullet that opens `- A row the sheets and the manual both define.`",
+    "They are written out at the end of this file, under \"The mandates of other units, written out\"",
+    "Of its mandate 10, the one bullet `- A row the sheets and the manual both define.`",
     "Mandates 12 and 13 are this file's own, below.",
-    "they mean mandate 12 or 13 below for those two numbers, the standard lines definition's for 14, and the review's own mandate of that number for every other",
+    "it means mandate 12 or 13 below for those two numbers, the standard lines definition's for 14, and the review's own mandate of that number for every other",
     "12. EACH SECTION READ WHOLE.",
     "13. THE GENERAL REQUIREMENTS.",
     "Mandate 9's first case for a section runs in the unit that reads its last page, never before it.",
     "A special warranty", "Extra materials",
     "A field test or inspection Part 3 has the contractor perform or engage",
-    "Read no page past your spans and no page of a section your line does not name",
+    "Read no page past your spans, but for the rest of a paragraph above, and no page of a section your line does not name",
     "up to the page where its Part 2 begins, at most two pages",
     "**Judge each section whose last page you read**",
     "Run at most four `search_set_text` calls in all",
@@ -12889,6 +12911,29 @@ _MANUAL_READER_PHRASES = (
     "as `manual changed`",
     "You settle no heading: you save no heading order and order no rows, since the review settles both.",
     "section lines: <one line per span on `spans read:`",
+    # PLU-3411: the opening reads in one message, pages a group of at most four at a time, each
+    # group recorded before the next, and a group's searches, reads and batches a message each.
+    # The first message opens with the `started` write and the opening reads follow it; the
+    # Questions are read by the dispatch's trade and again by the package's where the two differ.
+    "Your first message holds, as its first call, your write of the one word `started`",
+    "and the opening reads of step 1 of How you read after it",
+    "The read by trade names the trade your dispatch names; where the package's `tradeCode`, once "
+    "read, differs from it, read the Questions again by that `tradeCode`, as step 3 says, before your "
+    "first write.",
+    "A group is the pages of one span, four at most; read a longer span in groups of four from its first page.",
+    "Record what a group's pages put in scope, step 5, before you read the next group.",
+    "Record a group in this order, each in one message:",
+    "each such paragraph is one citation in the batch, and a paragraph no fact rests on is no citation.",
+    # PLU-3375: a read after the first boxes no paragraph a row already boxes on that page.
+    "the entry's `evidence` naming the page's `fileId` and `pageInPdf` with `bboxPts`, takes no second box.",
+)
+# The opening lines of passages the manual reader carries written out at its end, each the start of a
+# line of its copied block.
+_MANUAL_READER_COPIED = (
+    "1. CREATE a new scope item", "2. A SEARCH HIT IS A POINTER", "4. WHAT COUNTS AS WORK NO ROW CARRIES",
+    "6. EVERY PAGE YOU OPEN IS NAMED", "    - A row the sheets and the manual both define.",
+    "      Other packages write the same lines under the same names",
+    "`not written:` names every requirement",
 )
 _RUNNER_MANUAL_PHRASES = (
     "`plumlayer:scope-manual-reader` for a line carrying `, manual part after `",
@@ -12953,6 +12998,10 @@ def _manual_part_text_errors(texts: dict[str, str]) -> list[str]:
     for needed in ("spans read: <", "section lines: <"):
         if not any(line.startswith(needed) for line in texts["manual reader"].splitlines()):
             errors.append(f"the manual reader's report names no `{needed.rstrip(' <')}` line")
+    copied = _copied_block(texts["manual reader"])
+    for needed in _MANUAL_READER_COPIED:
+        if not any(line.startswith(needed) for line in copied):
+            errors.append(f"the manual reader's passages written out at its end hold no line opening `{needed.strip()}`")
     return errors
 
 
@@ -13021,8 +13070,8 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
         "the part's silence judged before the last page": dict(texts, **{"manual reader": texts["manual reader"].replace(
             "never before it.", "in any unit.")}),
         "a continuation mode written back": dict(texts, reviewer=texts["reviewer"] + "\n## Continuation mode\n"),
-        "the manual reader reading the whole reviewer definition": dict(texts, **{"manual reader": texts["manual reader"].replace(
-            "mandate 2 to the line before mandate 5", "the whole file")}),
+        "a copied passage left out": dict(texts, **{"manual reader": re.sub(
+            r"^### The review's mandate 6\n.*?(?=^### )", "", texts["manual reader"], count=1, flags=re.M | re.S)}),
         "the runner not holding a part to its spans": dict(texts, runner=texts["runner"].replace(
             "a manual part's check adding `--spans '<its Reads: line>'`", "a manual part's check")),
         "the six-page bound taken off the both-sources comparison": dict(texts, reviewer=texts["reviewer"].replace(
@@ -13049,10 +13098,15 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
     except Exception as e:
         return Result(name, False, detail=f"cannot import the scripts: {e}")
 
-    # The division alone: every page once, each part at most its pages, a section that fits a part
+    # The division alone: every page once, each part within its room (a page each, the section's
+    # opening for each span that starts its section), a section whose pages and opening fit a part
     # never split, and a part starting partway into a section keeping room for its opening pages.
+    # With five pages of room a split section's tail can be short: five pages split four and one,
+    # and eight four, three and one, each pinned.
+    tails = {(5,): [4, 1], (8,): [4, 3, 1]}
     divided = 0
-    for sizes in ([12, 79], [5, 5, 5, 5, 5], [20], [21], [30], [41], [3, 400, 2], [40, 40, 1], [19, 2, 39], [10], [11]):
+    for sizes in ([12, 79], [5, 5, 5, 5, 5], [20], [21], [30], [41], [3, 400, 2], [40, 40, 1], [19, 2, 39], [10], [11],
+                  [4], [5], [1, 3], [8]):
         sections, start = [], 1
         for index, size in enumerate(sizes):
             sections.append({"code": f"9{index:05d}", "fileId": "file-m1", "pageStart": start, "pageEnd": start + size - 1})
@@ -13063,13 +13117,16 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
             room = parts.PART_PAGES
             if unit and unit[0]["fromPage"] > unit[0]["pageStart"]:
                 room -= parts.CONTEXT_RESERVE
-            if not unit or parts.pages_of(unit) > room:
-                errors.append(f"sizes {sizes}: part {number} reads {parts.pages_of(unit)} pages, past its {room}")
+            taken = parts.pages_of(unit) + parts.OPENING_ROOM * sum(s["fromPage"] == s["pageStart"] for s in unit)
+            if not unit or taken > room:
+                errors.append(f"sizes {sizes}: part {number} takes {taken} of room, past its {room}")
         for section in sections:
             size = section["pageEnd"] - section["pageStart"] + 1
             holders = [n for n, unit in enumerate(units) if any(s["code"] == section["code"] for s in unit)]
-            if size <= parts.PART_PAGES and len(holders) > 1:
+            if size + parts.OPENING_ROOM <= parts.PART_PAGES and len(holders) > 1:
                 errors.append(f"sizes {sizes}: section {section['code']} of {size} pages is split over parts {holders}")
+        if tuple(sizes) in tails and [parts.pages_of(u) for u in units] != tails[tuple(sizes)]:
+            errors.append(f"sizes {sizes}: split {[parts.pages_of(u) for u in units]}, not {tails[tuple(sizes)]}")
         divided += 1
     if getattr(parts, "REVIEW_PAGES", None) is not None:
         errors.append("manual_parts still gives a review pages of the manual to read")
@@ -13195,7 +13252,10 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
     plan_text = (folder / "read-plan.md").read_text(encoding="utf-8")
     wanted_lines = (
         f"{review}s-1: Invented HVAC, trade 23 00 00, package pkg-hvac, standard lines after {hvac_parts[-1]['id'] if hvac_parts else ''}",
-        f"1. {roof_review}c-1: Invented roofing, trade 07 50 00, package pkg-roof, manual part after none, reads 075000 p300-p309 of file-m1",
+        # The roofing section of ten pages, with its opening, takes three parts of five pages of room.
+        f"1. {roof_review}c-1: Invented roofing, trade 07 50 00, package pkg-roof, manual part after none, reads 075000 p300-p303 of file-m1 (section p300-p309)",
+        f"2. {roof_review}c-2: Invented roofing, trade 07 50 00, package pkg-roof, manual part after {roof_review}c-1, reads 075000 p304-p306 of file-m1 (section p300-p309)",
+        f"3. {roof_review}c-3: Invented roofing, trade 07 50 00, package pkg-roof, manual part after {roof_review}c-2, reads 075000 p307-p309 of file-m1 (section p300-p309)",
         f"{roof_review}: Invented roofing, trade 07 50 00, package pkg-roof",
         "## Manual sections not read",
         f"1. 230999 on {review}, package pkg-hvac: no page range",
@@ -13204,7 +13264,7 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
     for line in plan_text.splitlines():
         if line.startswith(("1. i1-rev-", "2. i1-rev-")) and ", reads " in line and "manual part after" not in line:
             errors.append(f"a review reads manual pages: {line}")
-    for figure in (f"manual parts {len(hvac_parts) + 1}", "standard lines units 2", "manual pages 101", "sections not read 2"):
+    for figure in (f"manual parts {len(hvac_parts) + 3}", "standard lines units 2", "manual pages 101", "sections not read 2"):
         if figure not in bounds:
             errors.append(f"the bounds line does not name `{figure}`: {bounds.strip()[:300]}")
     every = _plan_passes(plan_text)
@@ -13279,7 +13339,8 @@ def check_manual_parts(plugin_path: Path, marketplace_root: Path) -> Result:
         skipped_span = chain_before[1]["sections"][0]
         for wanted in (
             f"230700 on {review}, package pkg-hvac: added to the package after the manual reading was planned",
-            f"075000 pages 300 to 309 on {roof_review}c-1, package pkg-roof: its package was deleted",
+            f"075000 pages 300 to 303 on {roof_review}c-1, package pkg-roof: its package was deleted",
+            f"075000 pages 307 to 309 on {roof_review}c-3, package pkg-roof: its package was deleted",
             f"{skipped_span['code']} pages {skipped_span['fromPage']} to {skipped_span['toPage']} on {parts_before[1]}, package pkg-hvac: its manual part was read twice and not confirmed",
             "099100 on i1-rev-099100-1, package pkg-new: added to the package after the manual reading was planned",
             "i1-rev-099100-1s-1: Invented painting, trade 09 91 00, package pkg-new, standard lines after none",
@@ -22377,7 +22438,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
                                                                     "truncated": False, "sections": [
             {"csi": "072100", "title": "Invented insulation", "division": "07", "fileId": "file-m1", "pageStart": 5, "pageEnd": 6},
             {"csi": "092116", "title": "Invented gypsum board", "division": "09", "fileId": "file-m1", "pageStart": 10, "pageEnd": 13},
-            {"csi": "221116", "title": "Invented water piping", "division": "22", "fileId": "file-m1", "pageStart": 20, "pageEnd": 24},
+            {"csi": "221116", "title": "Invented water piping", "division": "22", "fileId": "file-m1", "pageStart": 20, "pageEnd": 23},
             {"csi": "260000", "title": "Invented electrical", "division": "26", "fileId": "file-m1", "pageStart": 30, "pageEnd": 31},
         ]}), encoding="utf-8")
         append(at, "phase: reading started 2026-01-31T22:10:00Z")
@@ -22493,7 +22554,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
             ("U1", "4 matches on pages that are not drawing sheets"),
             ("U1", "2 matches that could not be placed on their sheet"),
             ("U1", "5 matches past the most one index run cites"),
-            ("U1", "Manual pages for Invented plumbing (section 221116, pages 20 to 24): its reader's report was lost, so I wrote it from the record"),
+            ("U1", "Manual pages for Invented plumbing (section 221116, pages 20 to 23): its reader's report was lost, so I wrote it from the record"),
             ("U2", "Manual pages for Invented electrical (section 260000, pages 30 to 31): it was checked, but no report of its last read is on file, so which pages it read is not known."),
             ("U1", "Manual pages for Invented electrical (section 260000, pages 30 to 31), read 1: the trades it wrote to are not known"),
             ("U1", "Invented electrical: I could not search for invented busway"),
@@ -22639,8 +22700,9 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         (at / "plan" / "spec-sections.json").write_text(json.dumps({"count": 3, "unparsedDivisions": 0, "residueSections": 0,
                                                                     "truncated": False, "sections": [
             {"csi": "092116", "title": "Invented gypsum board", "division": "09", "fileId": "file-m1", "pageStart": 10, "pageEnd": 29},
-            {"csi": "092216", "title": "Invented framing", "division": "09", "fileId": "file-m1", "pageStart": 30, "pageEnd": 32},
-            {"csi": "092900", "title": "Invented finishing", "division": "09", "fileId": "file-m1", "pageStart": 33, "pageEnd": 35},
+            # Two short sections, so one part of five pages of room holds both, each with its opening.
+            {"csi": "092216", "title": "Invented framing", "division": "09", "fileId": "file-m1", "pageStart": 30, "pageEnd": 30},
+            {"csi": "092900", "title": "Invented finishing", "division": "09", "fileId": "file-m1", "pageStart": 31, "pageEnd": 32},
         ]}), encoding="utf-8")
         code, bounds, err = run(plan_mod, ["plan", "--window", "3", "--packages", str(at / "plan" / "packages.json"),
                                            "--sections", str(at / "plan" / "spec-sections.json"), "--out", str(at / "read-plan.md")])
@@ -22966,7 +23028,7 @@ def slim_manual_notes_case(plugin_path: Path, root: Path) -> tuple[str, dict]:
     notes_mod = _load_script_module(scripts / "manual_notes.py", "manual_notes")
     codes = ("092116", "092216", "092400", "092900")
     sections = [{"csi": code, "title": f"Invented section {n}", "division": "09", "fileId": "file-m1",
-                 "pageStart": 10 * n + 1, "pageEnd": 10 * n + 10} for n, code in enumerate(codes, 1)]
+                 "pageStart": 10 * n + 1, "pageEnd": 10 * n + 4} for n, code in enumerate(codes, 1)]
     where = _slim_folder(root, "notes", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
                                           "manualSections": list(codes)}], sections)
     code, _out, err = _run_script_main(plan_mod, ["plan", "--window", "3", "--packages", str(where / "plan" / "packages.json"),
@@ -23164,11 +23226,9 @@ def check_slim_review(plugin_path: Path, marketplace_root: Path) -> Result:
 
 _REPAIR_OK = "created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0"
 _REPAIR_BULLET_END = "Name each subject you compared"
-_REPAIR_READER_BOUND = (
-    "manual both define.`, to the line before the one that opens `Name each subject you compared`, "
-    "both found with one more `Grep` for "
-    "`^    - A row the sheets and the manual both define\\.|^    Name each subject you compared`."
-)
+# The line the manual reader's copy of the both-sources bullet opens on; the copy ends at the line
+# before `_REPAIR_BULLET_END`.
+_REPAIR_READER_START = r"^    - A row the sheets and the manual both define\."
 
 
 class _RepairRun:
@@ -23388,7 +23448,7 @@ def _repair_w4(plugin_path: Path, root: Path) -> list[str]:
     """A part that, as its definition says, reads none of a span whose section's manual changed."""
     errors: list[str] = []
     packages = [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116", "092216"]}]
-    sections = [_repair_section("092116", 11, 5), _repair_section("092216", 16, 4)]
+    sections = [_repair_section("092116", 11, 2), _repair_section("092216", 13, 1)]
     for label, honest in (("w4", True), ("w4-unheld", False)):
         run = _RepairRun(plugin_path, root, label, packages, sections)
         code, _out, err = run.plan()
@@ -23417,20 +23477,20 @@ def _repair_w4(plugin_path: Path, root: Path) -> list[str]:
         lines = run.notes(review)
         head = lines[: next((i for i, l in enumerate(lines) if l.startswith(("section ", "part "))), len(lines))]
         if honest:
-            if "not read: 092216 pages 16 to 19, manual changed" not in head:
+            if "not read: 092216 pages 13 to 13, manual changed" not in head:
                 errors.append(f"W4: manual_notes does not print the changed section's pages as not read first: {head}")
             code, out, err = run.record(pass_id)
-            if code != 0 or "manual pages read (092116 pages 11 to 15 for Invented drywall)" not in out \
-                    or "manual pages not read (092216 pages 16 to 19 for Invented drywall, manual changed)" not in out:
+            if code != 0 or "manual pages read (092116 pages 11 to 12 for Invented drywall)" not in out \
+                    or "manual pages not read (092216 pages 13 to 13 for Invented drywall, manual changed)" not in out:
                 errors.append(f"W4: the lead's record does not name only the pages the part's report says it read: {code} {out} {err}")
             report_text, _short = run.close()
-            if "Manual pages for Invented drywall (section 092216, pages 16 to 19): not read, because its file or pages on " \
+            if "Manual pages for Invented drywall (section 092216, pages 13 to 13): not read, because its file or pages on " \
                     "the record changed after the manual reading was planned." not in _repair_collection(report_text) \
-                    or "and 5 pages of the project manual" not in report_text:
+                    or "and 2 pages of the project manual" not in report_text:
                 errors.append(f"W4: the closing report does not name the changed section with its reason or counts its pages: "
                               f"{_repair_collection(report_text)}")
         else:
-            if f"part {part}: ok" in lines or "not read: 092116 pages 11 to 15, its manual part's report does not hold its pages to the plan" not in head:
+            if f"part {part}: ok" in lines or "not read: 092116 pages 11 to 12, its manual part's report does not hold its pages to the plan" not in head:
                 errors.append(f"W4: manual_notes takes a part's report its runner's check would refuse: {lines}")
     return errors
 
@@ -23444,9 +23504,11 @@ def _repair_w2(plugin_path: Path, root: Path) -> list[str]:
         {"id": "pkg-cl", "tradeCode": "09 51 00", "name": "Invented ceilings", "manualSections": ["095100", "095113"]},
         {"id": "pkg-sg", "tradeCode": "10 14 00", "name": "Invented signage"},
     ]
+    # Each drywall section of four pages or fewer fits a part with its opening; the two ceilings
+    # sections, of one page and two, share one part.
     sections = [_repair_section("092116", 1, 3), _repair_section("092216", 4, 3), _repair_section("014500", 7, 2),
-                _repair_section("092400", 11, 10), _repair_section("092900", 21, 10),
-                _repair_section("095100", 31, 4), _repair_section("095113", 35, 4)]
+                _repair_section("092400", 11, 4), _repair_section("092900", 21, 4),
+                _repair_section("095100", 31, 1), _repair_section("095113", 32, 2)]
     run = _RepairRun(plugin_path, root, "w2", packages, sections)
     code, _out, err = run.plan()
     if code != 0:
@@ -23455,12 +23517,25 @@ def _repair_w2(plugin_path: Path, root: Path) -> list[str]:
     dw, cl, sg = "i1-rev-092116-1", "i1-rev-095100-1", "i1-rev-101400-1"
     if set(chains) != {dw, cl, sg}:
         return [f"W2: the plan's chains are {sorted(chains)}"]
-    dw_1, dw_2, dw_3, dw_s = (u["id"] for u in chains[dw])
+    dw_parts = [u["id"] for u in chains[dw] if u["kind"] == "manual"]
+    dw_s = chains[dw][-1]["id"]
+
+    def holding(code: str) -> str:
+        return next((u for u in dw_parts if any(s.startswith(f"{code} ") for s in run.reads(u).split("; "))), "")
+
+    # The part that reads the owner's section, the part read twice and skipped, and the part whose
+    # report was restored; each other part verified with its whole report.
+    dw_1, dw_2, dw_3 = holding("014500"), holding("092400"), holding("092900")
+    if len({dw_1, dw_2, dw_3} - {""}) != 3:
+        return [f"W2: the drywall parts do not hold the owner's section, 092400 and 092900 apart: {dw_parts}"]
     cl_1, cl_s = (u["id"] for u in chains[cl])
     sg_s = chains[sg][0]["id"]
     stage_a = [p for p in run.passes() if "-M" in p]
     pass_of = {u: p for p in stage_a for u in run.units(p)}
     purpose = "read the invented manual pages"
+    for unit in dw_parts:
+        if unit not in (dw_1, dw_2, dw_3):
+            run.settle(pass_of[unit], unit, _repair_part_report(run, unit), purpose)
     run.settle(pass_of[dw_1], dw_1, _repair_part_report(run, dw_1, **{"sections not checked": "014500 the owner's work"}), purpose)
     for read in (1, 2):
         run.settle(pass_of[dw_2], dw_2, _repair_part_report(run, dw_2), purpose,
@@ -23524,8 +23599,8 @@ def _repair_w2(plugin_path: Path, root: Path) -> list[str]:
         if sum(f"section {code}" in line for line in collection) != 1:
             errors.append(f"W2: section {code} is named {sum(f'section {code}' in line for line in collection)} times, not once")
     for want in (
-        "Manual pages for Invented drywall (section 092400, pages 11 to 20): I read it 2 times",
-        "Manual pages for Invented drywall (section 092900, pages 21 to 30): its reader's report was lost",
+        "Manual pages for Invented drywall (section 092400, pages 11 to 14): I read it 2 times",
+        "Manual pages for Invented drywall (section 092900, pages 21 to 24): its reader's report was lost",
         "Invented drywall: section 092116 was not checked for work no sheet shows, because the review's searches ran out first.",
         "Invented drywall: section 092216 was not checked, because the review did not read the part of the manual notes that holds it.",
         "Invented drywall: section 014500 is work the owner contracts for, so it was not checked as this package's work.",
@@ -23533,9 +23608,9 @@ def _repair_w2(plugin_path: Path, root: Path) -> list[str]:
         "Invented drywall: invented acoustic panels was not checked against the manual. Section 098400 was named for it",
         "Invented drywall: a family of items was not checked against the manual: invented corner guards, the budget did not reach it.",
         "Invented drywall: the review found the condition of the standard line Invented bracing at A-501 p3",
-        "Manual pages for Invented ceilings (section 095100, pages 31 to 34): not read, because its manual file is "
+        "Manual pages for Invented ceilings (section 095100, pages 31 to 31): not read, because its manual file is "
         "no longer on the project.",
-        "Manual pages for Invented ceilings (section 095113, pages 35 to 38): not read, because the package no longer lists it.",
+        "Manual pages for Invented ceilings (section 095113, pages 32 to 33): not read, because the package no longer lists it.",
         "No manual section is on Invented signage, so no section was checked for it.",
     ):
         if want not in said:
@@ -23609,7 +23684,7 @@ def _repair_w5_whole_path(plugin_path: Path, root: Path) -> list[str]:
     run = _RepairRun(plugin_path, root, "f40", [
         {"id": "pkg-gr", "tradeCode": "01 11 13", "name": "General Requirements"},
         {"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall", "manualSections": ["092116", "092216"]},
-    ], [_repair_section("092116", 1, 6, "Invented board"), _repair_section("092216", 7, 8, "Invented sheathing")])
+    ], [_repair_section("092116", 1, 3, "Invented board"), _repair_section("092216", 4, 4, "Invented sheathing")])
     code, _out, err = run.plan()
     if code != 0:
         return [f"F40: the plan refused: {err}"]
@@ -23637,8 +23712,8 @@ def _repair_w5_whole_path(plugin_path: Path, root: Path) -> list[str]:
                         "write the standard lines")
                 elif unit == dw:
                     notes = run.notes(dw)
-                    for want in (f"left: {dw_1} | {run.reads(dw_1)} | {left}", "section 092116: Invented board, pages 1 to 6 of file-m1",
-                                 "section 092216: Invented sheathing, pages 7 to 14 of file-m1", f"standard lines: written by {dw_s}",
+                    for want in (f"left: {dw_1} | {run.reads(dw_1)} | {left}", "section 092116: Invented board, pages 1 to 3 of file-m1",
+                                 "section 092216: Invented sheathing, pages 4 to 7 of file-m1", f"standard lines: written by {dw_s}",
                                  "  Invented bracing, condition not found, invented bracing", "not read: none"):
                         if want not in notes:
                             errors.append(f"F40: the review's notes do not print `{want}`: {notes}")
@@ -23665,8 +23740,8 @@ def _repair_w5_whole_path(plugin_path: Path, root: Path) -> list[str]:
         errors.append(f"F40: the window is not finished: {run.listing()[-300:]}")
     run.append("phase: window 3 complete")
     report, short = run.close()
-    for want in ("and 14 pages of the project manual", "I added 1 items",
-                 "- Invented drywall: 092116 pages 1 to 6, 092216 pages 7 to 14",
+    for want in ("and 7 pages of the project manual", "I added 1 items",
+                 "- Invented drywall: 092116 pages 1 to 3, 092216 pages 4 to 7",
                  "- No manual section is on General Requirements, so no section was checked for it."):
         if want not in report:
             errors.append(f"F40: the closing report does not say `{want}`")
@@ -23837,17 +23912,18 @@ def _repair_w6(plugin_path: Path, root: Path) -> list[str]:
                 if len(oks) != 1:
                     errors.append(f"W6 {scenario}: {unit} verified ok {len(oks)} times, not once")
         report, _short = run.close()
-        # The two packages' 70 pages, and the 26 read for the doors package before it was deleted.
-        if "and 96 pages of the project manual, 26 of them for Invented doors, a package no longer on the job." not in report:
-            errors.append(f"W6 {scenario}: the closing report does not count the 96 pages read once, 26 of them for "
+        # The two packages' 70 pages, and the 16 read for the doors package before it was deleted: the
+        # first five of its parts, four pages and then three each.
+        if "and 86 pages of the project manual, 16 of them for Invented doors, a package no longer on the job." not in report:
+            errors.append(f"W6 {scenario}: the closing report does not count the 86 pages read once, 16 of them for "
                           f"the deleted package: {report.split('## What', 1)[0][-400:]}")
     return errors
 
 
 def _repair_w7(plugin_path: Path) -> list[str]:
-    """The manual reader's read of the both-sources bullet ends at a pinned line right after it."""
+    """The manual reader's copy of the both-sources bullet ends at a pinned line right after it."""
     errors: list[str] = []
-    reader = _collapsed((plugin_path / "agents" / "scope-manual-reader.md").read_text(encoding="utf-8"))
+    reader = (plugin_path / "agents" / "scope-manual-reader.md").read_text(encoding="utf-8")
     reviewer = (plugin_path / "agents" / "scope-reviewer.md").read_text(encoding="utf-8")
 
     def bounded(text: str) -> list[str]:
@@ -23861,8 +23937,10 @@ def _repair_w7(plugin_path: Path) -> list[str]:
             return ["W7: another bullet or mandate sits between the both-sources bullet and its end line"]
         return []
 
-    if _collapsed(_REPAIR_READER_BOUND) not in reader:
-        errors.append("W7: the manual reader does not end its read of the both-sources bullet at a pinned line")
+    copy = _copied_section(reader, _REPAIR_READER_START)
+    bullet = _cut_passage(reviewer, _REPAIR_READER_START, rf"^    {re.escape(_REPAIR_BULLET_END)}", "W7")[0]
+    if not copy or copy.rstrip() != bullet.rstrip():
+        errors.append("W7: the manual reader's copy of the both-sources bullet does not end at its pinned line")
     errors += bounded(reviewer)
     lines = reviewer.splitlines()
     at = next((i for i, l in enumerate(lines) if l.startswith("    Name each subject you compared")), None)
@@ -24147,23 +24225,17 @@ _CUT_SL_LEFT = {
 _CUT_SL_LEFT_HEADINGS = ("VOCABULARY SHEETS", "YOUR NEW ROWS SIT UNDER")
 _CUT_SL_READ_SENTENCE = _CUT_REVIEWER_READ_SENTENCE
 _CUT_SL_GREP = "`Grep` on that file for `^## The mandates|^[0-9]+\\. [A-Z]`, then `Read` it"
-_CUT_MR_READS = (
-    (r"^2\. [A-Z]", r"^5\. [A-Z]"),
-    (r"^6\. [A-Z]", r"^7\. [A-Z]"),
-    (r"^   What is yours is the trade", r"^   - WORK THE MANUAL NEVER NAMES\."),
-    (r"^   - NEVER A GC MATTER", r"^10\. [A-Z]"),
-    (r"^    - A row the sheets and the manual both define\.", r"^    Name each subject you compared"),
-)
+# The manual reader no longer reads the review's mandates by path: the build copies them in, and
+# copied-rules holds the copy to the reviewer. What X6 reads is that copy, the passages written out at
+# the manual reader's end; the passages it leaves out stay pinned here by their words.
 _CUT_MR_LEFT = {
     "the review's mandate 7 reads of the Questions": (r"^7\. [A-Z]", r"^   What is yours is the trade", "7548d02233392c4e"),
+    "the review's mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "31d11e550be297e9"),
     "the review's mandate 9 second case": (r"^   - WORK THE MANUAL NEVER NAMES\.", r"^   - NEVER A GC MATTER", "56ac1af25403a87b"),
 }
-_CUT_MR_READ_SENTENCE = (
-    "`Read` mandate 2 to the line before mandate 5 and mandate 6 to the line before mandate 7. Of its mandates 7 "
-    "to 9, read from the line that opens `What is yours is the trade` to the line before the one that opens `- "
-    "WORK THE MANUAL NEVER NAMES.`, and from the one that opens `- NEVER A GC MATTER` to the line before mandate "
-    "10, all three found with one more `Grep` for `^   (What is yours is the trade|- WORK THE MANUAL NEVER "
-    "NAMES\\.|- NEVER A GC MATTER)`"
+_CUT_MR_LEFT_SENTENCE = (
+    "You leave out mandate 7's reads of the Questions, which step 3 below replaces, mandate 8, which item 5 "
+    "below replaces, and mandate 9's second case, which you never run."
 )
 _CUT_HEADING_RE = re.compile(r"^(?:[0-9]+\. |\s+(?:- )?)((?:An? )?[A-Z]{2,}(?:[ -][A-Z]{2,})*)(?=[ .,:;(]|$)")
 
@@ -24238,21 +24310,23 @@ def _cut_x5_errors(sl: str, reader: str) -> list[str]:
 
 
 def _cut_x6_errors(mr: str, reviewer: str) -> list[str]:
-    reading, errors = _cut_reading_errors(reviewer, _CUT_MR_READS, _CUT_MR_LEFT, "the manual reader")
+    _left, errors = _cut_reading_errors(reviewer, (), _CUT_MR_LEFT, "the manual reader")
     errors = [f"X6: {e}" for e in errors]
-    if _collapsed(_CUT_MR_READ_SENTENCE) not in _collapsed(mr):
-        errors.append("X6: the manual reader does not read the review's mandates 7 to 9 as the arm does")
-    flat = _collapsed(reading)
+    if _collapsed(_CUT_MR_LEFT_SENTENCE) not in _collapsed(mr):
+        errors.append("X6: the manual reader does not say it leaves out the review's mandate 7 reads, mandate 8 and mandate 9 second case")
+    flat = _collapsed("\n".join(_copied_block(mr)))
     for needed in ("What is yours is the trade", "One subject is one Question across your review",
                    "A Question never waits for a row", "9. THE MANUAL AND THE DRAWINGS, EACH SILENT ON THE OTHER",
                    "- WORK THE DRAWINGS NEVER SHOW.", "THE WHOLE SECTION IS SILENT", "ONE PRODUCT OF A SECTION THE SHEETS SHOW",
                    "- NEVER A GC MATTER, NEVER OUR OWN ROW.", "Both are the \"this is what you meant, right?\" Question",
-                   "8. YOUR ROWS SIT UNDER YOUR UNIT'S PREFIX", "6. EVERY PAGE YOU OPEN IS NAMED WITH ITS REASON",
+                   "3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list.",
+                   "6. EVERY PAGE YOU OPEN IS NAMED WITH ITS REASON",
                    "2. A SEARCH HIT IS A POINTER", "4. WHAT COUNTS AS WORK NO ROW CARRIES",
                    "- A row the sheets and the manual both define."):
         if needed not in flat:
             errors.append(f"X6: the manual reader's read of the review's mandates does not hold `{needed}`")
-    for absent in ("First one `list_questions(projectId, status: \"all\", limit: 0)`", "- WORK THE MANUAL NEVER NAMES."):
+    for absent in ("First one `list_questions(projectId, status: \"all\", limit: 0)`", "- WORK THE MANUAL NEVER NAMES.",
+                   "8. YOUR ROWS SIT UNDER YOUR UNIT'S PREFIX", "Rank your harvested words most distinguishing first"):
         if absent in flat:
             errors.append(f"X6: the manual reader's read of the review's mandates still holds `{absent}`")
     # Its own step 3 replaces mandate 7's reads, and reads `get_project` as reader mandate 1 says.
@@ -24310,7 +24384,7 @@ def _cut_x8(plugin_path: Path, root: Path) -> list[str]:
     errors: list[str] = []
     for case in ("skipped", "restored"):
         run = _RepairRun(plugin_path, root, f"x8-{case}", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
-                                                             "manualSections": ["092116"]}], [_repair_section("092116", 11, 6)])
+                                                             "manualSections": ["092116"]}], [_repair_section("092116", 11, 4)])
         code, _out, err = run.plan()
         if code != 0:
             return errors + [f"X8 {case}: the plan refused: {err}"]
@@ -24350,7 +24424,7 @@ def _cut_x8(plugin_path: Path, root: Path) -> list[str]:
         report, short = run.close()
         collection = _repair_collection(report)
         named = [line for line in collection if "092116" in line]
-        if len(named) != 1 or not named[0].startswith("Manual pages for Invented drywall (section 092116, pages 11 to 16)"):
+        if len(named) != 1 or not named[0].startswith("Manual pages for Invented drywall (section 092116, pages 11 to 14)"):
             errors.append(f"X8 {case}: the section is named {len(named)} times, not once as the part's gap: {named}")
         if _repair_short_count(short) != 1 or len(collection) != 1:
             errors.append(f"X8 {case}: the short version counts {_repair_short_count(short)} and the report names {len(collection)}, not one")
@@ -24416,10 +24490,12 @@ def check_review_size_cuts(plugin_path: Path, marketplace_root: Path) -> Result:
 # of it. Each arm runs the shipped scripts over invented run folders with every report written as
 # its agent's definition says, or holds the definitions' text.
 
-_TWO_ROW_NAME_BOUND = (
-    "read the one bullet that opens `- The row's name.`, to the line before the one that opens `- No note.`, "
-    "both found with one `Grep` for `^    - The row's name\\.|^    - No note\\.`"
-)
+# The manual reader carries the row's name bullet's sentences on a name other packages carry and the
+# review's report rules, copied in by the build (copied-rules); Y6 and Y7 hold each copy to its
+# pinned end line. The standard lines unit still reads the report rules by path.
+_TWO_ROW_NAME = r"^    - The row's name\."
+_TWO_ROW_NAME_START = r"^      Other packages write the same lines under the same names"
+_TWO_ROW_NAME_END = r"^      Every create follows mandate 4's search for a row on this package"
 _TWO_REPORT_READ = (
     "- The review's rules for its report, at the reviewer definition path: `Read` from the line that opens "
     "`` `not written:` names every requirement `` to the line before the one that opens ``The `updated "
@@ -24615,16 +24691,10 @@ def _two_y3(plugin_path: Path, root: Path) -> list[str]:
 
 
 def _two_mr_reading(plugin_path: Path) -> str:
-    """Everything the manual reader reads by path: the reader's mandates, the review's passages,
-    the standard lines bullet and the review's report rules, as its definition bounds them."""
-    agents = plugin_path / "agents"
-    reader = (agents / "scope-reader.md").read_text(encoding="utf-8")
-    reviewer = (agents / "scope-reviewer.md").read_text(encoding="utf-8")
-    standard = (agents / "scope-standard-lines.md").read_text(encoding="utf-8")
-    parts = [_cut_reviewer_reading(reader)[0], _cut_reading_errors(reviewer, _CUT_MR_READS, {}, "the manual reader")[0],
-             _cut_passage(standard, r"^    - The row's name\.", r"^    - No note\.", "the row's name")[0],
-             _cut_passage(reviewer, *_TWO_REPORT_BOUNDS, "the review's report rules")[0]]
-    return "\n".join(parts)
+    """Everything the manual reader carries of other agents' files: the passages the build writes
+    out at its end, the reader's mandates, the review's, the standard lines bullet and the review's
+    report rules."""
+    return "\n".join(_copied_block((plugin_path / "agents" / "scope-manual-reader.md").read_text(encoding="utf-8")))
 
 
 def _two_y4(plugin_path: Path) -> list[str]:
@@ -24640,7 +24710,9 @@ def _two_y4(plugin_path: Path) -> list[str]:
         if verb in text.split("---", 2)[-1]:
             errors.append(f"Y4: the manual reader's definition names `{verb}`")
         if verb in reading:
-            errors.append(f"Y4: a passage the manual reader reads by path names `{verb}`")
+            errors.append(f"Y4: a passage written out in the manual reader names `{verb}`")
+    if not reading:
+        errors.append("Y4: the manual reader carries no passage written out at its end")
     return errors
 
 
@@ -24671,26 +24743,32 @@ def _two_y5(plugin_path: Path, root: Path) -> list[str]:
 
 def _two_y6_errors(mr: str, standard: str) -> list[str]:
     errors: list[str] = []
-    if _collapsed(_TWO_ROW_NAME_BOUND) not in _collapsed(mr):
-        errors.append("Y6: the manual reader does not end its read of the row's name bullet at a pinned line")
+    copy = _copied_section(mr, _TWO_ROW_NAME_START)
+    bullet = _cut_passage(standard, _TWO_ROW_NAME_START, _TWO_ROW_NAME_END, "Y6")[0]
+    if not copy or copy.rstrip() != bullet.rstrip():
+        errors.append("Y6: the manual reader's copy of the row's name bullet does not end at its pinned line")
     lines = standard.splitlines()
-    starts = [i for i, l in enumerate(lines) if re.match(r"^    - The row's name\.", l)]
-    ends = [i for i, l in enumerate(lines) if re.match(r"^    - No note\.", l)]
-    if len(starts) != 1 or len(ends) != 1 or ends[0] <= starts[0]:
-        return errors + [f"Y6: the standard lines definition holds the bullet {len(starts)} times and its end line {len(ends)} times"]
-    if any(re.match(r"^(?:    - |[0-9]+\. )", l) for l in lines[starts[0] + 1: ends[0]]):
+    heads = [i for i, l in enumerate(lines) if re.match(_TWO_ROW_NAME, l)]
+    starts = [i for i, l in enumerate(lines) if re.match(_TWO_ROW_NAME_START, l)]
+    ends = [i for i, l in enumerate(lines) if re.match(_TWO_ROW_NAME_END, l)]
+    if len(heads) != 1 or len(starts) != 1 or len(ends) != 1 or not heads[0] < starts[0] < ends[0]:
+        return errors + [f"Y6: the standard lines definition holds the bullet {len(heads)} times, the copy's first line "
+                         f"{len(starts)} times and its end line {len(ends)} times"]
+    if any(re.match(r"^(?:    - |[0-9]+\. )", l) for l in lines[heads[0] + 1: ends[0]]):
         errors.append("Y6: another bullet or mandate sits between the row's name bullet and its end line")
     return errors
 
 
 def _two_y6(plugin_path: Path) -> list[str]:
-    """The manual reader's read of the standard lines unit's row's name bullet ends at a pinned
-    line right after it; a bullet put between, or the end line gone, is refused."""
+    """The manual reader's copy of the standard lines unit's row's name bullet, its sentences on a
+    name other packages carry, runs between two pinned lines inside that bullet; a bullet put
+    between, or the end line gone, is refused."""
     mr = (plugin_path / "agents" / "scope-manual-reader.md").read_text(encoding="utf-8")
     standard = (plugin_path / "agents" / "scope-standard-lines.md").read_text(encoding="utf-8")
     errors = _two_y6_errors(mr, standard)
-    for label, broken in (("a bullet put before the end line", standard.replace("\n    - No note.", "\n    - An invented bullet.\n    - No note.", 1)),
-                          ("the end line gone", standard.replace("\n    - No note.", "\n    No note.", 1))):
+    end = "\n      Every create follows mandate 4's search"
+    for label, broken in (("a bullet put before the end line", standard.replace(end, "\n    - An invented bullet." + end, 1)),
+                          ("the end line gone", standard.replace(end, "\n      every create follows mandate 4's search", 1))):
         if broken == standard or not _two_y6_errors(mr, broken):
             errors.append(f"Y6: {label} passes")
     return errors
@@ -24704,7 +24782,11 @@ def _two_y7_errors(texts: dict[str, str], reviewer: str) -> list[str]:
     errors += [f"Y7: the review's report rules read by path do not hold `{rule[:50]}...`" for rule in _TWO_REPORT_RULES
                if rule not in flat]
     for label, text in texts.items():
-        if _collapsed(text).count(_collapsed(_TWO_REPORT_READ)) != 1:
+        if label == "manual reader":
+            copy = _copied_section(text, _TWO_REPORT_BOUNDS[0])
+            if not copy or copy.rstrip() != passage.rstrip():
+                errors.append("Y7: the manual reader's copy of the review's report rules is not the passage bounded as the arm reads it")
+        elif _collapsed(text).count(_collapsed(_TWO_REPORT_READ)) != 1:
             errors.append(f"Y7: the {label} does not read the review's report rules once, bounded as the arm reads them")
     shape = re.search(r"^anomalies: .*$", reviewer, re.M)
     if shape is None or _TWO_ANOMALY_ENDING not in shape.group(0):
@@ -24790,7 +24872,7 @@ def check_slim_review_repair_2(plugin_path: Path, marketplace_root: Path) -> Res
 # bound on citations was set below a small honest review. And one Grep pattern an agent is told to
 # run ended an alternative with `$`, which matches no line of a file checked out with CRLF endings.
 
-_THREE_CHANGED = ("Manual pages for Invented drywall (section 092216, pages 15 to 18): not read, because its file or "
+_THREE_CHANGED = ("Manual pages for Invented drywall (section 092216, pages 13 to 13): not read, because its file or "
                   "pages on the record changed after the manual reading was planned.")
 
 
@@ -24853,7 +24935,7 @@ def _three_z1a(plugin_path: Path, root: Path) -> list[str]:
     pages, and never the first read's reason."""
     run = _RepairRun(plugin_path, root, "z1a", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
                                                  "manualSections": ["092116", "092216"]}],
-                     [_repair_section("092116", 11, 4), _repair_section("092216", 15, 4)])
+                     [_repair_section("092116", 11, 2), _repair_section("092216", 13, 1)])
     code, _out, err = run.plan()
     if code != 0:
         return [f"Z1a: the plan refused: {err}"]
@@ -24889,7 +24971,7 @@ def _three_z1b(plugin_path: Path, root: Path) -> list[str]:
     errors: list[str] = []
     for case in ("standing", "skipped"):
         run = _RepairRun(plugin_path, root, f"z1b-{case}", [{"id": "pkg-cl", "tradeCode": "09 51 00", "name": "Invented ceilings",
-                                                              "manualSections": ["095100"]}], [_repair_section("095100", 31, 14)])
+                                                              "manualSections": ["095100"]}], [_repair_section("095100", 31, 7)])
         code, _out, err = run.plan()
         if code != 0:
             return errors + [f"Z1b {case}: the plan refused: {err}"]
@@ -25047,13 +25129,7 @@ _THREE_GREPS: dict[str, dict[str, tuple[str, ...]]] = {
         # The manual reader's bullets of its mandate 12, its mandates 12 and 13, and the heading after them.
         r"^    - [A-Z]|^1[23]\. [A-Z]|^## How you read": ("scope-manual-reader.md",),
     },
-    "scope-manual-reader.md": {
-        _THREE_MANDATES_GREP: ("scope-reader.md", "scope-reviewer.md"),
-        r"^   (What is yours is the trade|- WORK THE MANUAL NEVER NAMES\.|- NEVER A GC MATTER)": ("scope-reviewer.md",),
-        r"^    - A row the sheets and the manual both define\.|^    Name each subject you compared": ("scope-reviewer.md",),
-        r"^    - The row's name\.|^    - No note\.": ("scope-standard-lines.md",),
-        r"^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:`": ("scope-reviewer.md",),
-    },
+    # The manual reader gives no Grep pattern: the build copies in what it read by path (copied-rules).
     "scope-standard-lines.md": {
         _THREE_MANDATES_GREP: ("scope-reader.md", "scope-reviewer.md"),
         r"^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:`": ("scope-reviewer.md",),
@@ -25153,8 +25229,9 @@ def _three_z4(plugin_path: Path) -> list[str]:
             "for `^## The mandates|^[0-9]+\\. [A-Z]`", "for `^## The mandates|^[0-9]+\\. [A-Z]$`", 1)}),
         "a pattern the table does not hold": dict(shipped, **{"scope-standard-lines.md": sl.replace(
             "for `^## The mandates|^[0-9]+\\. [A-Z]`", "for `^## The mandates|^[0-9]+\\. [A-Z]|^   NOTES\\. `", 1)}),
+        # The manual reader no longer reads this bound line by path; the standard lines unit still does.
         "a bound line its pattern no longer finds": dict(shipped, **{"scope-reviewer.md": shipped["scope-reviewer.md"].replace(
-            "\n    - A row the sheets and the manual both define.", "\n    - A row the sheets and the manual both define", 1)}),
+            "\n`not written:` names every requirement", "\n`not written:` lists every requirement", 1)}),
         # The review's search for the manual reader's bullet as it read before it had a pattern.
         "the bullet's search by its first words put back": dict(shipped, **{"scope-reviewer.md": re.sub(
             r"one `Grep` for\s+`\^    - \[A-Z\]\|\^1\[23\]\\\. \[A-Z\]\|\^## How you read` on `scope-manual-reader\.md`",
@@ -26815,6 +26892,26 @@ _SECTION_HOME_PINS: tuple[tuple[str, str], ...] = (
     ("agents/scope-manual-reader.md", "A row that carries work of its own beside your section's is not "
      "moved either, since the move would take its other work with it"),
     ("agents/scope-manual-reader.md", "so the closing report puts the split to the estimator."),
+    ("agents/scope-manual-reader.md", "Hold every live row you are about to write on to this, whatever "
+     "the write: a row a create's search finds, a citation of your page, a qualification, a "
+     "requirement or a field."),
+    ("agents/scope-manual-reader.md", "`section <code> p<page> home elsewhere: <the row's full subject>, "
+     "<the row's name> on <its package's name>, <what keeps it>, run only`"),
+    # The keep for a row whose own package's section also specifies it holds only where the part read
+    # that citation's paragraph and it specifies the row's own work.
+    ("agents/scope-manual-reader.md", "and that citation's paragraph, read with one "
+     "`get_page_text(fileId, pageInPdf, form: \"lines\", repeated: \"omit\", region: <the citation's "
+     "bboxPts>, limit: 60)` call, specifies the row's own work, never only a requirement related to it,"),
+    ("agents/scope-manual-reader.md", "named `its own package's section also specifies it`, and where the "
+     "citation has no box, or its paragraph does not specify the row's own work, this does not keep it;"),
+    # A trade record a person wrote shows a person of the company set it, never which person.
+    ("agents/scope-manual-reader.md", "the `belongsToTrade` record the full read shows carries "
+     "`actorClass: \"human\"`, so a person of the company put the row on its trade in the app, named "
+     "`placed by a person in the app`;"),
+    ("agents/scope-manual-reader.md", "Name on that line every such row you write on, once in your "
+     "read, whatever you wrote on it."),
+    ("agents/scope-manual-reader.md", "and hold that row first to the bullet on work your section "
+     "specifies whose row sits on another package, which moves it here or names it."),
     ("agents/scope-reviewer.md", "One case is no doubt: where the manual specifies the row's work in a "
      "section this package alone lists"),
     ("agents/scope-reviewer.md", "home is <this package's tradeCode>: section <code> p<page> of "
@@ -26832,6 +26929,8 @@ _SECTION_HOME_RETIRED: tuple[tuple[str, str], ...] = (
     ("agents/scope-package-folder.md", "so re-home the row to that package's `tradeCode`"),
     ("agents/scope-manual-reader.md", "it carries work of its own beside your section's; or it is an "
      "exclusion row"),
+    # The record shows a person of the company set the trade, never that the estimator did.
+    ("agents/scope-manual-reader.md", "placed by the estimator"),
 )
 
 
@@ -29099,9 +29198,10 @@ _REPLAN_PACKAGES = [
     {"id": "pkg-y", "tradeCode": "09 29 00", "name": "Invented gypsum board", "manualSections": ["092900"]},
     {"id": "pkg-z", "tradeCode": "09 65 00", "name": "Invented resilient flooring", "manualSections": ["096500"]},
 ]
-# Doors 40 pages, five parts and its standard lines unit; gypsum board 30, four and one; flooring 20,
-# three and one. Doors and flooring share the first pass, gypsum board takes the second.
-_REPLAN_SECTIONS = [_repair_section("081000", 1, 40), _repair_section("092900", 101, 30), _repair_section("096500", 201, 20)]
+# Doors 16 pages, five parts (four pages, then three each) and its standard lines unit; gypsum board
+# 13, four and one; flooring 10, three and one. Doors and flooring share the first pass, gypsum board
+# takes the second.
+_REPLAN_SECTIONS = [_repair_section("081000", 1, 16), _repair_section("092900", 101, 13), _repair_section("096500", 201, 10)]
 _REPLAN_SPAN_RE = re.compile(r"\b[0-9]{6} pages [0-9]+ to [0-9]+ for Invented [a-z ]*[a-z]")
 _REPLAN_PURPOSE = "read the invented manual pages"
 
@@ -29348,16 +29448,16 @@ def _replan_r5(r1: _RepairRun | None, r2: _RepairRun | None, close_mod) -> list[
         return ["R5: R1 or R2 did not run to its end"]
     report, _short = r1.close()
     for wanted in (
-        "and 84 pages of the project manual, 34 of them for Invented doors, a package no longer on the job.",
-        "- Invented doors, a package no longer on the job: 081000 pages 1 to 10, 081000 pages 11 to 18, "
-        "081000 pages 19 to 26, 081000 pages 27 to 34",
-        "Section 081000 pages 35 to 40 for Invented doors: no unit read it, because its package was deleted.",
+        "and 36 pages of the project manual, 13 of them for Invented doors, a package no longer on the job.",
+        "- Invented doors, a package no longer on the job: 081000 pages 1 to 4, 081000 pages 5 to 7, "
+        "081000 pages 8 to 10, 081000 pages 11 to 13",
+        "Section 081000 pages 14 to 16 for Invented doors: no unit read it, because its package was deleted.",
     ):
         if wanted not in report:
             errors.append(f"R5: the R1 closing report does not read {wanted!r}")
     report, _short = r2.close()
-    if "and 90 pages of the project manual, 40 of them for Invented doors, a package no longer on the job." not in report:
-        errors.append(f"R5: the R2 closing report does not count the doors package's 40 pages: "
+    if "and 39 pages of the project manual, 16 of them for Invented doors, a package no longer on the job." not in report:
+        errors.append(f"R5: the R2 closing report does not count the doors package's 16 pages: "
                       f"{report.split('## What', 1)[0][-300:]}")
     path = r2.where / "plan" / "window-3.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -29366,8 +29466,8 @@ def _replan_r5(r1: _RepairRun | None, r2: _RepairRun | None, close_mod) -> list[
             chain.pop("name", None)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     report, _short = r2.close()
-    for wanted in ("and 90 pages of the project manual, 40 of them for a package no longer on the job.",
-                   "- A package no longer on the job: 081000 pages 1 to 10"):
+    for wanted in ("and 39 pages of the project manual, 16 of them for a package no longer on the job.",
+                   "- A package no longer on the job: 081000 pages 1 to 4"):
         if wanted not in report:
             errors.append(f"R5: with no name kept, the closing report does not read {wanted!r}")
     said = getattr(close_mod, "_gone_pages_said", None)
@@ -29504,7 +29604,8 @@ def _replan_r6(plugin_path: Path, root: Path) -> list[str]:
         {"id": "pkg-y", "tradeCode": "09 29 00", "name": "Invented gypsum board", "manualSections": ["092900"]},
         {"id": "pkg-z", "tradeCode": "09 65 00", "name": "Invented resilient flooring", "manualSections": ["096500"]},
     ]
-    sections = [_repair_section("081000", 1, 40), _repair_section("092900", 101, 40), _repair_section("096500", 201, 20)]
+    # Doors and gypsum board 16 pages each, five parts and a standard lines unit; flooring 10, three and one.
+    sections = [_repair_section("081000", 1, 16), _repair_section("092900", 101, 16), _repair_section("096500", 201, 10)]
     grown = _RepairRun(plugin_path, root, "replan-r6-old-repack-grown", packages, sections)
     grown.plan()
     planned = _replan_passes(grown)
@@ -29621,8 +29722,8 @@ def _replan_r8(plugin_path: Path, root: Path) -> list[str]:
     for wanted in (
         "and 50 pages of the project manual, 20 of them for Invented doors (section 081000) and 10 for Invented doors "
         "(section 087100), packages no longer on the job.",
-        "- Invented doors (section 081000), a package no longer on the job: 081000 pages 1 to 10",
-        "- Invented doors (section 087100), a package no longer on the job: 087100 pages 101 to 110",
+        "- Invented doors (section 081000), a package no longer on the job: 081000 pages 1 to 4",
+        "- Invented doors (section 087100), a package no longer on the job: 087100 pages 101 to 104",
     ):
         if wanted not in report:
             errors.append(f"R8: two deleted packages of one name: the closing report does not read {wanted!r}")
@@ -29636,8 +29737,8 @@ def _replan_r8(plugin_path: Path, root: Path) -> list[str]:
     for wanted in (
         "and 50 pages of the project manual, 20 of them for the package with section 081000 and 10 for the package "
         "with section 087100, packages no longer on the job.",
-        "- The package with section 081000, a package no longer on the job: 081000 pages 1 to 10",
-        "- The package with section 087100, a package no longer on the job: 087100 pages 101 to 110",
+        "- The package with section 081000, a package no longer on the job: 081000 pages 1 to 4",
+        "- The package with section 087100, a package no longer on the job: 087100 pages 101 to 104",
     ):
         if wanted not in report:
             errors.append(f"R8: two deleted packages with no name: the closing report does not read {wanted!r}")
@@ -29655,8 +29756,9 @@ def _replan_r9(plugin_path: Path, root: Path) -> list[str]:
         {"id": "pkg-b", "tradeCode": "09 29 00", "name": "Invented gypsum board B", "manualSections": ["092910"]},
         {"id": "pkg-c", "tradeCode": "09 29 00", "name": "Invented gypsum board C", "manualSections": ["092920"]},
     ]
-    # 74 pages make nine parts and a standard lines unit: a pass of ten each for the first two packages.
-    sections = [_repair_section("092900", 1, 74), _repair_section("092910", 201, 74), _repair_section("092920", 401, 10)]
+    # 28 pages make nine parts (four pages, then three each) and a standard lines unit: a pass of ten
+    # each for the first two packages.
+    sections = [_repair_section("092900", 1, 28), _repair_section("092910", 201, 28), _repair_section("092920", 401, 10)]
     run = _RepairRun(plugin_path, root, "replan-r9", packages, sections)
     code, _out, err = run.plan()
     if code != 0:
@@ -29738,6 +29840,469 @@ def check_replan_reports(plugin_path: Path, marketplace_root: Path) -> Result:
 from own_steps_check import check_own_steps  # noqa: E402
 import apps_check  # noqa: E402
 import chain_check  # noqa: E402
+
+
+# --------------------------------------------------------------------------- #
+# Check: the rules the build copies into an agent's file equal their sources
+# --------------------------------------------------------------------------- #
+#
+# A measured run's manual part readers read about 1,550 lines of three other agents' files by path
+# before their first record read, each into its own context, and 404 of their calls named tools that
+# do not exist while they held back for those reads. The build now copies the passages a manual
+# part applies into its own file, word for word, under one heading at its end (`copies.json` names
+# them), and the reader opens none of those files. This check cuts each passage again from each
+# package's built source file with the table's own patterns and holds the built manual reader to
+# them exactly, so a passage can change only in its own file; pins the passages left out on purpose
+# by their words, so a rule added to one fails until someone checks a manual part applies nothing
+# there; and holds every heading of the copied mandates copied, pinned, or on the named list of
+# mandates left out whole.
+
+COPIED_RULES_HEADING = "## The mandates of other units, written out"
+_COPIED_INTRO = "Each passage below is copied by the build from the file its heading names, word for word."
+_COPIED_TARGET = "agents/scope-manual-reader.md"
+_COPIED_PACKAGES = ("plumlayer", "plumlayer-codex")
+# What the manual reader leaves out of the mandates it copies, each pinned by a digest of its words
+# in Claude Code's package: (its file, start, end, digest).
+_COPIED_LEFT = {
+    "the sheet reader's count on a riser or a one-line diagram": (
+        "agents/scope-reader.md", r"^   A count printed on a riser or a one-line diagram",
+        r"^   Drawn work with no detail and no section is a product", "3c9986e5efe1e4c3"),
+    "the review's ranking of the words it harvested": (
+        "agents/scope-reviewer.md", r"^   Rank your harvested words most distinguishing first",
+        r"^   Your allowance, as .The bounds of one review. gives it", "ad3904282308af92"),
+    "the review's search list": (
+        "agents/scope-reviewer.md", r"^   The terms file is your search list\.", r"^4\. WHAT COUNTS AS WORK NO ROW CARRIES",
+        "95664bbee2952c7e"),
+    "the review's mandate 7 reads of the Questions": (
+        "agents/scope-reviewer.md", r"^7\. [A-Z]", r"^   What is yours is the trade", "7548d02233392c4e"),
+    "the review's mandate 8, which the manual reader's item 5 replaces": (
+        "agents/scope-reviewer.md", r"^8\. [A-Z]", r"^9\. [A-Z]", "31d11e550be297e9"),
+    "the review's mandate 9 second case": (
+        "agents/scope-reviewer.md", r"^   - WORK THE MANUAL NEVER NAMES\.", r"^   - NEVER A GC MATTER", "56ac1af25403a87b"),
+    "the standard lines bullet on a row's name, before its sentences on a name other packages carry": (
+        "agents/scope-standard-lines.md", r"^    - The row's name\.",
+        r"^      Other packages write the same lines under the same names", "9c517f0b6767b6b4"),
+    "the standard lines bullet on a row's name, from its search before a create": (
+        "agents/scope-standard-lines.md", r"^      Every create follows mandate 4's search for a row on this package",
+        r"^    - No note\.", "c3a7197201d81706"),
+}
+# Each copied passage's first and last line as text, which copies.json cannot move: a pattern changed
+# there shortens or lengthens a passage in the build and in the check above alike, and fails here.
+_COPIED_BOUNDS: dict[str, tuple[str, str]] = {
+    "### The sheet reader's mandate 1, up to its count on a riser or a one-line diagram": (
+        "1. CREATE a new scope item for work not on the list; UPDATE an existing item (new citation, corrected",
+        "     clears it only where the set does not answer it."),
+    "### The sheet reader's mandate 1 from its drawn work with no detail, and mandates 2 to 7": (
+        "   Drawn work with no detail and no section is a product, a material or a piece of equipment your",
+        "   than reporting success."),
+    "### The sheet reader's mandate 9": (
+        "9. THE SHEET'S OWN READING, WRITTEN ONCE: what you learn about a sheet that is not a scope item is",
+        "   above reads `sheet:<opens as>` on that page."),
+    "### The review's mandate 2, and the first rule of its mandate 3": (
+        "2. A SEARCH HIT IS A POINTER, NEVER A CITATION. `search_set_text` gives you a snippet and a box.",
+        "3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list."),
+    "### The review's mandate 3 from its allowance, up to its search list": (
+        '   Your allowance, as "The bounds of one review" gives it, is how many `search_set_text`',
+        "   review, paged to its end, and only where its mandate needs it."),
+    "### The review's mandate 4": (
+        "4. WHAT COUNTS AS WORK NO ROW CARRIES. A hit is new work only when both hold: the page it names is",
+        "     mandate 4's search is for an exclusion row you write on another package."),
+    "### The review's mandate 6": (
+        "6. EVERY PAGE YOU OPEN IS NAMED WITH ITS REASON. One line per page on your `pages opened:` line:",
+        "   `field updates:` line with that write."),
+    "### The review's mandate 7, from what is yours": (
+        "   What is yours is the trade, which you know before",
+        "   citing the sheet that names it, raised whether or not a row carries it."),
+    "### The review's mandate 9, up to its second case": (
+        "9. THE MANUAL AND THE DRAWINGS, EACH SILENT ON THE OTHER. You are the one place in the run where a",
+        "     `sections not checked:` line with `searches spent`."),
+    "### The review's mandate 9, its last bullet": (
+        "   - NEVER A GC MATTER, NEVER OUR OWN ROW. A silence about which subcontractor or trade the",
+        "   directions are counted apart."),
+    "### The review's mandate 10, its bullet on a row both sources define": (
+        "    - A row the sheets and the manual both define. Before you cite a manual page on a row that cites a "
+        "sheet, or write a field onto that row",
+        "      page's other notes are read as any page's are."),
+    "### The review's rules for its report": (
+        "`not written:` names every requirement you read and left unwritten, whatever the reason: no room",
+        "across every call, not only your first batch."),
+    "### The standard lines unit's bullet on a row's name, on a name other packages carry": (
+        "      Other packages write the same lines under the same names, and the record takes",
+        "      row's pointer only ever names another exclusion row of its own name."),
+}
+# The review's mandate 6 entry with its end moved up a paragraph, the mutation an outside review named:
+# built and checked from one table it agrees with itself, and only the pinned last line refuses it.
+_COPIED_SHORTENED = ("### The review's mandate 6", r"^   A page you did not open")
+# Mandates left out whole, by the lines that bound them: the sheet readers' vocabulary sheets, and
+# the review's one row per product, which needs the package's whole row set a manual part never holds.
+_COPIED_LEFT_WHOLE = {
+    "agents/scope-reader.md": ((r"^8\. [A-Z]", r"^9\. [A-Z]"),),
+    "agents/scope-reviewer.md": ((r"^5\. [A-Z]", r"^6\. [A-Z]"),),
+}
+# The range of each source whose every heading is copied, pinned or left out whole.
+_COPIED_HEADING_RANGES = {
+    "agents/scope-reader.md": (r"^1\. [A-Z]", r"^10\. [A-Z]"),
+    "agents/scope-reviewer.md": (r"^2\. [A-Z]", r"^10\. [A-Z]"),
+}
+# Words the manual reader's source no longer carries: it reads no other agent's file by path.
+_COPIED_RETIRED = ("{{grep}}", "at the reader definition path", "at the reviewer definition path",
+                   "in the folder of the reviewer definition")
+
+
+def _copied_table(marketplace_root: Path) -> dict[str, list[dict]]:
+    return json.loads((marketplace_root / "copies.json").read_text(encoding="utf-8"))
+
+
+def _copied_cut(source: str, entry: dict) -> tuple[list[str], list[str]]:
+    """One passage cut from its source as the build cuts it: the `start` line to the line before
+    the `end` line, each matching exactly once, its trailing blank lines dropped."""
+    text, bad = _cut_passage(source, entry["start"], entry["end"], f"`{entry['heading']}`")
+    lines = text.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return lines, bad
+
+
+def _copied_block(text: str) -> list[str]:
+    """The lines of a built file from its first copied heading on: its copied passages."""
+    lines = text.splitlines()
+    if COPIED_RULES_HEADING not in lines:
+        return []
+    at = lines.index(COPIED_RULES_HEADING)
+    first = next((i for i in range(at, len(lines)) if lines[i].startswith("### ")), len(lines))
+    return lines[first:]
+
+
+def _copied_section(text: str, start: str) -> str:
+    """One copied passage of a built file, found by its first line: the lines from the one `start`
+    matches in its copied block to the next heading there, trailing blank lines dropped."""
+    block = _copied_block(text)
+    at = [i for i, line in enumerate(block) if re.match(start, line)]
+    if len(at) != 1:
+        return ""
+    end = next((i for i in range(at[0] + 1, len(block)) if block[i].startswith("### ")), len(block))
+    lines = block[at[0]:end]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines)
+
+
+def _copied_want(sources: dict[str, str], entries: list[dict], label: str) -> tuple[list[str], list[str]]:
+    """The copied block the table gives: each entry's heading, a blank line and its passage cut
+    again from its source, a blank line between entries; and what is wrong with the patterns."""
+    errors: list[str] = []
+    want: list[str] = []
+    for entry in entries:
+        if not entry["start"].startswith("^") or not entry["end"].startswith("^"):
+            errors.append(f"{label}: `{entry['heading']}` takes a pattern that does not open with `^`")
+        cut, bad = _copied_cut(sources.get(entry["from"], ""), entry)
+        errors += [f"{label}: {b}" for b in bad]
+        if want:
+            want.append("")
+        want += [entry["heading"], ""] + cut
+    return want, errors
+
+
+def _copied_bound_errors(target: str, label: str) -> list[str]:
+    """Each passage of a built file's copied block opens and ends on the lines pinned for it, and
+    the block holds exactly the pinned headings."""
+    errors: list[str] = []
+    found: dict[str, list[str]] = {}
+    heading = None
+    for line in _copied_block(target):
+        if line.startswith("### "):
+            heading = line
+            found[heading] = []
+        elif heading is not None:
+            found[heading].append(line)
+    for extra in sorted(set(found) - set(_COPIED_BOUNDS)):
+        errors.append(f"{label}: `{extra}` is copied with no first and last line pinned for it")
+    for heading, (first, last) in _COPIED_BOUNDS.items():
+        lines = [line for line in found.get(heading, []) if line.strip()]
+        if not lines:
+            errors.append(f"{label}: no passage is copied under `{heading}`")
+            continue
+        if lines[0] != first:
+            errors.append(f"{label}: `{heading}` opens on {lines[0][:70]!r}, not its pinned first line")
+        if lines[-1] != last:
+            errors.append(f"{label}: `{heading}` ends on {lines[-1][:70]!r}, not its pinned last line")
+    return errors
+
+
+def _copied_errors(target: str, sources: dict[str, str], entries: list[dict], label: str) -> list[str]:
+    """What differs between a built file's copied block and its passages cut again from the built
+    sources, in order and exactly."""
+    errors: list[str] = []
+    lines = target.splitlines()
+    if lines.count(COPIED_RULES_HEADING) != 1:
+        return [f"{label}: the manual reader holds `{COPIED_RULES_HEADING}` {lines.count(COPIED_RULES_HEADING)} times, not once"]
+    at = lines.index(COPIED_RULES_HEADING)
+    if any(line.startswith("## ") for line in lines[at + 1:]):
+        errors.append(f"{label}: a `## ` heading follows `{COPIED_RULES_HEADING}`, so its passages are not the file's end")
+    first = next((i for i in range(at, len(lines)) if lines[i].startswith("### ")), len(lines))
+    if _COPIED_INTRO not in lines[at + 1:first]:
+        errors.append(f"{label}: the copied passages open with no line `{_COPIED_INTRO}`")
+    want, bad = _copied_want(sources, entries, label)
+    errors += bad
+    have = lines[first:]
+    if have != want:
+        where = next((i for i, (a, b) in enumerate(zip(have, want)) if a != b), min(len(have), len(want)))
+        errors.append(f"{label}: the copied passages differ from their sources at copied line {where + 1}: "
+                      f"{(have[where] if where < len(have) else '<end>')[:80]!r} against "
+                      f"{(want[where] if where < len(want) else '<end>')[:80]!r}")
+    return errors
+
+
+def _copied_heading_errors(sources: dict[str, str], entries: list[dict]) -> list[str]:
+    """Every heading line of each source's mandate range lies in a copied passage, a pinned
+    passage left out, or a mandate left out whole."""
+    errors: list[str] = []
+    for name, (first, last) in _COPIED_HEADING_RANGES.items():
+        source = sources.get(name, "")
+        lines = source.splitlines()
+        covered: set[int] = set()
+
+        def cover(start: str, end: str) -> None:
+            s = [i for i, l in enumerate(lines) if re.match(start, l)]
+            e = [i for i, l in enumerate(lines) if re.match(end, l)]
+            if len(s) == 1 and len(e) == 1 and e[0] > s[0]:
+                covered.update(range(s[0], e[0]))
+
+        for entry in entries:
+            if entry["from"] == name:
+                cover(entry["start"], entry["end"])
+        for what, (where, start, end, _digest) in _COPIED_LEFT.items():
+            if where == name:
+                cover(start, end)
+        for start, end in _COPIED_LEFT_WHOLE.get(name, ()):
+            cover(start, end)
+        s = [i for i, l in enumerate(lines) if re.match(first, l)]
+        e = [i for i, l in enumerate(lines) if re.match(last, l)]
+        if len(s) != 1 or len(e) != 1:
+            errors.append(f"{name}: its mandate range `{first}` to `{last}` is not found once")
+            continue
+        for i in range(s[0], e[0]):
+            if _CUT_HEADING_RE.match(lines[i]) and i not in covered:
+                errors.append(f"{name} line {i + 1} `{lines[i].strip()[:50]}` is neither copied into the manual reader, "
+                              f"left out with its words pinned, nor in a mandate left out whole")
+    return errors
+
+
+def _copied_left_errors(sources: dict[str, str]) -> list[str]:
+    errors: list[str] = []
+    for what, (name, start, end, digest) in _COPIED_LEFT.items():
+        text, bad = _cut_passage(sources.get(name, ""), start, end, what)
+        errors += bad
+        if not bad and _cut_digest(text) != digest:
+            errors.append(f"{what}, which the manual reader leaves out on purpose, changed ({_cut_digest(text)}): check a "
+                          f"manual part applies nothing there, then pin the new words")
+    return errors
+
+
+def _copied_package_errors(marketplace_root: Path, table: dict[str, list[dict]],
+                           texts: dict[str, dict[str, str]]) -> list[str]:
+    errors: list[str] = []
+    for package, files in texts.items():
+        for target, entries in table.items():
+            errors += _copied_errors(files.get(target, ""), files, entries, f"{package}/{target}")
+            errors += _copied_bound_errors(files.get(target, ""), f"{package}/{target}")
+    return errors
+
+
+def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "copied-rules"
+    errors: list[str] = []
+    try:
+        table = _copied_table(marketplace_root)
+    except Exception as e:
+        return Result(name, False, detail=f"copies.json does not read: {e}")
+    if list(table) != [_COPIED_TARGET]:
+        errors.append(f"copies.json copies into {sorted(table)}, where the check holds {_COPIED_TARGET} alone")
+    entries = table.get(_COPIED_TARGET, [])
+    names = {_COPIED_TARGET} | {e["from"] for e in entries} | {v[0] for v in _COPIED_LEFT.values()}
+    texts: dict[str, dict[str, str]] = {}
+    for package in _COPIED_PACKAGES:
+        root = marketplace_root / "plugins" / package
+        texts[package] = {n: (root / n).read_text(encoding="utf-8") if (root / n).is_file() else "" for n in sorted(names)}
+    errors += _copied_package_errors(marketplace_root, table, texts)
+    claude = texts["plumlayer"]
+    errors += _copied_left_errors(claude)
+    errors += _copied_heading_errors(claude, entries)
+    source = (marketplace_root / "src" / _COPIED_TARGET).read_text(encoding="utf-8")
+    errors += [f"src/{_COPIED_TARGET} still carries `{p}`" for p in _COPIED_RETIRED if p in source]
+
+    # Each break below is refused.
+    refused = 0
+    breaks: dict[str, list[str]] = {}
+    mr = claude[_COPIED_TARGET]
+    block = "\n".join(_copied_block(mr))
+    word = re.search(r"\b(row|page|sheet)\b", block)
+    if word:
+        at = mr.index(block[:200]) + word.start()
+        breaks["one word changed in a copied passage of the built manual reader"] = _copied_errors(
+            mr[:at] + "invented " + mr[at:], claude, entries, "break")
+    four = _cut_passage(claude.get("agents/scope-reviewer.md", ""), r"^4\. WHAT COUNTS AS WORK NO ROW CARRIES",
+                        r"^5\. ONE ROW PER PRODUCT", "the review's mandate 4")[0]
+    reviewer = claude.get("agents/scope-reviewer.md", "")
+    if four:
+        changed = reviewer.replace(four, four.replace(" hit ", " invented hit ", 1), 1)
+        breaks["one word changed in the review's built mandate 4 alone"] = _copied_errors(
+            mr, dict(claude, **{"agents/scope-reviewer.md": changed}), entries, "break")
+    moved = [dict(e) for e in entries]
+    if moved:
+        source_lines = claude.get(moved[-1]["from"], "").splitlines()
+        end_at = next((i for i, l in enumerate(source_lines) if re.match(moved[-1]["end"], l)), None)
+        if end_at is not None and end_at + 1 < len(source_lines):
+            moved[-1]["end"] = "^" + re.escape(source_lines[end_at + 1])
+            breaks["an `end` anchor moved down one line"] = _copied_errors(mr, claude, moved, "break")
+    heading, end = _COPIED_SHORTENED
+    short = [dict(e, end=end) if e["heading"] == heading else dict(e) for e in entries]
+    if short != entries:
+        cut, _bad = _copied_want(claude, short, "break")
+        built = mr.splitlines()
+        at = built.index(COPIED_RULES_HEADING)
+        first = next((i for i in range(at, len(built)) if built[i].startswith("### ")), len(built))
+        shortened = "\n".join(built[:first] + cut) + "\n"
+        # The table alone agrees with the copy it built; the pinned last line is what refuses it.
+        if _copied_errors(shortened, claude, short, "break"):
+            errors.append("the review's mandate 6 shortened in copies.json is refused by the table check, "
+                          "so the break below shows nothing of the pinned lines")
+        breaks["the review's mandate 6 ending early, `end` moved in copies.json, built and checked from one table"] = (
+            _copied_bound_errors(shortened, "break"))
+    breaks["the marker left in a file copies.json does not name"] = _copied_marker_break(marketplace_root)
+    for label, found in breaks.items():
+        if found:
+            refused += 1
+        else:
+            errors.append(f"the check passes with {label}")
+    detail = (
+        f"{len(entries)} passages copied into {_COPIED_TARGET}, each cut again from each of "
+        f"{len(_COPIED_PACKAGES)} packages' built sources with its own patterns and held to the built file exactly, "
+        f"in order, at its end, each opening and ending on its pinned first and last line; {len(_COPIED_LEFT)} "
+        f"passages left out on purpose pinned by their words; every heading "
+        f"of the sheet reader's mandates 1 to 9 and the review's 2 to 9 copied, pinned or in a mandate left out whole; "
+        f"the source reading no other agent's file by path; {refused} of {len(breaks)} breaks refused; bound: the "
+        f"definitions' text, not what a running agent reads"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
+# --------------------------------------------------------------------------- #
+# Check: what the manual reader's own lines settle in the passages copied into it
+# --------------------------------------------------------------------------- #
+#
+# An outside review of the copy found sentences a manual part cannot follow as written: a code the
+# sheet reader's context read had resolved, which a part never makes, read with a tool the part did
+# not hold; a split of a row at a tool a part must not hold; a retract naming the sheet reader as
+# what took the citation off; a sheet's own reading written for a manual page; an exclusion row
+# judged against "the rows you harvested", which a part never holds; the review's own exemption for
+# a row a part compared; the review's claim to be the one place a package's sections and rows meet;
+# the rate limit's one search to a message against a group's searches sent together; and the riser
+# count left out with no word on what a part does there. Each is settled by its own line in the
+# manual reader, pinned here, and each pin taken out of the built file is refused. Honest bound:
+# text only; whether a running part follows a line is the measured run's.
+_COPIED_SETTLED_PINS: tuple[tuple[str, str], ...] = (
+    (_COPIED_TARGET, "Nothing has resolved one for you: before you write on a row a code that a page you opened "
+         "prints, read that code's definition by its kind,"),
+    (_COPIED_TARGET, "You write it only for a drawing sheet you opened that prints a sheet number, and never for a "
+         "manual page."),
+    (_COPIED_TARGET, "since you count nothing off a riser: a drawing you opened whose count you could not settle you "
+         "name on your `anomalies:` line, ending `run only`."),
+    (_COPIED_TARGET, "leave the row as it stands: a manual part never takes a row off the list and never splits one. "
+         "Name it on the `left:` field of the section line for the span whose page shows it, which the "
+         "package review reads,"),
+    (_COPIED_TARGET, "Send `sourceInstrument: \"scope-manual-reader\"` in its place:"),
+    (_COPIED_TARGET, "Before the first exclusion row you create on this package, read the package's rows with "
+         "`list_scope_items(projectId, packageId: <your package id>, namesOnly: true, tallies: false)`, "
+         "paged with `offset: nextOffset` to its end, once in your read, and hold each exclusion row you "
+         "create against every row that read returns whose `enrollments` give it the role `exclusion`, and "
+         "against the exclusion rows you created since, judged by the work as that mandate says."),
+    (_COPIED_TARGET, "That holds for the review alone: you hold your own pages and the rows you read."),
+    (_COPIED_TARGET, "That spares a row in the package review alone: you compare every row you cite a page of yours "
+         "on, as that bullet says, whatever an earlier part named."),
+    (_COPIED_TARGET, "From the first call refused with `too many requests`, send one search per message to the end of "
+         "your read, as the review's mandate 3 says;"),
+)
+
+
+def check_copied_rules_settled(plugin_path: Path, marketplace_root: Path) -> Result:
+    return _pinned_text_check(
+        "copied-rules-settled", plugin_path, _COPIED_SETTLED_PINS, (),
+        "the manual reader settles by its own line each copied sentence a part cannot follow as "
+        "written: a code's definition read by its kind, no row retired or split and each named for "
+        "the review, its own name on a retract, a sheet's reading only for a drawing sheet, one read "
+        "of the package's exclusion rows by name, the review's exemption and its one-place sentence "
+        "the review's alone, a search to a message after a refusal for rate, and the riser count",
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Check: a manual citation's paragraph
+# --------------------------------------------------------------------------- #
+#
+# A measured run's manual boxes ran over two or more paragraphs on 402 of 2,751 citations. Both sheet
+# readers' mandate 2, which the manual reader carries copied, ends a lettered or numbered paragraph at
+# the next letter or number at any level, and calls the end of a paragraph with no letter or number
+# a judgment checked against the boxes of its `lines` call. Parts of five pages make a paragraph
+# that crosses from one part to the next common, so the manual reader gives it to the part whose
+# page holds its first line, which reads the rest with one `lines` call, and the next part leaves
+# those lines alone. Each phrase taken out of the built file is refused. Honest bound: text only;
+# whether a running reader boxes one paragraph is the measured run's.
+_PARAGRAPH_READERS = ("agents/scope-reader.md", "agents/scope-vocabulary-reader.md")
+_PARAGRAPH_PINS: tuple[tuple[str, str], ...] = tuple(
+    (reader, phrase) for reader in _PARAGRAPH_READERS for phrase in (
+        "from the line that prints its letter or number to the line before the next letter or number at "
+        "any level, so a fact that a numbered item under a lettered one states rests on the numbered item.",
+        "That is a judgment made off the `text` read, which gives no line's width: check it against the "
+        "boxes the paragraph's `lines` call returns,",
+    )
+) + (
+    (_COPIED_TARGET, "A paragraph is recorded by the part and the group whose page holds its first line. Where one "
+         "begins on a page of a group or of a span and runs past that group's or span's last page onto a "
+         "page you have not read, read the rest of it with one `get_page_text(fileId, <the next page>, "
+         "form: \"lines\", repeated: \"omit\", offset: 0, limit: 20)` call, paging on with `offset: "
+         "nextOffset` only while every line it returned belongs to that paragraph, take from it that "
+         "paragraph's lines alone, and cite each page that holds the words a fact rests on"),
+    (_COPIED_TARGET, "Where the paragraph fills that page whole, read the page after it the same way, and on until "
+         "the paragraph ends."),
+    (_COPIED_TARGET, "Where that page is past your spans, it is a page you open to build a box, never a span: name it "
+         "on `pages opened:` as `section <code>` with `rest of a paragraph from p<page>`."),
+    (_COPIED_TARGET, "Where a span of yours starts partway into its section and its first page opens with the end of "
+         "a paragraph that began on a page before it, leave those lines to the part before you, which reads "
+         "and cites them, and start at the first paragraph that begins on your span, on a later page of it "
+         "where that paragraph fills the first page whole."),
+)
+
+
+def check_manual_paragraphs(plugin_path: Path, marketplace_root: Path) -> Result:
+    return _pinned_text_check(
+        "manual-paragraphs", plugin_path, _PARAGRAPH_PINS, (),
+        "both sheet readers end a paragraph at the next letter or number at any level and check a "
+        "paragraph with no letter or number against its `lines` call; the manual reader gives a "
+        "paragraph that crosses a page to the page that holds its first line",
+    )
+
+
+def _copied_marker_break(marketplace_root: Path) -> list[str]:
+    """The build over a copy of the source in which a file copies.json does not name carries the
+    marker: it must stop, naming that file."""
+    work = Path(__file__).parent / ".test-results" / "copied-rules"
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.copytree(marketplace_root / "src", work / "src")
+    skill = work / "src" / "skills" / "scope-run" / "SKILL.md"
+    skill.write_text(skill.read_text(encoding="utf-8") + "\n{{copied-rules}}\n", encoding="utf-8")
+    build = apps_check._build(marketplace_root)
+    saved = build.SOURCE
+    try:
+        build.SOURCE = work / "src"
+        app, config = build._apps()[0]
+        build.package(app, config, build._version())
+    except build.BuildError as e:
+        return [str(e)] if "skills/scope-run/SKILL.md" in str(e) else []
+    finally:
+        build.SOURCE = saved
+        shutil.rmtree(work, ignore_errors=True)
+    return []
 
 
 def _codex_text_checks(marketplace_root: Path) -> list[Result]:
@@ -30140,6 +30705,9 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_fold_one_level_down(plugin_path, marketplace_root),
         check_project_folder_by_id(plugin_path, marketplace_root),
         check_manual_parts(plugin_path, marketplace_root),
+        check_copied_rules(plugin_path, marketplace_root),
+        check_copied_rules_settled(plugin_path, marketplace_root),
+        check_manual_paragraphs(plugin_path, marketplace_root),
         check_question_writing_sentence(plugin_path, marketplace_root),
         check_question_checker_outcomes(plugin_path, marketplace_root),
         check_standard_lines(plugin_path, marketplace_root),

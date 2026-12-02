@@ -371,9 +371,10 @@ Manual parts and standard lines, in window 3 stage A:
   the plan reads it through `--sections`: each section's file and first and last page, as the
   record stands. An answer reading `truncated: true` is refused, since a section missing from it
   may be on the record. `manual_parts.py` divides each package's sections, in its `manualSections`
-  order, into manual parts of up to manual_parts.PART_PAGES pages each. A section that fits a part
-  is never split; one longer than a part is split at a page, and a part that starts partway into a
-  section keeps room for the section's opening pages, which its reader reads first.
+  order, into manual parts of up to manual_parts.PART_PAGES pages each, one fewer for each section a
+  part starts (manual_parts.OPENING_ROOM). A section whose pages and opening fit a part is never
+  split; a longer one is split at a page, and a part that starts partway into a section keeps room
+  for the section's opening pages, which its reader reads first.
 
   A manual part is a unit of its own, `<review id>c-<n>`, numbered from 1 in the package's order,
   and each package then has one standard lines unit, `<review id>s-1`, which writes the package's
@@ -4751,7 +4752,7 @@ def plan(args) -> str:
         f"wrote {args.out} and {window_3_path}: window 3{tag_clause}, packages {result['packages']}, "
         f"reviews {result['reviews']}{_continuations_clause(result)}, standard lines units "
         f"{result['standardLines']}, manual pages {result['manualPages']} (a manual part reads at most "
-        f"{manual_parts.PART_PAGES}), sections not read {len(result['omissions'])}, passes {total_passes} "
+        f"{manual_parts.PART_PAGES} pages, {manual_parts.OPENING_ROOM} fewer for each section it starts), sections not read {len(result['omissions'])}, passes {total_passes} "
         f"(manual parts and standard lines {result['stageA']}, reviews {result['stageB']}, second reviews "
         f"{result['stageC']}), the general "
         f"requirements review alone first: {'yes' if result['generalFirst'] else 'no'}, reviews per pass at most "
@@ -4781,7 +4782,7 @@ def _window_3_payload(
     data: dict = {
         "window": 3,
         "format": WINDOW_3_FORMAT,
-        "pages": {"part": manual_parts.PART_PAGES},
+        "pages": {"part": manual_parts.PART_PAGES, "opening": manual_parts.OPENING_ROOM},
         "units": units,
         "retired": retired,
         "chains": [

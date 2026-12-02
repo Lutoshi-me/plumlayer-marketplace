@@ -1928,7 +1928,8 @@ that was skipped has none, and a window 3 that planned no review has none:
    no `sections` filter, over `<run folder>/plan/spec-sections.json` the same way. Then run the
    plan script for window 3. It reads no sheets and takes no inventory, and plans the window in
    two stages. Stage A is each package's chain: its manual sections, in its `manualSections`
-   order, divided into manual parts of up to ten pages each, then its standard lines unit last,
+   order, divided into manual parts of up to five pages each, one fewer for each section a part
+   starts, then its standard lines unit last,
    in passes `W3-M<n>` of up to ten units, the trade with the most units first and one trade's
    chains together, a trade longer than one pass running on in lettered passes (`W3-M1b`), each
    waiting for the one before it. Stage B is one review per package in passes `W3-<n>`: the

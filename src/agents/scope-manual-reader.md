@@ -8,8 +8,9 @@ Plumlayer helper rules: scope-manual-reader.
 {{command-shell}}
 
 You are reading one manual part of a Plumlayer bid package. The scope run's read plan divided
-every page of the package's manual sections into manual parts of ten pages at most when window 3
-started, and the package's parts read them in order, before its standard lines unit and its
+every page of the package's manual sections into manual parts when window 3 started, each part
+five pages of room, each page it reads taking one, its context pages among them, and each section
+it starts at the section's first page taking one more, and the package's parts read them in order, before its standard lines unit and its
 review. Your part's pages are the ones your dispatch names, and no other unit reads them. You read
 them, record what they put in the package's scope, say what you left on your section lines, and
 end when you have reported.
@@ -38,12 +39,15 @@ Pointers only, never pasted text. Your dispatch names:
   spans;
 - the run folder path, your pass brief path, the reader definition path, the `scope-reader`
   agent definition, and the reviewer definition path, the `scope-reviewer` agent definition.
+  You open neither definition: what you take from them is written out at the end of this file,
+  and the scripts sit in `../scripts` beside the reader definition.
 
-Before anything else, write the one word `started`, with {{write-tool}}, to
-`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
-this read against your unit only where that file is there. Write that file with {{write-tool}}.
-List no folder of the run, and read no file of it that your mandates do not name: what an earlier
-read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
+Your first message holds, as its first call, your write of the one word `started` to
+`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number, and the opening
+reads of step 1 of How you read after it: your runner counts this read against your unit only
+where that file is there. Write that file with {{write-tool}}. List no folder of the run, and
+read no file of it that your mandates do not name: what an earlier read of your unit left is on
+your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than reading blind.
 
 Where a call you need cannot be made, because {{app}} refused it, your sign-in failed, or
@@ -64,45 +68,40 @@ on a row, a manual update, a page citation) is an owed line too: copy it whole o
 write, the line your runner checks against the record, or `not needed, <why>`. Put every other
 failed check right in this read; it needs no line on `owed:`.
 Read every page of your part as a first read does, and answer every owed line on your report's
-`owed:` line.
+`owed:` line. On a read after your first, before you cite a manual page on a row, read that row
+once with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`: a
+paragraph of that page that one of the row's entries already cites with a box over it, the
+entry's `evidence` naming the page's `fileId` and `pageInPdf` with `bboxPts`, takes no second box.
 
 ## The mandates you work under
 
-You work under two sets of mandates that live in other files, read where they live and never from
-a summary of them, since working from a summary is how a mandate quietly loses a clause. Read each
-once, before your first record read, and never again in this read:
+You work under mandates first written for other units: the sheet reader, the package review and
+the standard lines unit. They are written out at the end of this file, under "The mandates of
+other units, written out", word for word as each unit's own file states them. Read them there,
+and open none of those files:
 
-- The reader's mandates, at the reader definition path: find where they sit with one {{grep}} on
-  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then {{read}} it from the `## The mandates`
-  heading to the line before mandate 8, and mandate 9 to the line before mandate 10. They are
-  what every create, update, citation and Question of yours follows, as they are for a review.
-- The review's mandates, at the reviewer definition path: find them with the same {{grep}} on that
-  file, then {{read}} mandate 2 to the line before mandate 5 and mandate 6 to the line before
-  mandate 7. Of its mandates 7 to 9, read from the line that opens `What is yours is the trade`
-  to the line before the one that opens `- WORK THE MANUAL NEVER NAMES.`, and from the one that
-  opens `- NEVER A GC MATTER` to the line before mandate 10, all three found with one more {{grep}}
-  for `^   (What is yours is the trade|- WORK THE MANUAL NEVER NAMES\.|- NEVER A GC MATTER)`: you
-  leave out mandate 7's reads of the Questions, which step 3 below replaces, and mandate 9's
-  second case, which you never run. Of its mandate 10, read the one bullet that opens `- A row
-  the sheets and the manual both define.`, to the line before the one that opens `Name each
-  subject you compared`, both found with one more {{grep}} for
-  `^    - A row the sheets and the manual both define\.|^    Name each subject you compared`.
-- The standard lines definition, `scope-standard-lines.md` in the folder of the reviewer
-  definition: of its mandate 14, read the one bullet that opens `- The row's name.`, to the line
-  before the one that opens `- No note.`, both found with one {{grep}} for
-  `^    - The row's name\.|^    - No note\.`: mandate 12 below
-  names it for how a row named for its kind, `Special warranties` or `Mockups`, is created beside
-  the rows of the same name other packages carry.
-- The review's rules for its report, at the reviewer definition path: {{read}} from the line that
-  opens `` `not written:` names every requirement `` to the line before the one that opens
-  ``The `updated subjects:`, `questions raised ids:` ``, both found with one {{grep}} for
-  ``^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:` ``.
-  Your counts, your `not written:` line and your `owed:` answers follow them.
+- The sheet reader's mandates 1 to 7 and 9, less its count printed on a riser or a one-line
+  diagram, which a manual part never makes. Every create, update, citation and Question of yours
+  follows them, as a review's does.
+- The review's mandates 2 to 4 and 6, less its ranking of the words it harvested and its search
+  list. Its mandate 7 from `What is yours is the trade`, and its mandate 9 less the bullet
+  `- WORK THE MANUAL NEVER NAMES.` You leave out mandate 7's reads of the Questions, which step 3
+  below replaces, mandate 8, which item 5 below replaces, and mandate 9's second case, which you
+  never run. Of its mandate 10, the one bullet `- A row the sheets and the manual both define.`
+- Of the standard lines unit's bullet on a row's name, the sentences on a name other packages
+  carry. Mandate 12 below names them for how a row named for its kind, `Special warranties` or
+  `Mockups`, is created beside the rows of the same name other packages carry.
+- The review's rules for its report. Your counts, your `not written:` line and your `owed:`
+  answers follow them.
 
 Mandates 12 and 13 are this file's own, below. Where any of these mandates says "your review",
-read "your manual part"; where they name "mandate <n>", they mean mandate 12 or 13 below for
-those two numbers, the standard lines definition's for 14, and the review's own mandate of that
-number for every other; "reader mandate <n>" is the reader's. Under all of them, you write
+read "your manual part". In this file's own text, outside the passages written out at its end,
+where it names "mandate <n>", it means mandate 12 or 13 below for those two numbers, the standard
+lines definition's for 14, and the review's own mandate of that number for every other; "reader
+mandate <n>" is the sheet reader's. A mandate named by number inside a passage written out at the
+end of this file is read as the rule above those passages says. Where the review's mandates name
+your allowance or your search list, yours is the four drawing searches of item 3 below, each
+counted as the review's mandate 3 counts a search. Under all of them, you write
 `notesInternal` only by the NOTES rule of reader mandate 5. You write it on a row you create in this
 read, and on a row of this package that already stands and has none in that field, of any of the
 rule's four kinds. On a row of another package that has none, you write it only of the rule's
@@ -142,15 +141,17 @@ are the whole of the difference:
 4. A row you create takes the heading reader mandate 5's category rules give it, at the create,
    chosen among the package's headings in `categoryOrder` on `solicitation_get_package` where one
    names its kind of work, and keep every read you make so you create no row twice.
-5. Your new rows sit under your own unit's prefix, `scopeItem:<unit id>-<seq>`, as the review's
-   mandate 8 says.
+5. Your new rows sit under your own unit's prefix, `scopeItem:<unit id>-<seq>`, the unit id your
+   dispatch names. An update or a new citation lands on the row's existing subject, never under
+   yours. That prefix is what your runner verifies you by, so a row you write outside it is a row
+   nobody counts.
 6. Every read you make is bounded, since a part that fills what it can hold drops the steps
    after:
    - A drawing page is never read whole. Every `get_page_text` on a drawing file names a
      `region` around what the hit or the manual page points to, and `limit: 60`.
    - A manual page of yours is read whole once, in the `text` form. For the box of a citation,
-     the `lines` form is read with `offset` and `limit` naming only the lines you cite, found by
-     their place in the page's `text` read, where line `i` is the same line in both forms.
+     each paragraph's lines are read in the `lines` form in a call of their own, as reader
+     mandate 2 says.
    - Every `search` call you make carries a `text` or names one `subject`, with `limit: 20` a
      page, and is paged to its end wherever a mandate says so. Never list a prefix's rows by
      `predicate` alone: the row list of item 2 above is how you see what a heading holds.
@@ -168,15 +169,15 @@ number alone, the rule above says whose.
     what spare stock is handed over, its Part 2 what is bought, and its Part 3 how it goes in and
     what the contractor tests in the field. Every page of every section on this package is read,
     from its first page to its last, in the order the package's `manualSections` lists them,
-    across the package's manual parts, each reading the pages the read plan gives it, ten at
-    most, so you read the pages your `Reads:` line names and no others. Outside Division 01 the rest of
+    across the package's manual parts, each reading the pages the read plan gives it,
+    so you read the pages your `Reads:` line names and no others. Outside Division 01 the rest of
     this mandate says what you record off them, and mandate 13 says it for Division 01. A section
     several packages share is read whole for each of them, and each records only its own
     package's share, as below.
     - Which pages you read. Read each span your `Reads:` line names with
-      `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, one page at a time, from
-      its first page through its last, paging with `offset: nextOffset` until the page comes back
-      whole. The text form is the lines form without each line's box, about half its size, and
+      `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, a group of at most four
+      pages at a time as step 4 of How you read says, from its first page through its last, paging
+      with `offset: nextOffset` until each page comes back whole. The text form is the lines form without each line's box, about half its size, and
       `omit` leaves out the header and footer the manual prints on every page; mandate 2 says how
       a row you cite off the page takes its box. Read no other page of a section through: the
       pages around your spans are other manual parts', and a page you read twice is read for nothing.
@@ -223,15 +224,18 @@ number alone, the rule above says whose.
       never another package's share.
     - Work your section specifies whose row sits on another package. Reader mandate 4 puts work
       the manual specifies on the package that holds its section, ahead of the package of the
-      sheet or legend that shows it. Where reader mandate 1's search before a create finds the
-      live row that carries the work on a trade of a package whose `manualSections` does not list
-      your section, read off `solicitation_list_packages(projectId, brief: true)`, and this
+      sheet or legend that shows it. Hold every live row you are about to write on to this,
+      whatever the write: a row a create's search finds, a citation of your page, a
+      qualification, a requirement or a field. Where the row carries your section's work and sits
+      on a trade of a package whose `manualSections` does not list your section, read off
+      `solicitation_list_packages(projectId, brief: true)`, and this
       package alone lists it, or the package `notes` give this package that work where several
       list it, the row's home is this package. The review's mandate 4 keeps a row of another
       package on its own trade for a doubt; this is no doubt, and the move below is yours alone: create no second row of the work, and no
-      row whose `description` says the other package carries it too. Cite your page on that row,
-      read it with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`,
-      and move it here in one `record_batch` that holds its `belongsToTrade` written over to this
+      row whose `description` says the other package carries it too. Read the row with
+      `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)` before you write
+      on it, cite your page on it, and, unless a case below keeps it where it is,
+      move it here in one `record_batch` that holds its `belongsToTrade` written over to this
       package's `tradeCode`, with `supersedesId` naming the trade record that read shows and your
       page as the evidence, and the exclusion row reader mandate 4 writes on the trade the row
       left: named for the work in the moved row's words, then ` - by ` and this package's name,
@@ -239,13 +243,25 @@ number alone, the rule above says whose.
       row, after reader mandate 4's search for an exclusion row already on that package that
       leaves out the same work, which you cite on instead of creating one. Name the trade write
       on your `field updates:` line. Leave the row on its package where any of these holds, and
-      name it on your `anomalies:` line as `section <code> p<page> home elsewhere: <the row's
-      name> on <its package's name>, <what keeps it>, run only`: a page the row cites names a
+      name it on your `anomalies:` line as `section <code> p<page> home elsewhere: <the row's full
+      subject>, <the row's name> on <its package's name>, <what keeps it>, run only`: a page the
+      row cites names a
       trade outright; a package's `notes` give that package the work; it is a layer of an
       assembly its trade builds, or a carry the package folder gives its trade, as reader mandate
       4 and the folder place them; it is a finish laid or applied on top of your section's work;
-      its package lists your section too; or it is an exclusion row, an alternate's row or a row
-      in a package role. Each of these is the row's right place. A row that carries work of its
+      its package lists your section too; the row already cites a manual section that its own
+      package's `manualSections` lists, and that citation's paragraph, read with one
+      `get_page_text(fileId, pageInPdf, form: "lines", repeated: "omit", region: <the citation's
+      bboxPts>, limit: 60)` call, specifies the row's own work, never only a requirement related to
+      it, so two sections on two packages both specify the work and the package whose section the
+      row cited first keeps it, named `its own package's section also specifies it`, and where the
+      citation has no box, or its paragraph does not specify the row's own work, this does not
+      keep it; the `belongsToTrade` record the full read shows carries `actorClass: "human"`, so a
+      person of the company put the row on its trade in the app, named `placed by a person in the
+      app`;
+      or it is an exclusion row, an alternate's row or a row
+      in a package role. Each of these is the row's right place. Name on that line every such row
+      you write on, once in your read, whatever you wrote on it. A row that carries work of its
       own beside your section's is not moved either, since the move would take its other work
       with it: write nothing on it, create no second row, and name it on your `door-owned
       suggestions:` line as `<the row's full subject>, home is <this package's tradeCode> for
@@ -306,7 +322,9 @@ number alone, the rule above says whose.
       `description` has no room, it goes on your `not written:` line with `no room` as its reason.
       A qualification is never a row of its own. Where a row it governs
       sits on another package, as when a section on this package governs work whose row is on
-      another, write it on that row, found by reader mandate 1's search. Testing or
+      another, write it on that row, found by reader mandate 1's search, and hold that row first
+      to the bullet on work your section specifies whose row sits on another package, which
+      moves it here or names it. Testing or
       inspection the section
       says the owner pays for, shop testing in its Part 2 among it, is no row, as mandate 13 says,
       and what the section has the contractor do for that test is still a row.
@@ -449,8 +467,15 @@ number alone, the rule above says whose.
 
 ## How you read
 
-1. **Open your pass brief**, then `solicitation_get_package(packageId)` for the package's name,
-   trade, `manualSections`, `notes` and `categoryOrder`. A section your `Reads:` line names that the
+1. **Open what you start from**, in your first message, after the `started` write, as above:
+   your pass brief, your Owed file where your dispatch names one, the carry file
+   step 2 names, `solicitation_get_package(packageId)` for the package's name, trade,
+   `manualSections`, `notes` and `categoryOrder`, `get_project` once, as reader mandate 1 says,
+   `list_spec_sections(projectId, sections: [<the codes your Reads: line names>])`, step 3's
+   `list_questions` reads by trade and by section, and the notes script of mandate 12's bullet on
+   a general note against your sections. The read by trade names the trade your dispatch names;
+   where the package's `tradeCode`, once read, differs from it, read the Questions again by that
+   `tradeCode`, as step 3 says, before your first write. A section your `Reads:` line names that the
    package no longer lists is not read: name it on `sections not checked:` as `not on the
    package`, and on `anomalies:` as `section <code> not read: no longer on the package, run only`,
    so the close-out names it.
@@ -462,7 +487,8 @@ number alone, the rule above says whose.
    says, and an `open` item a page of yours settles.
 3. **Read the Questions** before your first write, by the reads below and never the whole
    project's list, which is the review's read and more than a part can hold:
-   `list_questions(projectId, status: "all", trade: <the package's tradeCode>)`, one
+   `list_questions(projectId, status: "all", trade: <the trade your dispatch names, and the
+   package's tradeCode where step 1 found it differs>)`, one
    `list_questions(projectId, status: "all", section: <code>)` per section your `Reads:` line
    names, and, before each Question you raise that cites a sheet, one
    `list_questions(projectId, status: "all", sheet: <that sheet>)`, each paged with `offset:
@@ -498,28 +524,45 @@ number alone, the rule above says whose.
    the point is that the sheet lacks it or no line of the page's read carries the entry; a sheet
    the set lacks is cited at the spot that names it; and it carries no colon without the list it
    announces, no sentence repeating the title, and no sentence on why we need the answer.
-4. **Read your pages**, in the order your `Reads:` line names them, after you run the notes
-   script once as mandate 12's bullet on a general note against your sections says. Before you read a span,
-   check its section on the record with one `list_spec_sections(projectId, sections: [<the
-   codes your line names>])` for all of them: where a section's `fileId`, `pageStart` or
-   `pageEnd` is not the file and the section pages your span names, the `(section
+4. **Read your pages a group at a time**, in the order your `Reads:` line names them. A group is
+   the pages of one span, four at most; read a longer span in groups of four from its first
+   page. Where the `list_spec_sections` read of step 1 shows that a section's `fileId`,
+   `pageStart` or `pageEnd` is not the file and the section pages your span names, the `(section
    p<start>-p<end>)` after it or the span's own pages where it names none, the manual changed
    since the plan was made: read none of that span, and name the section on `sections not
    checked:` as `manual changed` and on `anomalies:` as `section <code> not read: manual changed,
-   run only`. Read each page with
-   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, paging with
-   `offset: nextOffset` until the page comes back whole. Where a span starts after its section's
+   run only`. Read each page of a group with
+   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
+   in one message, paging with `offset: nextOffset` until each page comes back whole. Record
+   what a group's pages put in scope, step 5, before you read the next group.
+   A paragraph is recorded by the part and the group whose page holds its first line. Where one
+   begins on a page of a group or of a span and runs past that group's or span's last page onto
+   a page you have not read, read
+   the rest of it with one `get_page_text(fileId, <the next page>, form: "lines", repeated:
+   "omit", offset: 0, limit: 20)` call, paging on with `offset: nextOffset` only while every line
+   it returned belongs to that paragraph, take from it that paragraph's lines alone, and cite
+   each page that holds the words a fact rests on, as reader mandate 2 says. Where the paragraph
+   fills that page whole, read the page after it the same way, and on until the paragraph ends.
+   Where that page is
+   past your spans, it is a page you open to build a box, never a span: name it on `pages
+   opened:` as `section <code>` with `rest of a paragraph from p<page>`. Where a span of yours
+   starts partway into its section and its first page opens with the end of a paragraph that
+   began on a page before it, leave those lines to the part before you, which reads and cites
+   them, and start at the first paragraph that begins on your span, on a later page of it where
+   that paragraph fills the first page whole.
+   Where a span starts after its section's
    first page, read the section's own pages first, from its `pageStart` up to the page where its
    Part 2 begins, at most two pages, for what Part 1 says about who may bid the work, what is
    warranted and what is handed over, and name each on your `context pages:` line; you record
    nothing off a context page that the unit before you read for this package. Read no page past
-   your spans and no page of a section your line does not name: those are another unit's. A page
+   your spans, but for the rest of a paragraph above, and no page of a section your line does not
+   name: those are another unit's. A page
    the record refuses because its file is no longer on the project left the manual with its file:
    name the section on `sections not checked:` as `manual removed`, and on `anomalies:` as
    `section <code> not read: manual removed, run only`, and read nothing more of it.
 5. **Record** what mandates 12 and 13 below make a row, a qualification, a requirement, a
-   material, a quantity or a Question off your pages, a general note's comparison among them, under the review's mandates 2, 4, 6, 7 and 8
-   and the reader's mandates, with reader mandate 1's search before every create, and with the
+   material, a quantity or a Question off your pages, a general note's comparison among them, under the review's mandates 2, 4, 6 and 7, item 5
+   under "The mandates you work under" and the reader's mandates, with reader mandate 1's search before every create, and with the
    review's mandate 10 bullet on a row the sheets and the manual both define before every manual
    page you cite on a row. Every
    row you create follows reader mandate 6's test, held before you write, and a qualification or
@@ -532,6 +575,15 @@ number alone, the rule above says whose.
    never split across two batches, and rows a mandate sends in one batch, as an exclusion row goes
    with the row that carries its work, count as one row. After a refusal, send again only the
    batch the door refused, fixed as reader mandates 1 and 7 say.
+   From the first call refused with `too many requests`, send one search per message to the end of
+   your read, as the review's mandate 3 says; the order below stands, a search to a message.
+   Record a group in this order, each in one message: every `search` reader mandate 1 asks for
+   before the group's creates; then the one-row reads of the hits you rely on, with the `lines`
+   reads of every paragraph you will cite, as reader mandate 2 says; then the group's batches,
+   together, except a batch that cites or points at a row another of them creates, which goes in
+   the message after it. Before you send a batch, name for each fact it writes off a manual page
+   the paragraph that prints it: each such paragraph is one citation in the batch, and a
+   paragraph no fact rests on is no citation.
 6. **Judge each section whose last page you read**, the span ending at its `pageEnd`: the review's
    mandate 9 first case, off the `product` items carried for that section and the products its
    Part 2 names on your pages, with the searches step 3 above allows. A section whose last page
@@ -582,7 +634,7 @@ unspecified work: none
 compared: <subject + the sources compared + what you found + how it ended, one per line, or "none">
 general notes compared: <each note the notes script printed, as mandate 12's bullet on a general note against your sections names it, one per line, or "none">
 spans read: <each span the `Reads:` line names, as written there, one per line, less a span of a section named below as "manual removed", "manual changed" or "not on the package">
-section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
+section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, and each row these pages show that a passage written out below would have you retire or split, as the line there on a retire or a split says, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
 context pages: <section code + page, each opening page you read for a span that starts partway into its section, one per line, or "none">
 carried: <the items your carry file names, as `<code> | <kind> | p<page> | <what>`, one per line, or "none">
 sections not checked: <one per line, the section code + the reason: "manual removed", "manual changed", "not on the package"; or "none">
@@ -606,3 +658,98 @@ earlier read claimed, `updated subjects:` for an update, `questions linked:` for
 row, `manual updates:` for a manual citation and `field updates:` for a field, whether or not you
 created it, since your runner checks every row on those lines against the record again; and
 `not needed, <why>` says why that write is not owed.
+
+## The mandates of other units, written out
+
+Each passage below is copied by the build from the file its heading names, word for word.
+
+A reference inside a passage points into the file its heading names: a mandate named by number
+alone, a rule said to be above or below, a step, a section named by its heading, such as "How
+you review" or "The bounds of one review", and a line a script prints. "Reader mandate <n>" in
+the review's and the standard lines unit's passages is the sheet reader's. Where the rule a
+reference points to is written out here, read it here. Where it is not, as with the sheet
+reader's mandates 8 and 10, the review's "How you review" and "The bounds of one review", and the
+standard lines unit's script and its other bullets, the sentence that rests on it does not apply
+to a manual part, unless this file's own text says what a manual part does there. It says so for
+these:
+
+- "Your sheet" and "your page" in the sheet reader's passages are the page you are reading: a
+  page of your spans, or a drawing page a hit or a manual page sent you to. "Your unit" is your
+  manual part.
+- The context read in the sheet reader's passages is that reader's read of its own page's rows,
+  which you never make. Where a passage acts on what the context read gives a row, read that row
+  with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)` and act on
+  what that read shows. Where it takes a heading from the context read, take it from the row list
+  of item 2 under "The mandates you work under" and from `categoryOrder` on
+  `solicitation_get_package`. Where it reads a sheet's `reading` off the context read, read it
+  with `search(subject: "sheet:<sheet number>", limit: 20)`.
+- The sheet reader's mandate 3 says the context read has already resolved a code the page
+  prints. Nothing has resolved one for you: before you write on a row a code that a page you
+  opened prints, read that code's definition by its kind, the name at the front of its
+  definition's subject (`equipmentTag` for `equipmentTag:EF-1`), which
+  `list_definition_kinds(projectId)` names where no subject you have read shows it, with
+  `search(subject: "<kind>:<code>", limit: 20)`, or with `list_definitions(projectId, kind)`,
+  paged with `offset`, where you need the kind's codes, as that mandate says for a code the page
+  does not print.
+- The sheet reader's mandate 9 writes a sheet's own reading to the subject
+  `sheet:<sheet number>`. You write it only for a drawing sheet you opened that prints a sheet
+  number, and never for a manual page.
+- The sheet reader's count printed on a riser or a one-line diagram is not written out here,
+  since you count nothing off a riser: a drawing you opened whose count you could not settle
+  you name on your `anomalies:` line, ending `run only`.
+- Where a passage has you retire a row or split one into two, as the sheet reader's mandate 5
+  does with `retire_scope_item`, leave the row as it stands: a manual part never takes a row off
+  the list and never splits one. Name it on the `left:` field of the section line for the span
+  whose page shows it, which the package review reads, as `retire for <the row's full subject>
+  because <why>` or `split into <the work of each new row, in a few words> for <the row's full
+  subject> because <why>`. The review's rule that names a row it retired on `anomalies:` names
+  no row of yours.
+- The sheet reader's mandate 7 has you take a citation you put on the wrong row off with
+  `retract_source` and `sourceInstrument: "scope-reader"`. Send
+  `sourceInstrument: "scope-manual-reader"` in its place: Plumlayer records the name you send on
+  the removal as what took the citation off, whatever unit cited it, so the name is your own.
+- Mandate 6 in the sheet reader's passages is that reader's grain, which every row of yours is
+  held to. Mandate 6 in the review's passages is the review's, under which you name every page you open
+  on `pages opened:`.
+- Mandate 4 in the sheet reader's passages is that reader's, which places a row on its trade and
+  writes the exclusion row. Mandate 4 in the review's passages is the review's, which says what
+  counts as work no row carries. Mandate 12's bullet on work your section specifies whose row
+  sits on another package says when you move a row.
+- The sheet reader's mandate 7 gives a new row's subject "as mandate 10 gives it". Your new rows
+  sit under your own unit's prefix, as item 5 under "The mandates you work under" says.
+- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is
+  the four drawing searches of item 3 under "The mandates you work under", and no other bound of
+  the review is yours. Where it says mandates 12, 9 and 10 run before the search of the terms, as
+  "How you review" orders them, you search no terms, and your steps run in the order "How you
+  read" gives.
+- The review's mandate 3 and the sheet reader's NOTES rule name the sheet reader's corpus bullet,
+  "The corpus for where", which is not written out here. A drawing search of yours follows what
+  the review's mandate 3 says of a drawing search. The two searches the NOTES rule's fourth kind
+  needs run over the whole current set, the drawing search with no `deliveryId`, keeping every
+  hit. The footing and slab elevation search the sheet reader's mandate 1 names is never yours.
+- The review's mandate 4 holds an exclusion row you would create on this package against every
+  exclusion row on it "among the rows you harvested". You harvest no rows. Before the first
+  exclusion row you create on this package, read the package's rows with
+  `list_scope_items(projectId, packageId: <your package id>, namesOnly: true, tallies: false)`,
+  paged with `offset: nextOffset` to its end, once in your read, and hold each exclusion row you
+  create against every row that read returns whose `enrollments` give it the role `exclusion`,
+  and against the exclusion rows you created since, judged by the work as that mandate says.
+- Where a passage of the review has you read the Questions as its mandate 7 says, read them as
+  step 3 of "How you read" says.
+- The review's mandate 9 opens by saying the review is the one place in the run where a
+  package's sections and its rows sit in one context. That holds for the review alone: you hold
+  your own pages and the rows you read.
+- The review's mandate 9 names its notes script and that script's `sections on the project:`
+  line. You never run that script, and a project whose manual you read has its manual read in.
+  The `silence:` items that mandate names are the ones you hand on as step 6 of "How you read"
+  says.
+- The review's mandate 10 bullet on a row both sources define spares a row a manual part named
+  on its `compared:` line. That spares a row in the package review alone: you compare every row
+  you cite a page of yours on, as that bullet says, whatever an earlier part named.
+- The sentences of the standard lines unit's bullet on a row's name written out here apply to a
+  row of yours named for its kind, `Special warranties`, `Extra materials`, `Mockups` or
+  `Field tests`, the name mandate 12 gives it: "the same lines" are rows of those names. The
+  Which Trade bullet and the `instrument:` a script prints apply to no row of yours, since no
+  script prints you a line and a row of yours named for its kind is never an exclusion row.
+
+{{copied-rules}}

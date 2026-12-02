@@ -197,7 +197,8 @@ in its place.
       "Floor prep under resilient flooring"), since the package's name heads its page. This job's
       own words, where they differ from the line's, go in the row's `description` ("Under LVT-1
       and LVT-2"), and never on an exclusion row, which has no description and takes the name the
-      script prints, as the Which Trade bullet says. Other packages write the same lines under the same names, and the record takes
+      script prints, as the Which Trade bullet says.
+      Other packages write the same lines under the same names, and the record takes
       one row of a name on each package where the create names the row it repeats. Send each
       create as it stands, an exclusion row's with the `repeatsScopeItem` the Which Trade bullet
       gives it. Where the record refuses the batch because the project already carries
@@ -211,7 +212,8 @@ in its place.
       script prints an `instrument:` for aside, write
       nothing else there, and before you send the batch again, point at that row each
       `repeatsScopeItem` that named the create you took out, and no other pointer: an exclusion
-      row's pointer only ever names another exclusion row of its own name. Every create follows mandate 4's search for a row on this package that
+      row's pointer only ever names another exclusion row of its own name.
+      Every create follows mandate 4's search for a row on this package that
       already carries the line: where one does, cite on it the page that shows the condition, a
       line the script prints an `instrument:` for aside, and
       add the role this mandate gives the line where that row has none. A row carries the line

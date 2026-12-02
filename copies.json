@@ -1,0 +1,17 @@
+{
+  "agents/scope-manual-reader.md": [
+    {"heading": "### The sheet reader's mandate 1, up to its count on a riser or a one-line diagram", "from": "agents/scope-reader.md", "start": "^1\\. CREATE a new scope item", "end": "^   A count printed on a riser or a one-line diagram"},
+    {"heading": "### The sheet reader's mandate 1 from its drawn work with no detail, and mandates 2 to 7", "from": "agents/scope-reader.md", "start": "^   Drawn work with no detail and no section is a product", "end": "^8\\. VOCABULARY SHEETS"},
+    {"heading": "### The sheet reader's mandate 9", "from": "agents/scope-reader.md", "start": "^9\\. THE SHEET.S OWN READING", "end": "^10\\. YOUR NEW ROWS SIT UNDER"},
+    {"heading": "### The review's mandate 2, and the first rule of its mandate 3", "from": "agents/scope-reviewer.md", "start": "^2\\. A SEARCH HIT IS A POINTER", "end": "^   Rank your harvested words most distinguishing first"},
+    {"heading": "### The review's mandate 3 from its allowance, up to its search list", "from": "agents/scope-reviewer.md", "start": "^   Your allowance, as .The bounds of one review. gives it", "end": "^   The terms file is your search list\\."},
+    {"heading": "### The review's mandate 4", "from": "agents/scope-reviewer.md", "start": "^4\\. WHAT COUNTS AS WORK NO ROW CARRIES", "end": "^5\\. ONE ROW PER PRODUCT"},
+    {"heading": "### The review's mandate 6", "from": "agents/scope-reviewer.md", "start": "^6\\. EVERY PAGE YOU OPEN IS NAMED", "end": "^7\\. QUESTIONS, AT THE SAME BAR"},
+    {"heading": "### The review's mandate 7, from what is yours", "from": "agents/scope-reviewer.md", "start": "^   What is yours is the trade", "end": "^8\\. YOUR ROWS SIT UNDER"},
+    {"heading": "### The review's mandate 9, up to its second case", "from": "agents/scope-reviewer.md", "start": "^9\\. THE MANUAL AND THE DRAWINGS", "end": "^   - WORK THE MANUAL NEVER NAMES\\."},
+    {"heading": "### The review's mandate 9, its last bullet", "from": "agents/scope-reviewer.md", "start": "^   - NEVER A GC MATTER", "end": "^10\\. THE SAME THING"},
+    {"heading": "### The review's mandate 10, its bullet on a row both sources define", "from": "agents/scope-reviewer.md", "start": "^    - A row the sheets and the manual both define\\.", "end": "^    Name each subject you compared"},
+    {"heading": "### The review's rules for its report", "from": "agents/scope-reviewer.md", "start": "^`not written:` names every requirement", "end": "^The `updated subjects:`, `questions raised ids:`"},
+    {"heading": "### The standard lines unit's bullet on a row's name, on a name other packages carry", "from": "agents/scope-standard-lines.md", "start": "^      Other packages write the same lines under the same names", "end": "^      Every create follows mandate 4's search for a row on this package"}
+  ]
+}

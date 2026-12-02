@@ -107,6 +107,9 @@ def default_fill_errors(root: Path) -> tuple[list[str], int, dict[str, int]]:
     frontier = set()
     for path in _md(root / "src"):
         for line in path.read_text(encoding="utf-8").splitlines():
+            # The line the build puts copied passages in place of is no fill-in.
+            if line.strip() == build.COPY_MARK:
+                continue
             names = set(TOKEN_NAME_RE.findall(line))
             frontier |= names
             if line.lstrip().startswith("|"):

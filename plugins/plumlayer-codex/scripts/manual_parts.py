@@ -8,11 +8,14 @@ it takes the packages list and the manual's section list `list_spec_sections` ga
 
 A span is one section's run of pages one unit reads, `{code, fileId, fromPage, toPage, pageStart,
 pageEnd}`, `pageStart` and `pageEnd` being the section's own first and last page. The manual parts
-take every page of a package's sections in its `manualSections` order, PART_PAGES to a part, and
-the package's review reads none of them. A section that fits a part is never split: where it does
-not fit the room left, it starts the next part. A section longer than a whole part is split at page
-boundaries, and a part that starts partway into a section leaves CONTEXT_RESERVE pages of its room
-for the section's opening pages, which it reads first for what Part 1 says.
+take every page of a package's sections in its `manualSections` order, and the package's review
+reads none of them. A part has PART_PAGES of room: each page it reads takes one, its context pages
+among them, and each section it starts at the section's first page takes OPENING_ROOM more. A
+section whose pages and opening fit a part is never split: where they do not fit the room left, it
+starts the next part. A longer section is split at page boundaries, and a part that starts partway
+into a section leaves CONTEXT_RESERVE pages of its room for the section's opening pages, which it
+reads first for what Part 1 says. With this little room the tail of a split section can be short:
+a section of five pages reads as four and one, and one of eight as four, three and one.
 
 The plan is made once: `plan_inventory.py` divides afresh only until window 3's first dispatch, and
 from then on keeps the parts it wrote, so nothing here is asked what was already handed out.
@@ -22,14 +25,23 @@ from __future__ import annotations
 
 from typing import Iterable
 
-# The pages one manual part reads at most. A part reader spends about half of what it can hold
-# on its rules before it opens a page, and each page costs it the page's text, the rows it reads
-# for that page and what it writes, so a part is sized for the reader to finish well inside it.
-PART_PAGES = 10
+# The pages of room one manual part has, its context pages among them. A part reader starts with
+# its rules and the rules it carries of other units, about half of what it can hold, and each page
+# costs it the page's text, the rows it reads for that page and what it writes; a measured run's
+# largest parts grew with what they cited, so a part is sized for the reader to finish well inside
+# what it holds whatever its pages cite.
+PART_PAGES = 5
+# Room a span takes beyond its pages where it starts at its section's first page: opening a section
+# costs a part its Part 1 reads (warranties, mockups, the section's Questions), measured at about
+# two pages' worth of the part's growth.
+OPENING_ROOM = 1
 # Room a unit that starts partway into a section keeps for that section's opening pages.
 CONTEXT_RESERVE = 2
-# A unit with fewer pages of room than this left is closed rather than handed a sliver of a section,
-# and a section split across units never leaves fewer pages than this for the unit after.
+# A unit with fewer pages of room than this left, after a section's opening, is closed rather than
+# handed a sliver of a section, and where a split would leave the unit after fewer pages than this,
+# the split moves back only while this unit keeps this many itself. With PART_PAGES of five that
+# second rule cannot hold, so it is no floor for every tail: a section of five pages splits four and
+# one, and one of eight four, three and one.
 MIN_SPLIT = 3
 
 NO_PAGE_RANGE = "no page range"
@@ -136,20 +148,22 @@ def divide(sections: list[dict]) -> list[list[dict]]:
     while index < len(runs):
         section, start, end = runs[index]
         pages = end - start + 1
+        # A span that starts its section takes the section's opening too.
+        opening = OPENING_ROOM if start == section["pageStart"] else 0
         if not current and start > section["pageStart"]:
             # A part opening partway into a section reads its opening pages first.
             room = PART_PAGES - CONTEXT_RESERVE
-        if pages <= room:
+        if pages + opening <= room:
             current.append(_span(section, start, end))
-            room -= pages
+            room -= pages + opening
             index += 1
             continue
-        fresh_room = PART_PAGES - (CONTEXT_RESERVE if start > section["pageStart"] else 0)
-        if current and (pages <= fresh_room or room < MIN_SPLIT):
+        fresh_room = PART_PAGES - (CONTEXT_RESERVE if start > section["pageStart"] else 0) - opening
+        if current and (pages <= fresh_room or room - opening < MIN_SPLIT):
             # A section that fits a fresh part, or a sliver of room, starts the next part.
             close()
             continue
-        take = room
+        take = room - opening
         left = pages - take
         if left < MIN_SPLIT and take - (MIN_SPLIT - left) >= MIN_SPLIT:
             # Leave the part after a few pages to read rather than one or two.

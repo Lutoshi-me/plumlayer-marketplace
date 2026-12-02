@@ -363,7 +363,8 @@ Each of these is a harness check.
     stay clean, since the pattern matches only right after those two anchors. This cannot judge
     a wait invented in some other shape; that stays in review.
 20. Each agent names the connector verbs it calls. No `agents/*.md` tools line takes the whole
-    connector as a wildcard, every connector verb an agent's text names is on its tools line,
+    connector as a wildcard, every connector verb an agent's text names, the passages the build
+    copies into it among that text, is on its tools line,
     every declared verb is one the connector registers, and each entry in the prohibition-only
     exception table is still named in that agent's text and still off its tools line. The check
     runs its own helper over three agent fixtures, so the refusals are shown rather than
@@ -550,15 +551,16 @@ Each of these is a harness check.
     the run; later the review that read the first pages and wrote the standard lines grew past
     what one agent holds. The shipped `plan_inventory.py` reads the manual's sections with their
     pages (`list_spec_sections`, copied to `plan/spec-sections.json`) and `manual_parts.py` divides
-    each package's sections into manual parts of up to ten pages each, a section that fits a part
-    never split and a part starting partway into a section keeping room for its opening pages.
+    each package's sections into manual parts of up to five pages each, one fewer for each section
+    a part starts at its first page, a section whose pages and opening fit a part never split and a
+    part starting partway into a section keeping room for its opening pages.
     Each package's chain is its parts in order and its standard lines unit last, in passes of
     manual parts and standard lines before every pass of reviews, and the manual plan is made once,
     frozen from the window's first dispatch. Each unit line names its pages,
     `agents/scope-manual-reader.md` reads a part's, the report check holds each part's `spans
     read:` and `section lines:` to its dispatch, and no report decides what is read next. The check
-    divides eleven invented shapes and holds every page to exactly one part and every part to its
-    pages; plans an invented project and reads back the chains, the first part after `none`, the
+    divides fifteen invented shapes and holds every page to exactly one part and every part to its
+    room, a section of five pages split four and one and one of eight four, three and one; plans an invented project and reads back the chains, the first part after `none`, the
     standard lines unit last, the sections not read with their reasons and the bounds figures;
     replans with nothing changed to the same bytes, and after a dispatch with a section moved and
     added, a package deleted and added and a part skipped, each listed as not read and nothing
@@ -568,8 +570,8 @@ Each of these is a harness check.
     page planned for two parts, a chain whose standard lines unit is not last and a part off its
     review's numbering, each in one line writing nothing. Text arms pin the review's reading of
     the manual through `manual_notes.py`, its six-page bound on a row the sheets and the manual
-    both define, the manual reader's mandates 12 and 13 and its reads of the reviewer's mandates
-    by number, the runner's spans check and the skill's dispatches, with nine mutations refused.
+    both define, the manual reader's mandates 12 and 13 and the review's mandates written out
+    in it, the runner's spans check and the skill's dispatches, with nine mutations refused.
     This cannot judge how much a manual part holds in context on a real manual; that is the
     measured re-run's.
 32. Passes of one discipline run alongside each other, and the script says which. A lead once
@@ -1016,3 +1018,28 @@ invisible.
     over one invented run folder holding the files the runner writes, each break refused, and
     `closing-report` and `no-stops-repair` hold the two counts against the list. This cannot judge
     how a live lead says the short version; that is the live run's.
+58. A helper carries the rules it applies from other helpers' files in its own file, copied by the
+    build. A measured run's manual part readers each read about 1,550 lines of three other agents'
+    files by path before their first record read. `copies.json` names the passages, and `build.py`
+    copies each word for word into `agents/scope-manual-reader.md`, under `## The mandates of other
+    units, written out` at its end, from the source before its fill-ins are filled in; a pattern
+    that matches no line or several, and the marker left in a file the table does not name, stop
+    the build. A passage is changed only in its own file. `copied-rules` cuts each passage again
+    from both packages' built sources and holds the copy to it exactly, holds each passage to its
+    first and last line pinned as text, which the table cannot move, pins by their words the
+    passages a manual part leaves out on purpose, holds every heading of the copied mandates
+    copied, pinned or left out whole, and refuses five breaks. This cannot judge what a running
+    agent takes from the copy.
+59. A sentence copied into the manual reader that a manual part cannot follow as written is
+    settled by a line of the reader's own, under `## The mandates of other units, written out`,
+    and `copied-rules-settled` pins each line: a code's definition read by its kind, no row
+    retired or split and each named for the review, its own name on a retract, a sheet's reading
+    only for a drawing sheet, one read of the package's exclusion rows by name, the review's
+    exemption and its one-place sentence the review's alone, a search to a message after a
+    refusal for rate, and the riser count. This cannot judge whether a running part follows a
+    line.
+60. A manual citation boxes one paragraph. Both sheet readers end a lettered or numbered
+    paragraph at the next letter or number at any level and check the end of one with no letter
+    or number against its `lines` call, and the manual reader gives a paragraph that crosses a
+    page to the part and group whose page holds its first line; `manual-paragraphs` pins each.
+    This cannot judge whether a running reader boxes one paragraph.

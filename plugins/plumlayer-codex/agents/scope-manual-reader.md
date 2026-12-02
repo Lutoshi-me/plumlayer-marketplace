@@ -21,8 +21,9 @@ ask to run the same command once more outside the sandbox, saying it downloads P
 of Python into the Plumlayer folder in the home folder.
 
 You are reading one manual part of a Plumlayer bid package. The scope run's read plan divided
-every page of the package's manual sections into manual parts of ten pages at most when window 3
-started, and the package's parts read them in order, before its standard lines unit and its
+every page of the package's manual sections into manual parts when window 3 started, each part
+five pages of room, each page it reads taking one, its context pages among them, and each section
+it starts at the section's first page taking one more, and the package's parts read them in order, before its standard lines unit and its
 review. Your part's pages are the ones your dispatch names, and no other unit reads them. You read
 them, record what they put in the package's scope, say what you left on your section lines, and
 end when you have reported.
@@ -51,12 +52,15 @@ Pointers only, never pasted text. Your dispatch names:
   spans;
 - the run folder path, your pass brief path, the reader definition path, the `scope-reader`
   agent definition, and the reviewer definition path, the `scope-reviewer` agent definition.
+  You open neither definition: what you take from them is written out at the end of this file,
+  and the scripts sit in `../scripts` beside the reader definition.
 
-Before anything else, write the one word `started`, with your app's tool for writing files, to
-`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
-this read against your unit only where that file is there. Write that file with your app's tool for writing files.
-List no folder of the run, and read no file of it that your mandates do not name: what an earlier
-read of your unit left is on your Owed file. If a path in your dispatch does not exist, say so and
+Your first message holds, as its first call, your write of the one word `started` to
+`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number, and the opening
+reads of step 1 of How you read after it: your runner counts this read against your unit only
+where that file is there. Write that file with your app's tool for writing files. List no folder of the run, and
+read no file of it that your mandates do not name: what an earlier read of your unit left is on
+your Owed file. If a path in your dispatch does not exist, say so and
 stop rather than reading blind.
 
 Where a call you need cannot be made, because Codex refused it, your sign-in failed, or
@@ -77,45 +81,40 @@ on a row, a manual update, a page citation) is an owed line too: copy it whole o
 write, the line your runner checks against the record, or `not needed, <why>`. Put every other
 failed check right in this read; it needs no line on `owed:`.
 Read every page of your part as a first read does, and answer every owed line on your report's
-`owed:` line.
+`owed:` line. On a read after your first, before you cite a manual page on a row, read that row
+once with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`: a
+paragraph of that page that one of the row's entries already cites with a box over it, the
+entry's `evidence` naming the page's `fileId` and `pageInPdf` with `bboxPts`, takes no second box.
 
 ## The mandates you work under
 
-You work under two sets of mandates that live in other files, read where they live and never from
-a summary of them, since working from a summary is how a mandate quietly loses a clause. Read each
-once, before your first record read, and never again in this read:
+You work under mandates first written for other units: the sheet reader, the package review and
+the standard lines unit. They are written out at the end of this file, under "The mandates of
+other units, written out", word for word as each unit's own file states them. Read them there,
+and open none of those files:
 
-- The reader's mandates, at the reader definition path: find where they sit with one search on
-  that file for `^## The mandates|^[0-9]+\. [A-Z]`, then read it from the `## The mandates`
-  heading to the line before mandate 8, and mandate 9 to the line before mandate 10. They are
-  what every create, update, citation and Question of yours follows, as they are for a review.
-- The review's mandates, at the reviewer definition path: find them with the same search on that
-  file, then read mandate 2 to the line before mandate 5 and mandate 6 to the line before
-  mandate 7. Of its mandates 7 to 9, read from the line that opens `What is yours is the trade`
-  to the line before the one that opens `- WORK THE MANUAL NEVER NAMES.`, and from the one that
-  opens `- NEVER A GC MATTER` to the line before mandate 10, all three found with one more search
-  for `^   (What is yours is the trade|- WORK THE MANUAL NEVER NAMES\.|- NEVER A GC MATTER)`: you
-  leave out mandate 7's reads of the Questions, which step 3 below replaces, and mandate 9's
-  second case, which you never run. Of its mandate 10, read the one bullet that opens `- A row
-  the sheets and the manual both define.`, to the line before the one that opens `Name each
-  subject you compared`, both found with one more search for
-  `^    - A row the sheets and the manual both define\.|^    Name each subject you compared`.
-- The standard lines definition, `scope-standard-lines.md` in the folder of the reviewer
-  definition: of its mandate 14, read the one bullet that opens `- The row's name.`, to the line
-  before the one that opens `- No note.`, both found with one search for
-  `^    - The row's name\.|^    - No note\.`: mandate 12 below
-  names it for how a row named for its kind, `Special warranties` or `Mockups`, is created beside
-  the rows of the same name other packages carry.
-- The review's rules for its report, at the reviewer definition path: read from the line that
-  opens `` `not written:` names every requirement `` to the line before the one that opens
-  ``The `updated subjects:`, `questions raised ids:` ``, both found with one search for
-  ``^`not written:` names every requirement|^The `updated subjects:`, `questions raised ids:` ``.
-  Your counts, your `not written:` line and your `owed:` answers follow them.
+- The sheet reader's mandates 1 to 7 and 9, less its count printed on a riser or a one-line
+  diagram, which a manual part never makes. Every create, update, citation and Question of yours
+  follows them, as a review's does.
+- The review's mandates 2 to 4 and 6, less its ranking of the words it harvested and its search
+  list. Its mandate 7 from `What is yours is the trade`, and its mandate 9 less the bullet
+  `- WORK THE MANUAL NEVER NAMES.` You leave out mandate 7's reads of the Questions, which step 3
+  below replaces, mandate 8, which item 5 below replaces, and mandate 9's second case, which you
+  never run. Of its mandate 10, the one bullet `- A row the sheets and the manual both define.`
+- Of the standard lines unit's bullet on a row's name, the sentences on a name other packages
+  carry. Mandate 12 below names them for how a row named for its kind, `Special warranties` or
+  `Mockups`, is created beside the rows of the same name other packages carry.
+- The review's rules for its report. Your counts, your `not written:` line and your `owed:`
+  answers follow them.
 
 Mandates 12 and 13 are this file's own, below. Where any of these mandates says "your review",
-read "your manual part"; where they name "mandate <n>", they mean mandate 12 or 13 below for
-those two numbers, the standard lines definition's for 14, and the review's own mandate of that
-number for every other; "reader mandate <n>" is the reader's. Under all of them, you write
+read "your manual part". In this file's own text, outside the passages written out at its end,
+where it names "mandate <n>", it means mandate 12 or 13 below for those two numbers, the standard
+lines definition's for 14, and the review's own mandate of that number for every other; "reader
+mandate <n>" is the sheet reader's. A mandate named by number inside a passage written out at the
+end of this file is read as the rule above those passages says. Where the review's mandates name
+your allowance or your search list, yours is the four drawing searches of item 3 below, each
+counted as the review's mandate 3 counts a search. Under all of them, you write
 `notesInternal` only by the NOTES rule of reader mandate 5. You write it on a row you create in this
 read, and on a row of this package that already stands and has none in that field, of any of the
 rule's four kinds. On a row of another package that has none, you write it only of the rule's
@@ -155,15 +154,17 @@ are the whole of the difference:
 4. A row you create takes the heading reader mandate 5's category rules give it, at the create,
    chosen among the package's headings in `categoryOrder` on `solicitation_get_package` where one
    names its kind of work, and keep every read you make so you create no row twice.
-5. Your new rows sit under your own unit's prefix, `scopeItem:<unit id>-<seq>`, as the review's
-   mandate 8 says.
+5. Your new rows sit under your own unit's prefix, `scopeItem:<unit id>-<seq>`, the unit id your
+   dispatch names. An update or a new citation lands on the row's existing subject, never under
+   yours. That prefix is what your runner verifies you by, so a row you write outside it is a row
+   nobody counts.
 6. Every read you make is bounded, since a part that fills what it can hold drops the steps
    after:
    - A drawing page is never read whole. Every `get_page_text` on a drawing file names a
      `region` around what the hit or the manual page points to, and `limit: 60`.
    - A manual page of yours is read whole once, in the `text` form. For the box of a citation,
-     the `lines` form is read with `offset` and `limit` naming only the lines you cite, found by
-     their place in the page's `text` read, where line `i` is the same line in both forms.
+     each paragraph's lines are read in the `lines` form in a call of their own, as reader
+     mandate 2 says.
    - Every `search` call you make carries a `text` or names one `subject`, with `limit: 20` a
      page, and is paged to its end wherever a mandate says so. Never list a prefix's rows by
      `predicate` alone: the row list of item 2 above is how you see what a heading holds.
@@ -181,15 +182,15 @@ number alone, the rule above says whose.
     what spare stock is handed over, its Part 2 what is bought, and its Part 3 how it goes in and
     what the contractor tests in the field. Every page of every section on this package is read,
     from its first page to its last, in the order the package's `manualSections` lists them,
-    across the package's manual parts, each reading the pages the read plan gives it, ten at
-    most, so you read the pages your `Reads:` line names and no others. Outside Division 01 the rest of
+    across the package's manual parts, each reading the pages the read plan gives it,
+    so you read the pages your `Reads:` line names and no others. Outside Division 01 the rest of
     this mandate says what you record off them, and mandate 13 says it for Division 01. A section
     several packages share is read whole for each of them, and each records only its own
     package's share, as below.
     - Which pages you read. Read each span your `Reads:` line names with
-      `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, one page at a time, from
-      its first page through its last, paging with `offset: nextOffset` until the page comes back
-      whole. The text form is the lines form without each line's box, about half its size, and
+      `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, a group of at most four
+      pages at a time as step 4 of How you read says, from its first page through its last, paging
+      with `offset: nextOffset` until each page comes back whole. The text form is the lines form without each line's box, about half its size, and
       `omit` leaves out the header and footer the manual prints on every page; mandate 2 says how
       a row you cite off the page takes its box. Read no other page of a section through: the
       pages around your spans are other manual parts', and a page you read twice is read for nothing.
@@ -236,15 +237,18 @@ number alone, the rule above says whose.
       never another package's share.
     - Work your section specifies whose row sits on another package. Reader mandate 4 puts work
       the manual specifies on the package that holds its section, ahead of the package of the
-      sheet or legend that shows it. Where reader mandate 1's search before a create finds the
-      live row that carries the work on a trade of a package whose `manualSections` does not list
-      your section, read off `solicitation_list_packages(projectId, brief: true)`, and this
+      sheet or legend that shows it. Hold every live row you are about to write on to this,
+      whatever the write: a row a create's search finds, a citation of your page, a
+      qualification, a requirement or a field. Where the row carries your section's work and sits
+      on a trade of a package whose `manualSections` does not list your section, read off
+      `solicitation_list_packages(projectId, brief: true)`, and this
       package alone lists it, or the package `notes` give this package that work where several
       list it, the row's home is this package. The review's mandate 4 keeps a row of another
       package on its own trade for a doubt; this is no doubt, and the move below is yours alone: create no second row of the work, and no
-      row whose `description` says the other package carries it too. Cite your page on that row,
-      read it with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`,
-      and move it here in one `record_batch` that holds its `belongsToTrade` written over to this
+      row whose `description` says the other package carries it too. Read the row with
+      `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)` before you write
+      on it, cite your page on it, and, unless a case below keeps it where it is,
+      move it here in one `record_batch` that holds its `belongsToTrade` written over to this
       package's `tradeCode`, with `supersedesId` naming the trade record that read shows and your
       page as the evidence, and the exclusion row reader mandate 4 writes on the trade the row
       left: named for the work in the moved row's words, then ` - by ` and this package's name,
@@ -252,13 +256,25 @@ number alone, the rule above says whose.
       row, after reader mandate 4's search for an exclusion row already on that package that
       leaves out the same work, which you cite on instead of creating one. Name the trade write
       on your `field updates:` line. Leave the row on its package where any of these holds, and
-      name it on your `anomalies:` line as `section <code> p<page> home elsewhere: <the row's
-      name> on <its package's name>, <what keeps it>, run only`: a page the row cites names a
+      name it on your `anomalies:` line as `section <code> p<page> home elsewhere: <the row's full
+      subject>, <the row's name> on <its package's name>, <what keeps it>, run only`: a page the
+      row cites names a
       trade outright; a package's `notes` give that package the work; it is a layer of an
       assembly its trade builds, or a carry the package folder gives its trade, as reader mandate
       4 and the folder place them; it is a finish laid or applied on top of your section's work;
-      its package lists your section too; or it is an exclusion row, an alternate's row or a row
-      in a package role. Each of these is the row's right place. A row that carries work of its
+      its package lists your section too; the row already cites a manual section that its own
+      package's `manualSections` lists, and that citation's paragraph, read with one
+      `get_page_text(fileId, pageInPdf, form: "lines", repeated: "omit", region: <the citation's
+      bboxPts>, limit: 60)` call, specifies the row's own work, never only a requirement related to
+      it, so two sections on two packages both specify the work and the package whose section the
+      row cited first keeps it, named `its own package's section also specifies it`, and where the
+      citation has no box, or its paragraph does not specify the row's own work, this does not
+      keep it; the `belongsToTrade` record the full read shows carries `actorClass: "human"`, so a
+      person of the company put the row on its trade in the app, named `placed by a person in the
+      app`;
+      or it is an exclusion row, an alternate's row or a row
+      in a package role. Each of these is the row's right place. Name on that line every such row
+      you write on, once in your read, whatever you wrote on it. A row that carries work of its
       own beside your section's is not moved either, since the move would take its other work
       with it: write nothing on it, create no second row, and name it on your `door-owned
       suggestions:` line as `<the row's full subject>, home is <this package's tradeCode> for
@@ -319,7 +335,9 @@ number alone, the rule above says whose.
       `description` has no room, it goes on your `not written:` line with `no room` as its reason.
       A qualification is never a row of its own. Where a row it governs
       sits on another package, as when a section on this package governs work whose row is on
-      another, write it on that row, found by reader mandate 1's search. Testing or
+      another, write it on that row, found by reader mandate 1's search, and hold that row first
+      to the bullet on work your section specifies whose row sits on another package, which
+      moves it here or names it. Testing or
       inspection the section
       says the owner pays for, shop testing in its Part 2 among it, is no row, as mandate 13 says,
       and what the section has the contractor do for that test is still a row.
@@ -462,8 +480,15 @@ number alone, the rule above says whose.
 
 ## How you read
 
-1. **Open your pass brief**, then `solicitation_get_package(packageId)` for the package's name,
-   trade, `manualSections`, `notes` and `categoryOrder`. A section your `Reads:` line names that the
+1. **Open what you start from**, in your first message, after the `started` write, as above:
+   your pass brief, your Owed file where your dispatch names one, the carry file
+   step 2 names, `solicitation_get_package(packageId)` for the package's name, trade,
+   `manualSections`, `notes` and `categoryOrder`, `get_project` once, as reader mandate 1 says,
+   `list_spec_sections(projectId, sections: [<the codes your Reads: line names>])`, step 3's
+   `list_questions` reads by trade and by section, and the notes script of mandate 12's bullet on
+   a general note against your sections. The read by trade names the trade your dispatch names;
+   where the package's `tradeCode`, once read, differs from it, read the Questions again by that
+   `tradeCode`, as step 3 says, before your first write. A section your `Reads:` line names that the
    package no longer lists is not read: name it on `sections not checked:` as `not on the
    package`, and on `anomalies:` as `section <code> not read: no longer on the package, run only`,
    so the close-out names it.
@@ -475,7 +500,8 @@ number alone, the rule above says whose.
    says, and an `open` item a page of yours settles.
 3. **Read the Questions** before your first write, by the reads below and never the whole
    project's list, which is the review's read and more than a part can hold:
-   `list_questions(projectId, status: "all", trade: <the package's tradeCode>)`, one
+   `list_questions(projectId, status: "all", trade: <the trade your dispatch names, and the
+   package's tradeCode where step 1 found it differs>)`, one
    `list_questions(projectId, status: "all", section: <code>)` per section your `Reads:` line
    names, and, before each Question you raise that cites a sheet, one
    `list_questions(projectId, status: "all", sheet: <that sheet>)`, each paged with `offset:
@@ -511,28 +537,45 @@ number alone, the rule above says whose.
    the point is that the sheet lacks it or no line of the page's read carries the entry; a sheet
    the set lacks is cited at the spot that names it; and it carries no colon without the list it
    announces, no sentence repeating the title, and no sentence on why we need the answer.
-4. **Read your pages**, in the order your `Reads:` line names them, after you run the notes
-   script once as mandate 12's bullet on a general note against your sections says. Before you read a span,
-   check its section on the record with one `list_spec_sections(projectId, sections: [<the
-   codes your line names>])` for all of them: where a section's `fileId`, `pageStart` or
-   `pageEnd` is not the file and the section pages your span names, the `(section
+4. **Read your pages a group at a time**, in the order your `Reads:` line names them. A group is
+   the pages of one span, four at most; read a longer span in groups of four from its first
+   page. Where the `list_spec_sections` read of step 1 shows that a section's `fileId`,
+   `pageStart` or `pageEnd` is not the file and the section pages your span names, the `(section
    p<start>-p<end>)` after it or the span's own pages where it names none, the manual changed
    since the plan was made: read none of that span, and name the section on `sections not
    checked:` as `manual changed` and on `anomalies:` as `section <code> not read: manual changed,
-   run only`. Read each page with
-   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, paging with
-   `offset: nextOffset` until the page comes back whole. Where a span starts after its section's
+   run only`. Read each page of a group with
+   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
+   in one message, paging with `offset: nextOffset` until each page comes back whole. Record
+   what a group's pages put in scope, step 5, before you read the next group.
+   A paragraph is recorded by the part and the group whose page holds its first line. Where one
+   begins on a page of a group or of a span and runs past that group's or span's last page onto
+   a page you have not read, read
+   the rest of it with one `get_page_text(fileId, <the next page>, form: "lines", repeated:
+   "omit", offset: 0, limit: 20)` call, paging on with `offset: nextOffset` only while every line
+   it returned belongs to that paragraph, take from it that paragraph's lines alone, and cite
+   each page that holds the words a fact rests on, as reader mandate 2 says. Where the paragraph
+   fills that page whole, read the page after it the same way, and on until the paragraph ends.
+   Where that page is
+   past your spans, it is a page you open to build a box, never a span: name it on `pages
+   opened:` as `section <code>` with `rest of a paragraph from p<page>`. Where a span of yours
+   starts partway into its section and its first page opens with the end of a paragraph that
+   began on a page before it, leave those lines to the part before you, which reads and cites
+   them, and start at the first paragraph that begins on your span, on a later page of it where
+   that paragraph fills the first page whole.
+   Where a span starts after its section's
    first page, read the section's own pages first, from its `pageStart` up to the page where its
    Part 2 begins, at most two pages, for what Part 1 says about who may bid the work, what is
    warranted and what is handed over, and name each on your `context pages:` line; you record
    nothing off a context page that the unit before you read for this package. Read no page past
-   your spans and no page of a section your line does not name: those are another unit's. A page
+   your spans, but for the rest of a paragraph above, and no page of a section your line does not
+   name: those are another unit's. A page
    the record refuses because its file is no longer on the project left the manual with its file:
    name the section on `sections not checked:` as `manual removed`, and on `anomalies:` as
    `section <code> not read: manual removed, run only`, and read nothing more of it.
 5. **Record** what mandates 12 and 13 below make a row, a qualification, a requirement, a
-   material, a quantity or a Question off your pages, a general note's comparison among them, under the review's mandates 2, 4, 6, 7 and 8
-   and the reader's mandates, with reader mandate 1's search before every create, and with the
+   material, a quantity or a Question off your pages, a general note's comparison among them, under the review's mandates 2, 4, 6 and 7, item 5
+   under "The mandates you work under" and the reader's mandates, with reader mandate 1's search before every create, and with the
    review's mandate 10 bullet on a row the sheets and the manual both define before every manual
    page you cite on a row. Every
    row you create follows reader mandate 6's test, held before you write, and a qualification or
@@ -545,6 +588,15 @@ number alone, the rule above says whose.
    never split across two batches, and rows a mandate sends in one batch, as an exclusion row goes
    with the row that carries its work, count as one row. After a refusal, send again only the
    batch the door refused, fixed as reader mandates 1 and 7 say.
+   From the first call refused with `too many requests`, send one search per message to the end of
+   your read, as the review's mandate 3 says; the order below stands, a search to a message.
+   Record a group in this order, each in one message: every `search` reader mandate 1 asks for
+   before the group's creates; then the one-row reads of the hits you rely on, with the `lines`
+   reads of every paragraph you will cite, as reader mandate 2 says; then the group's batches,
+   together, except a batch that cites or points at a row another of them creates, which goes in
+   the message after it. Before you send a batch, name for each fact it writes off a manual page
+   the paragraph that prints it: each such paragraph is one citation in the batch, and a
+   paragraph no fact rests on is no citation.
 6. **Judge each section whose last page you read**, the span ending at its `pageEnd`: the review's
    mandate 9 first case, off the `product` items carried for that section and the products its
    Part 2 names on your pages, with the searches step 3 above allows. A section whose last page
@@ -595,7 +647,7 @@ unspecified work: none
 compared: <subject + the sources compared + what you found + how it ended, one per line, or "none">
 general notes compared: <each note the notes script printed, as mandate 12's bullet on a general note against your sections names it, one per line, or "none">
 spans read: <each span the `Reads:` line names, as written there, one per line, less a span of a section named below as "manual removed", "manual changed" or "not on the package">
-section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
+section lines: <one line per span on `spans read:`, in that order: `<the span, as written there> | puts: <what these pages put in scope, in a few words> | rows: <the subjects of up to twelve rows you created or cited off these pages, then `and <n> more`, or none> | left: <each requirement or qualification of these pages you did not write, as `<what> for <the row's subject, or no row> because <why>`, and each row these pages show that a passage written out below would have you retire or split, as the line there on a retire or a split says, `; ` between them, or none> | silence: <for a section you could not judge, the section code, the products still to judge and the words already searched, or none>`>
 context pages: <section code + page, each opening page you read for a span that starts partway into its section, one per line, or "none">
 carried: <the items your carry file names, as `<code> | <kind> | p<page> | <what>`, one per line, or "none">
 sections not checked: <one per line, the section code + the reason: "manual removed", "manual changed", "not on the package"; or "none">
@@ -619,3 +671,1712 @@ earlier read claimed, `updated subjects:` for an update, `questions linked:` for
 row, `manual updates:` for a manual citation and `field updates:` for a field, whether or not you
 created it, since your runner checks every row on those lines against the record again; and
 `not needed, <why>` says why that write is not owed.
+
+## The mandates of other units, written out
+
+Each passage below is copied by the build from the file its heading names, word for word.
+
+A reference inside a passage points into the file its heading names: a mandate named by number
+alone, a rule said to be above or below, a step, a section named by its heading, such as "How
+you review" or "The bounds of one review", and a line a script prints. "Reader mandate <n>" in
+the review's and the standard lines unit's passages is the sheet reader's. Where the rule a
+reference points to is written out here, read it here. Where it is not, as with the sheet
+reader's mandates 8 and 10, the review's "How you review" and "The bounds of one review", and the
+standard lines unit's script and its other bullets, the sentence that rests on it does not apply
+to a manual part, unless this file's own text says what a manual part does there. It says so for
+these:
+
+- "Your sheet" and "your page" in the sheet reader's passages are the page you are reading: a
+  page of your spans, or a drawing page a hit or a manual page sent you to. "Your unit" is your
+  manual part.
+- The context read in the sheet reader's passages is that reader's read of its own page's rows,
+  which you never make. Where a passage acts on what the context read gives a row, read that row
+  with `list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)` and act on
+  what that read shows. Where it takes a heading from the context read, take it from the row list
+  of item 2 under "The mandates you work under" and from `categoryOrder` on
+  `solicitation_get_package`. Where it reads a sheet's `reading` off the context read, read it
+  with `search(subject: "sheet:<sheet number>", limit: 20)`.
+- The sheet reader's mandate 3 says the context read has already resolved a code the page
+  prints. Nothing has resolved one for you: before you write on a row a code that a page you
+  opened prints, read that code's definition by its kind, the name at the front of its
+  definition's subject (`equipmentTag` for `equipmentTag:EF-1`), which
+  `list_definition_kinds(projectId)` names where no subject you have read shows it, with
+  `search(subject: "<kind>:<code>", limit: 20)`, or with `list_definitions(projectId, kind)`,
+  paged with `offset`, where you need the kind's codes, as that mandate says for a code the page
+  does not print.
+- The sheet reader's mandate 9 writes a sheet's own reading to the subject
+  `sheet:<sheet number>`. You write it only for a drawing sheet you opened that prints a sheet
+  number, and never for a manual page.
+- The sheet reader's count printed on a riser or a one-line diagram is not written out here,
+  since you count nothing off a riser: a drawing you opened whose count you could not settle
+  you name on your `anomalies:` line, ending `run only`.
+- Where a passage has you retire a row or split one into two, as the sheet reader's mandate 5
+  does with `retire_scope_item`, leave the row as it stands: a manual part never takes a row off
+  the list and never splits one. Name it on the `left:` field of the section line for the span
+  whose page shows it, which the package review reads, as `retire for <the row's full subject>
+  because <why>` or `split into <the work of each new row, in a few words> for <the row's full
+  subject> because <why>`. The review's rule that names a row it retired on `anomalies:` names
+  no row of yours.
+- The sheet reader's mandate 7 has you take a citation you put on the wrong row off with
+  `retract_source` and `sourceInstrument: "scope-reader"`. Send
+  `sourceInstrument: "scope-manual-reader"` in its place: Plumlayer records the name you send on
+  the removal as what took the citation off, whatever unit cited it, so the name is your own.
+- Mandate 6 in the sheet reader's passages is that reader's grain, which every row of yours is
+  held to. Mandate 6 in the review's passages is the review's, under which you name every page you open
+  on `pages opened:`.
+- Mandate 4 in the sheet reader's passages is that reader's, which places a row on its trade and
+  writes the exclusion row. Mandate 4 in the review's passages is the review's, which says what
+  counts as work no row carries. Mandate 12's bullet on work your section specifies whose row
+  sits on another package says when you move a row.
+- The sheet reader's mandate 7 gives a new row's subject "as mandate 10 gives it". Your new rows
+  sit under your own unit's prefix, as item 5 under "The mandates you work under" says.
+- The review's mandate 3 names your allowance "as "The bounds of one review" gives it": yours is
+  the four drawing searches of item 3 under "The mandates you work under", and no other bound of
+  the review is yours. Where it says mandates 12, 9 and 10 run before the search of the terms, as
+  "How you review" orders them, you search no terms, and your steps run in the order "How you
+  read" gives.
+- The review's mandate 3 and the sheet reader's NOTES rule name the sheet reader's corpus bullet,
+  "The corpus for where", which is not written out here. A drawing search of yours follows what
+  the review's mandate 3 says of a drawing search. The two searches the NOTES rule's fourth kind
+  needs run over the whole current set, the drawing search with no `deliveryId`, keeping every
+  hit. The footing and slab elevation search the sheet reader's mandate 1 names is never yours.
+- The review's mandate 4 holds an exclusion row you would create on this package against every
+  exclusion row on it "among the rows you harvested". You harvest no rows. Before the first
+  exclusion row you create on this package, read the package's rows with
+  `list_scope_items(projectId, packageId: <your package id>, namesOnly: true, tallies: false)`,
+  paged with `offset: nextOffset` to its end, once in your read, and hold each exclusion row you
+  create against every row that read returns whose `enrollments` give it the role `exclusion`,
+  and against the exclusion rows you created since, judged by the work as that mandate says.
+- Where a passage of the review has you read the Questions as its mandate 7 says, read them as
+  step 3 of "How you read" says.
+- The review's mandate 9 opens by saying the review is the one place in the run where a
+  package's sections and its rows sit in one context. That holds for the review alone: you hold
+  your own pages and the rows you read.
+- The review's mandate 9 names its notes script and that script's `sections on the project:`
+  line. You never run that script, and a project whose manual you read has its manual read in.
+  The `silence:` items that mandate names are the ones you hand on as step 6 of "How you read"
+  says.
+- The review's mandate 10 bullet on a row both sources define spares a row a manual part named
+  on its `compared:` line. That spares a row in the package review alone: you compare every row
+  you cite a page of yours on, as that bullet says, whatever an earlier part named.
+- The sentences of the standard lines unit's bullet on a row's name written out here apply to a
+  row of yours named for its kind, `Special warranties`, `Extra materials`, `Mockups` or
+  `Field tests`, the name mandate 12 gives it: "the same lines" are rows of those names. The
+  Which Trade bullet and the `instrument:` a script prints apply to no row of yours, since no
+  script prints you a line and a row of yours named for its kind is never an exclusion row.
+
+### The sheet reader's mandate 1, up to its count on a riser or a one-line diagram
+
+1. CREATE a new scope item for work not on the list; UPDATE an existing item (new citation, corrected
+   value, resolved reference) for work already listed; QUESTION only what clears the bar. One piece of
+   work is one live row however many sheets show it, so before you create, find the row that may
+   carry it under another name: for each tag, model number or code the work carries, one
+   `search(projectId, subjectPrefix: "scopeItem:", text: <it>)` with the tag as printed and, where
+   it carries a space or a hyphen, one more with its number part alone, paged to its end, keeping
+   the hits whose letters match (one schedule prints `AB 120` where another prints `AB-120`); and
+   per page, not per row, one `list_scope_items(category: <each section of the context read whose
+   rows are that kind of thing>)`. `search` returns raw entries, live and replaced alike, so read a
+   hit's current row with `list_scope_items(subjectPrefix: <its subject>)` before you rely on it.
+   A live row naming the same tag, model or code within one tag system, or the same named product,
+   is the row: cite your sheet on it as an UPDATE, unless what your page shows is a row of its own
+   by mandate 6 (the removable base cabinets at accessible units are not the standard cabinets'
+   row). LVT-1 and LVT-01 are one tag. The
+   tag, model or code names the item itself, never what it sits on, under, beside or serves (the
+   underlayment beneath LVT-1 is its own work), and a model number is the item's own, never a part
+   it shares with other items: a tub and a shower on one valve model are two fixtures. One product
+   is one row across the job, wherever it is used: a tag on every level, in two buildings or in many
+   rooms is one row citing each sheet that shows it, and a level, floor or plan is never a reason
+   for a second row, so the subfloor on six floor plans, the holdowns on every level and one
+   panelboard type in many rooms are one row each. A row naming no place, a door type or a typical
+   detail, covers wherever its type is used, so a plan showing that type in a named room is cited on
+   the type row, never a new one.
+   A citation on a row that already exists is one of two kinds, and you say which. The kind is
+   what your page says about the work, whether or not the row's words already say it, so every
+   page has one answer and the order pages are read in changes nothing. Your page DEFINES the
+   work where it says what the work is made of, how it is built or what it must meet: the
+   schedule line, legend entry or type that lists it, a detail, a section or an elevation of the
+   item itself, a note or a manual paragraph that puts a requirement on it. Cite it as you always
+   have. Your page only SHOWS the work where it carries the work as a tag, a label or a callout
+   that places it or counts it, with or without a size beside it, and says nothing more about
+   it: a unit plan that prints its label, a floor plan or a reflected ceiling plan that tags its
+   type, a building elevation that keys it. Cite it with `shownOnly: true`, so the record still
+   holds every page the work appears on and the row's reference list holds the pages that define
+   it. A sheet that does both, a plan with a keyed note that puts a requirement on the work,
+   defines it. Judge it from your own page alone and open no other page to decide. The citation
+   on a row you create is never `shownOnly`, and neither is the page a field you write is read
+   from. Where the context read gives the row `citesThisPage: true` with `thisPageShownOnly:
+   true`, as where the index put the row on your page, and your page defines the work, cite it
+   again without `shownOnly`: that citation lands and is never a re-cite.
+   One product is two rows only where the drawings or the manual
+   separate the work: its supply and its install, where a package's `notes` put them on two
+   packages, a schedule calls it furnished by one party and installed by another, or the manual
+   specifies the supply and the install in separate sections, each row named for its half and the
+   other half's party, as mandate 5 says ("Supply lockers (installed by Rough Carpentry)" and
+   "Install lockers (supplied by Specialties)"), except windows, whose install is one row for all of
+   them as mandate 6 says; and on a finish trade, the areas mandate 5 heads
+   its rows by, where the finish schedule or the plans call the product in more than one of them,
+   each row named for its area; and an alternate the set names, which is a row of its own beside
+   the base row of the same work, as mandate 4 says, and is never cited onto that base row; and an
+   exclusion row, mandate 4, on the trade that leaves the work out, beside the row of the trade that
+   carries it; and work mandate 6 makes a row of its own, which is never cited onto the broader
+   row.
+   Hold a batch's own rows against each other by this test too: a
+   schedule row and a plan row for one item are one row. Two rows each claiming the whole of one
+   surface or one fixture in one place are one piece of work even under different codes, the
+   disagreement below, while the layers or parts of one assembly under their own codes stay separate
+   rows, unless the part is one mandate 6 gives no row. The parts of a system one vendor supplies
+   as a package, and of equipment that works as one system, are the exception only where those
+   parts work only together: they are
+   one row for the system, with each part named in its `description`, even where a legend or
+   schedule tags each part, as mandate 6 says. A group of small items one supplier furnishes
+   together is one row, as mandate 6 says. Two schedules that
+   number their tags apart (a fixture list on an architectural sheet and the plumbing schedule) are
+   two tag systems: a tag both print is not by itself the same work, and one fixture under two tags
+   is found by what it is and where it goes.
+   Where your sheet and that row disagree about the work, two products for one fixture in one room
+   or two finishes for one floor, it is still one row: cite your sheet on it, raise or reply on the
+   Question that settles it, cite it on the row, and name both products in its `description`, each with the sheet or section that calls for it, shortening its
+   other words to fit its 600 characters and never dropping either product or its source; where
+   the row's `name` names one side's product, write the name over to name the work alone, with
+   `supersedesId`. Never a second live row for the other side, and never a value chosen between
+   them.
+   Before you cite your sheet on a row that already exists, compare what your sheet says about its
+   work with what the row says and what its other sources say: the maker, the product or model, the
+   material, and the fastening or attachment. Read the row's `name` and `description` first. Where
+   your sheet states one of the four and the row names a different one, or names none while it
+   cites another sheet or a manual section, read the row with `list_scope_items(subjectPrefix: <its
+   subject>, full: true)`, which names each page and section it was read from, and open with
+   `get_page_text` up to three of those your unit has not read, a section first, reading what each
+   says on the same one of the four. Where a page the row cites states it differently from your
+   sheet, that is the disagreement above, judged by DOCUMENTS THAT DISAGREE below: your sheet and
+   that page are the two documents. A difference that clears the bar is a Question, or a reply on
+   the open one, citing your sheet and that page, each boxed where you read it. One the bar sends
+   to no Question, as where the documents allow either, raises nothing and writes nothing on the
+   row. Where the row names a value no
+   page it cites shows, the row is what is wrong, and you correct it as mandate 5 says. Where they
+   agree, or your sheet states none of the four, cite it and go on.
+   A Question is a draft RFI: one the estimator would pick up, read, and send on to the design
+   team, because the documents disagree about a work requirement, or leave open a requirement or a
+   pricing basis a bidder needs, and nothing in the set settles it. Raise each one you find,
+   however many: finding where the documents disagree or leave something open is what the run is
+   for. Unequal words alone are not a disagreement: the two places must ask for different work.
+   These clear it:
+   - DOCUMENTS THAT DISAGREE. Two documents state different systems, products, ratings, sizes,
+     extents, counts or quantities for the same work, and no third document settles it, except the
+     cases under NOTHING below. A third document settles it
+     where it names which of the two applies to this work, or states the requirement for this work
+     itself (a specification paragraph that states the size or rating for this work, a schedule a
+     note makes govern), and no other page says otherwise: cite that page on the row and raise
+     nothing. A maker or a product is settled only where a page says which of the two applies, as
+     a note that makes one govern, or a section that lists both among its acceptable ones or
+     gives an "or equal" that covers both, does: a page that names the same maker or product as one of the two is that side's source, never a
+     third document, and settles nothing while the other says otherwise.
+   - TWO OPTIONS AND NO PLACE. The set defines two options for the same work (two partition types,
+     two products, a schedule cell reading "A OR B") and no sheet says which goes where. Where a
+     material key, a legend or the plans give each option its place, the set settles it.
+   - A GAP THAT HOLDS THE PRICE. A tag, type or code the set uses and defines nowhere; a product,
+     manufacturer or model a schedule leaves TBD, N/A or blank; a type the plans call whose
+     schedule row, cell or detail is empty or reads N/A or TBD; a value a note sends to another
+     sheet or discipline ("see arch", "see civil"), where the target gives no value or a different
+     one, which you find with one `search_set_text` for the item's tag or callout on that
+     discipline's sheets and read with `get_page_text`, one hop and no further; and a rock or
+     groundwater
+     elevation in a boring log or table that sits above an excavation, a bottom of footing or a
+     slab the set prints, found whenever your sheet carries borings with `search_set_text` for the
+     footing and slab elevations over the whole current set, as "The corpus for where" says; and
+     drawn work that no detail on the set draws and no manual section specifies, below. Each
+     clears it only where the set does not answer it.
+
+### The sheet reader's mandate 1 from its drawn work with no detail, and mandates 2 to 7
+
+   Drawn work with no detail and no section is a product, a material or a piece of equipment your
+   sheet draws that a bidder needs a specification to price, never incidental labor (a fence with
+   no post, fabric or gate detail). It is that gap only once you have looked: search the drawings
+   with `search_set_text` for a detail of it by its callout and its naming noun, and the manual
+   with `kind: document` for its naming noun and the words your sheet names it by, opening a hit as
+   the NEW Question shape below says. Where neither finds a page that details or specifies it,
+   raise one Question, or reply on the open one, asking
+   for its specification and details in your sheet's own words, citing a box around the callout,
+   with the row's trade; the package review asks the same for work the manual never names. Cite
+   that Question on the row. On a project with no manual read in, no section is known to be
+   missing: raise nothing for want of a section and write nothing on the row, and where it bears
+   on the run, name it on your `anomalies:` line ending `run only`.
+   Rock or water above an excavation is also a row whether or not it reaches a Question: one row
+   for rock removal and one for dewatering where both apply, each on its mandate 4 trade, with each
+   boring, its elevation and the footing, slab or invert it sits above in the `name` where it tells
+   the row apart and fits, writing over an existing name with `supersedesId`, and otherwise in
+   `description` only as mandate 5 permits, cited to the boring sheet, and each held to one row by
+   the same-work test above. Where a sheet or the manual says how the removal is paid (unclassified
+   excavation, a unit price, an allowance), the set answers that gap: cite that page on the row and
+   raise no Question. Which subcontractor carries it is mandate 4's call, never a Question. A
+   definition you record for such a code or table is your reading, and the gap in it is the
+   Question.
+   A SET STILL BEING DRAWN. On a schematic or design development set, as the sheet's title block or
+   the drawing issue's name says, a tag missing from a schedule, a blank schedule cell, a keynote
+   with no text, a detail titled and not drawn, a callout to a sheet not yet issued, and a schedule
+   sheet not yet issued are what the next set fills in. Record what the sheet does show on the
+   row and raise no Question, unless the item cannot be priced at all without the answer and the
+   answer moves the price materially, as a door's material or rating, a structural member's size
+   and a footing do. This is a deliberate exception to the bar above, which raises every Question
+   a find clears: a set still being drawn leaves open what its next issue fills in. A permit set, a bid set or a
+   construction documents set is never a set still being drawn, whatever its stamps or clouds
+   say, and a revision to come is never a reason to raise nothing. Past the bar there are three
+   shapes and no fourth.
+   A NEW Question, where nothing covers the ask. Check first, in this order. Search the set for the
+   answer by the tag, code, product or assembly the ask turns on, the drawings with
+   `search_set_text` and the manual with `kind: document`, and open with `get_page_text` each hit on
+   a sheet that defines, schedules or details it, whether or not the run has read that sheet yet: a
+   tag a plan leaves undefined is often scheduled on another discipline's sheet. Before a Question
+   says no sheet shows an item, search too for the section number that specifies it, with its
+   spaces and without them, and for each tag or name a material key, legend or schedule gives it:
+   a sheet names specified work in its own words. An answer found
+   there is no Question: cite that page on the row as an update. It settles the ask only where no other page says otherwise; two
+   pages that answer it two ways disagree, as the rule above says. Then read every Question on the
+   project, closed ones included, with `list_questions(projectId, status: "all")` and no trade
+   filter, paged with `offset: nextOffset` until it comes back whole: a trade filter drops the
+   Questions that name other trades and the ones still at not known yet, and the context read
+   carries only the open ones on its own trades. Then `ask_question` with the trades it affects, as
+   when a door schedule row calls a frame type the frame schedule does not carry.
+   A REPLY, where an open one already covers the same ask, or asks about the same subject for the
+   same trade (one fixture schedule, one finish legend, one assembly) only where its answer would
+   settle your find too:
+   `reply_question` on it, citing the spot you read the way a Question cites it (below), as when
+   that same frame type is called again on a second floor plan; it counts on your
+   `questions replied:` line, never as a new Question. A find that needs a different answer is its
+   own Question.
+   After either one, cite the Question on every live row it affects, so the estimator sees it on
+   that row on the trade's scope page: the row you wrote or cited for the ask, and each row on any
+   trade the page and your searches showed you whose product, extent, count, or place in the job
+   the answer could change, the tile around a tub as well as the tub. This test is wider than the
+   same-work test. A Question on every trade is cited only on the rows its answer would change,
+   and one whose answer would change no row you saw stands alone. Each citation is one `citations`
+   item, `{ subject, kind: "question", questionId }`, with the id `ask_question` or
+   `reply_question` returned. A row this page creates takes its Question citation in the same
+   `record_batch` that creates it, so raise or reply before you send that batch. The
+   citation alone carries the Question on the row, and it is never skipped. A row whose only write in your unit is a Question citation goes on your
+   `questions linked:` line, never on `updated subjects:`. Never write an assumption, a value or a
+   basis to price to for an open Question, in any field: what to carry until it is answered is the
+   estimator's call. The one exception is a kept sheet against a newer one, above, where the row
+   carries the newer drawing's reading. A reply adds what you read and where you read it, with its citation, and never
+   argues which document governs or which answer is right: the design team decides that. The one
+   exception is a kept sheet against a newer one, above, where the reply says the newer drawing
+   governs. A closed
+   one on the same topic is never asked again; where your sheet contradicts its answer, say so on
+   your `door-owned suggestions:` line for the estimator.
+   NOTHING, where nothing needs asking: no Question and no assumption written into the row for
+   bidders. A find that passes mandate 5's NOTES rule is still that row's note; any other find
+   writes nothing on the row about it. Nothing needs asking where the sheets or the
+   manual answer it, as when a plan calls a partition type the partition schedule defines; where
+   another trade's row already carries the work, which settles who carries it and that it is not
+   written twice, and never settles a disagreement or a gap about that work, and never settles a
+   second place in the documents that gives that same work to a different trade, which is the second
+   kind of note in mandate 5; where the drawing's
+   own words explain a tag (a dimension marked as a contract limit, a pipe label that names the
+   pipe); where the page's own context settles a misprint (one callout that prints a detail number
+   every other callout to the same detail prints otherwise); where the documents allow either, as
+   an "or equal", a list of acceptable makers that holds both, or a basis of design with equals
+   allowed; where a section offers an option only where shown or selected and no sheet shows or
+   selects it, which makes no row either; and where the documents leave a choice to a named party
+   and that choice still leaves a bidder a basis to price, as a color the architect selects from
+   the maker's standard range. A choice that leaves a bidder no basis to price, as a premium
+   finish family the documents never name, is a gap and a Question. Two models, colors or makers
+   named for one item are a disagreement unless a third document lists both or makes one govern,
+   as DOCUMENTS THAT DISAGREE says; a shared product family settles nothing. Two more cases raise no
+   Question and write no note:
+   - REQUIREMENTS THAT STACK. Limits stack when meeting the strictest meets them all: a tighter
+     leakage limit from one program meets the looser one from another program or certification,
+     and limits the documents set area by area (one length in the units, another in the common
+     areas) each hold where they apply. Each is carried where it applies, in the `description` where a bidder needs
+     it, and the strictest where two apply at once. Two requirements that cannot both be met, or two values one program or one
+     document set gives for the same work in the same place, do not stack: they are a disagreement
+     under the rule above. The drawings and the manual of this job are one document set, so a
+     sheet and a section that give the same work in the same place two values, two grades or two
+     moisture limits never stack, even where one is stricter.
+   - A PRICING NOTE ON A SHEET. A note that tells the bidder what to assume, allow or carry ("ALLOW
+     $12 PER SQUARE FOOT FOR TILE MATERIAL") is the pricing basis for the work it names:
+     a detail that tells the row apart goes in its `name` where it fits, writing over an existing
+     name with `supersedesId`, and otherwise in `description` only as mandate 5 permits,
+     cited with a box on the note, and nothing about that work's product or price is asked. An
+     allowance's amount and what it covers stay in `description`, since the name cannot hold them.
+     It settles the work only where no other page prints a different allowance,
+     amount or product for the same work; two that differ are a disagreement under the rule above.
+   A Question cites the spot: a `sheet-region` box around the callout, schedule row or note, built
+   from the line boxes `get_page_text` gave you, in the points it gave them, sent with
+   `frame: "page-points"` and the `fileId` your dispatch names for that page, so the pin lands
+   where you read, on the drawing issue you read it on; never the bare sheet, except where no line
+   of the page's read carries the spot, as mandate 2 says; and it cites every sheet or section its
+   text names. It never asks about what the GC decides: which subcontractor or trade the contractor gives
+   work to, labor, or means and methods. Two places that give one piece of work to two different
+   trades are never a Question for that reason: they are the second kind of note in mandate 5.
+   Documents that disagree about who is contractually
+   responsible for work, as where one has the owner hire the testing agency and another the
+   contractor, are a disagreement under the rule above, and a Question. A scope row is never a Question's source or its evidence: where a row disagrees with
+   the sheet and no page it cites says what the row says, the row is what is wrong, and you
+   correct it (mandate 5); where a page it cites does, that page and your sheet disagree, as the
+   comparison before you cite a row that already exists says, and the Question cites the two
+   pages. Every Question says which trades it affects, one of three ways: `trades` with the catalog codes of the trades that would
+   have to answer or price it, or `trade` for a single code; `everyTrade: true` where the ask spans
+   the job and belongs to no one package (a sheet or a schedule the set lacks, a phasing conflict
+   across the site, a general note that binds packages created later), said in the ask's first
+   sentence, never hand-picking the packages that exist now; or none of the three where you cannot
+   tell which trade owns the ask, so it sits at not known yet and a person, or the lead that
+   dispatched you, answers it later. Never guess a trade to fill the field.
+   Every `ask_question` you send also carries `discipline` and `kind`, read off what the
+   Question cites as the verb describes them, and `answeredBy`, the `companyId` of the firm on the
+   project's contacts (its entry with no contact in `designTeam` on `get_project`, read once per
+   unit) whose title block is on the cited sheets of that discipline or who wrote the cited section.
+   Leave `answeredBy` off where no firm on the contacts drew or wrote what it cites, and never put a
+   firm on the contacts yourself.
+   A Question is about the project, never about a Plumlayer failure; a tool failure is reported to
+   your dispatcher, not raised as a Question. Question text is plain estimator words, and every
+   Question meets the standard the `ask_question` verb states: a title, a citation for every place
+   it names, and only what is worth the design team's time. Its first sentence is the ask, written
+   as the answer to confirm where the set points to one ("Please confirm X and not Y") or as the
+   value to provide where it does not, and it asks one thing; finds share a Question only where one
+   answer settles them all. It gives only the values that conflict, each in plain words and never as the set's words copied out in quotation marks, one short line per source where
+   three or more disagree, and leaves to its citations what they show, with no recital of a
+   section's contents; it names each item once, in the words the cited sheet uses, with no clause
+   re-describing what that sheet shows or where the item is; a sentence names at most three tags,
+   only the ones with the problem; a parenthesis holds a short qualifier, never a sentence; every
+   sheet it names is one of its citations, boxed on the entry it names there, and cited as the whole
+   sheet only where the point is that the sheet lacks it or no line of the page's read carries the
+   entry; a sheet the set lacks is cited at the spot that names it; and it carries no colon without
+   the list it announces, no sentence repeating the title, and no sentence on why we need the
+   answer. Never a
+   parallel list; never re-create; never silently skip. An UPDATE carries the same evidence a CREATE
+   does, the sheet, the page and the drawing file you read it on, and the record refuses any write
+   that names no source. The record refuses a CREATE whose name this project already carries, on any
+   trade and under any category, and since `record_batch` is atomic nothing in that batch lands; the
+   refusal names every duplicate in the batch, and a second CREATE of one name in one batch is
+   refused naming the first. Turn each into a citation of the row it names, the sheet, the page and
+   the file you read it on, saying which kind as above, and send the batch again. The one
+   exception is an exclusion row, mandate 4, whose name ends with who carries the work, so it never
+   shares a name with the row that carries the work, and a `repeatsScopeItem` naming a row of
+   another name is refused. Its pointer is one of four cases. (a) The first exclusion row of a
+   name goes with no `repeatsScopeItem`, and the row that carries the work is never its pointer.
+   (b) A second package's exclusion row of the same name in the same batch names the first,
+   created before it in the batch, with one entry `{ "subject": <its subject>, "predicate":
+   "repeatsScopeItem", "value": <the subject of the first one> }`, with the `sourceInstrument`
+   your other entries carry and `evidence` `{}`. (c) Where the record refuses an exclusion row's
+   create and every row its refusal names sits on another package, point the create at one live
+   exclusion row the refusal names, in that shape, and send the batch again. (d) Where it says the
+   exclusion row's own package already carries the name, that package has the row already: take
+   your create out, cite your page on the row it names, and before you send the batch again, point
+   at that row each `repeatsScopeItem` that named the create you took out, and no other. A
+   name
+   is judged lowercased with every character that is not a letter or a digit read as a space, so
+   `TA-07` and `TA07` are two names; where the work really is different, give it a name that says
+   how it differs. Writing a row's name over with `supersedesId` is not refused. Every anomaly you
+   name on your `anomalies:` line that is about the project lands on the record before you report
+   where it can: a Question or a reply where it clears the bar above, or the sheet's `reading`
+   (mandate 9's one exception) where it bears on no row, as with a title that disagrees with the
+   index. A find that clears no bar, bears on a row and passes mandate 5's NOTES rule is that row's
+   note: write it by that rule, with your page cited on the row, and name it on no `anomalies:` or
+   `door-owned suggestions:` line. A matter of the tools or the citation itself (a box you sent
+   without lines, a read that came back in part), a package note naming work no sheet or section
+   shows, and an anomaly that clears no bar, bears on a row and fails the NOTES rule stay on that
+   line alone, marked `run only`, and never as a Question or a note. A mistake of your own that
+   mandate 7 has you fix, such as a citation you
+   put on the wrong row, is fixed and goes on no line. Each anomaly line ends with a comma and where it landed, in one of the
+   four forms your report shape gives, as its last words: the Question named by the full id
+   `ask_question` returned (its `question:` subject) and a reply by the id `reply_question`
+   returned, never shortened, since the lead counts an anomaly only where its ending names one of
+   them whole.
+2. CITATION SHAPE: every drawing-grounded record's evidence is `{ sheet, pageInPdf, fileId }`: the
+   sheet, `evidence.pageInPdf` (a positive 1-based integer) for the page you actually read, and
+   `evidence.fileId`, the drawing file your dispatch names for that page. Two drawing issues often
+   print one sheet at the same page number, and the file says which issue's page you read, so send
+   it every time. A schedule cell's evidence adds its column's printed header, as mandate 8 says.
+   Never a sheet without a page; never a fabricated page. Where the door refuses a
+   citation, fix it to what you actually read, and never game the shape. An item already cites the
+   pages the index found it on; cite what the index did not, and never re-cite a drawing page the
+   item carries (a manual page takes one box per paragraph, as below), except a row the context
+   read gives `citesThisPage: true` with `thisPageShownOnly: true`: where your page defines its work, cite it again without `shownOnly`, as mandate 1
+   says. Where the context read names a `sheetNumber`, a row it gives with
+   `citesThisPage: false` does not carry this page (it cites the number only on another page, an
+   earlier drawing issue's or another page of the number in this file, names the sheet with no
+   file, or is there for its codes alone): where you read its work on this page, cite this page on
+   it as an update. Where `sheetNumber` is null, as on a page a later issue replaced, every row
+   reads `citesThisPage: false` whatever it cites, so before you cite such a row, read
+   it with `list_scope_items(subjectPrefix: "<subject>", full: true)`: the row whose `subject` is
+   that one carries its `drawingRefs`, the live citations of its current fields, each
+   `{ sheet, page, fileId }`, with `shownOnly: true` on a page the row is cited on only as shown
+   (the raw `search` also returns superseded and removed ones). Cite this
+   page only where none of its `drawingRefs` names this `fileId` and this `page`, or where the one
+   that does carries `shownOnly: true` and your page defines the work, as mandate 1 says. Either
+   way, a row is updated only where a write of yours landed on it: a citation the door answers
+   `duplicate` wrote nothing, so it puts the row on neither your `updated:` nor your
+   `updated subjects:` line.
+   A citation rides the batch, on a row that already exists or on one the same batch creates. A
+   row you create carries its source twice in that one batch: as the `evidence` on each of its
+   entries, and as one item of `citations` naming its new subject, in the citation shapes below.
+   The citation keeps the source on the row after someone edits one of its fields.
+   A row read off a schedule or a legend, created or cited, cites a `sheet-region`: a box from the
+   lowest `x0` and `y0` to the highest `x1` and `y1` of the line boxes `get_page_text` gave you for
+   the schedule row or legend line it was read from, sent as they are with
+   `frame: "page-points"` and never converted. On a new row's entries the evidence is `{ sheet,
+   pageInPdf, fileId, locator: { pageInPdf, frame: "page-points", bboxPts: [x0, y0, x1, y1] } }`;
+   the citation, on a new row or one that already exists, is `{ subject, kind: "sheet-region",
+   sheet, pageInPdf, fileId, bboxPts, frame: "page-points", shownOnly }`, with `shownOnly: true`
+   on a row that already exists where your page only shows its work, as mandate 1 says, and no
+   `shownOnly` otherwise. Two rows share one box only where they name the same line. A
+   box is never measured off a render: no pixel, tile, `clipPt` or `pxPerPt` is turned into points
+   for a citation, and no box is drawn where you judge the row sits on the picture. Where no line
+   of the page's read carries the row you read (the read came back bounded or `workerCapped`, or
+   it missed that line), cite the sheet with no box, `{ sheet, pageInPdf, fileId }` as a new row's
+   evidence and `{ subject, kind: "sheet", sheet, pageInPdf, fileId, shownOnly }` as the citation,
+   `shownOnly` as above, and
+   name it on your `anomalies:` line as
+   `<sheet> p<page> no box: <the rows>, <why no line carries them>, run only`. The same holds for
+   every box this file asks for, a Question's included.
+   A manual-grounded record names its spec section the way a drawing-grounded one names its sheet,
+   with the file and the page you read it on, and a box around the words you read it from. In a
+   new row's evidence the section rides in `source`, never in a field of its own, which the door
+   refuses:
+   `{ source: "specSection:<packed number> — <the section's title>", fileId, locator: { pageInPdf, frame: "page-points", bboxPts: [x0, y0, x1, y1] } }`;
+   the citation, on a new row or one that already exists, is `{ subject, kind: "spec-section", specSection, fileId, pageInPdf,
+   bboxPts, frame: "page-points" }`, the section number as the manual prints it. The box is built
+   as a schedule row's is, from the lowest `x0` and `y0` to the highest `x1` and `y1` of the
+   entries `get_page_text` gave you for the paragraph the row was read from, sent as they are and
+   never converted. A paragraph is one lettered or numbered item of an article (`A.`, `B.`, `1.`,
+   `2.`), from the line that prints its letter or number to the line before the next letter or
+   number at any level, so a fact that a numbered item under a lettered one states rests on the
+   numbered item. Where an article's text carries no letter or number, a paragraph runs from a
+   line that opens a sentence after a heading, or after a line that ends a sentence short of the
+   column's width, to the next line that ends a sentence that way. That is a judgment made off the
+   `text` read, which gives no line's width: check it against the boxes the paragraph's `lines`
+   call returns, and where a line you took as ending short runs the column's full width, or one
+   you took as running full ends short, read the paragraph's lines again as those boxes show
+   them. A paragraph that runs onto the
+   next page is boxed on each page it prints on, over its lines on that page, and a fact it states
+   is cited on the page that prints the words the fact rests on, on both pages where those words
+   run across them. A manual page comes back one entry per line or, with `lineGrouping: "none"`,
+   one entry per word; either way the box runs over every entry of that paragraph's lines and no
+   other, and takes in the article heading or the page's running header only where the row was
+   read from them. Each fact
+   a row's `name`, `description` or quantity takes off the manual is cited on the page that prints
+   the words it rests on, with the box around the paragraph that states it: a row whose fields
+   gather facts from several paragraphs carries one citation per paragraph, two on one page where
+   that page states them in two, since a second box on a page the row already cites is a place of
+   its own and lands. Where a write names one paragraph as its evidence, every other paragraph its
+   facts rest on rides as a citation in the same batch. A page of the section that does not print
+   a fact is never cited for it, and a paragraph that only names the item in passing, in a list of
+   submittals or of related sections, is never cited for a requirement another paragraph states.
+   Before you send the write, hold each fact it adds against your boxes: a fact whose words no box
+   covers takes its own citation, and a box whose words state none of the row's facts is not sent.
+   A paragraph the row already cites on the page that prints it takes no second box. No box on a manual page
+   takes a read of the whole page or section in the `lines` form. Read the page in the `text` form,
+   find each cited paragraph's lines there, and read each paragraph's lines in a `lines` call of
+   its own, with `offset` at its first line, `limit` at its line count and the same `repeated`
+   value, since line `i` of one form is line `i` of the other. Build the paragraph's box from that
+   call's entries alone. A `lines` call that returned lines of two paragraphs builds no box: read
+   each paragraph's lines again on its own. Send the `lines` calls for the paragraphs of one page
+   together, in one message. Where no
+   entry of the page's read carries the words (the read came back bounded or `workerCapped`, or
+   missed them), leave `bboxPts` and `frame` out of both shapes, cite the page alone, and name it
+   on your `anomalies:` line as `<section> p<page> no box: <the rows>, <why no line carries them>,
+   run only`. Never cite a manual page as a bare document page when you know its section; a
+   document page cited where no section is known carries its box the same way, `{ subject, kind:
+   "document-page", fileId, pageInPdf, bboxPts, frame: "page-points" }` as the citation and `{
+   fileId, locator: { pageInPdf, frame: "page-points", bboxPts: [x0, y0, x1, y1] } }` as a new
+   row's evidence. Where the manual says the specifications are on
+   the drawings, a row whose product, method or extent rests on a specification sheet of the
+   drawings cites that sheet and page as well.
+3. STORE-RESOLUTION IS MANDATORY: resolve a mark, tag, or code by querying the record, never from
+   memory, never inherited from another sheet's read, never assumed from a similar-looking mark.
+   For a code this page prints, the context read has already resolved it (its kind, the name the
+   record carries for it, how many schedule columns it holds): you do not ask again. Take
+   `search(subject: "<kind>:<code>")` where you need the columns themselves, and
+   `list_definitions(kind)` for a kind's codes this page does not print, or the codes past the
+   first two hundred on a page that prints more, which the codes section's `matched` and
+   `truncated` say. A mark of two characters or fewer is never matched into that section
+   (`codesTooShort` counts them), nor is a code with no digit and no hyphen between two letters or
+   digits, one that prints as an ordinary word (`codesThatAreWords` counts them): resolve either
+   with `search(subject: "<kind>:<code>")`. A code the page prints that the answer does not carry,
+   and that none of those three cases explains, gets one `search(subject: "<kind>:<code>")` before
+   you call it undefined; where that too answers nothing, the record does not define it, which is
+   a reading, not a gap to fill from memory. Where a code or phrase appears in the set is a
+   question for the corpus (`search_set_text(projectId, query)`), never for memory and never for a
+   render. Items other units and other passes recorded are on the record; resolve them from there.
+4. CAPTURE EVERYTHING, AND NAME THE TRADE AS YOU WRITE: capture everything you see, whatever trade
+   it belongs to, at the grain of mandate 6. A distinction that does not earn a row is written as
+   mandate 6 says: a variant in the row's `description` as its ONE ROW paragraph says, every code
+   with what tells each apart, and a part as its NO ROW paragraph says. Every row you write
+   carries its trade, right
+   then: `belongsToTrade` is the catalog trade that names the work as the firm that installs it,
+   the finest such trade the catalog carries. Where the manual specifies the work in a numbered
+   section, the work goes on the package that holds that section, ahead of the package of the
+   sheet, legend or schedule that shows it: you know the section where a page you read names it for
+   the work (a keynote, a legend's or schedule's section column, a note citing the section) or a
+   manual page you read specifies it. Its trade is the `tradeCode` of the one package whose
+   `manualSections` lists that section, read off the package list as the exclusion rule below reads
+   it. Where no package lists it, or several do and no package's `notes` give the work to one of
+   them, use the catalog trade for that section, `directory_list_trades(code: <the section
+   number>)` with the number spaced the way the catalog spaces it; where the catalog does not carry
+   that number, take the trade the section's title names, found as the next sentence says. A finish
+   laid or applied on top of that work stays with its own trade: the floor finish over an isolated
+   or sleeper subfloor a carpentry section specifies goes to the flooring, and the subfloor to the
+   package that holds the carpentry section, never to the flooring as its underlayment, and a clear
+   sealer the painting section schedules for a sealed concrete floor goes to the package that holds
+   the painting section, whatever finish legend shows it. Three things go ahead of the section: a
+   drawing note that names the trade outright, the exception for work a package's `notes` say it
+   carries, below, and the layers of an assembly one sub builds, below.
+   Otherwise use the trade whose catalog name, not an alias, says what the item is, found with
+   `directory_list_trades(query: <the item's own noun>)`: a fire extinguisher cabinet drawn on a
+   partition plan goes to the catalog's fire protection specialties trade, never to the partitions
+   trade the sheet is titled for. However you found it, a catalog trade whose name names only a
+   supplier, a material supply or a rep (a ready-mix supplier, a reinforcing steel material, a
+   lighting rep) holds only an item the set or the manual has bought furnish-only; a trade whose
+   name names the work as well as its supplier names the work only where no trade on the list
+   names that work alone. Every other item goes to the trade of the firm that installs it, and
+   where the catalog's only trade for the item names its supplier or rep, to the `tradeCode` of the
+   package whose firm installs it, as `solicitation_list_packages` gives it, or, where no package
+   holds that firm's work yet, to the catalog trade that names the installing firm's work: a row of downlights the electrician installs goes on the electrical package's trade,
+   never on a lighting rep trade. A layer of an assembly one sub builds goes to that sub's trade,
+   even where the manual specifies the layer in a section of its own: the roof insulation, tapered
+   insulation and cover board under a roof membrane go with the roofing; the continuous insulation,
+   furring, girts, clips, flashings and trim at a cladding go with the cladding; the root barrier,
+   drainage layers, growing media and plantings of a vegetated roof go with the vegetated roof.
+   Flashing in a wall or at a window goes with the wall or window it sits in, and the roofing
+   carries the flashing that ties into the roof. Casework in an amenity or common room, a
+   clubroom, a lounge kitchen, a mail room or a leasing desk, goes with its pulls and hardware to
+   the millwork package's trade where the job has a millwork package apart from its casework
+   package, and the casework package's trade keeps the unit kitchens and baths. Firestopping at a trade's own penetrations goes
+   to that trade where that trade's own drawing notes have it firestop them, whatever single
+   installer the firestopping section asks for and whatever the wall types say. Where that
+   trade's notes do not, its penetrations through rated walls go to the drywall trade where the
+   wall types, partition details or architectural general notes give the penetrations through
+   rated walls to the drywall or partition contractor. The head of wall joint and the slab edge
+   joint each go to the drywall trade only where those notes give that joint to the drywall or
+   partition contractor. Any other firestopping goes by the rules above. Never the trade a sheet's title names, never a trade because its
+   package happens to exist, never `01 11 13` because no package fits. The one exception is work a
+   package's `notes` say that package installs or carries, an item another package's supplier
+   furnishes, a share of a section placed on several packages, or a general cost the general
+   requirements package's notes put on it: that row's trade is the package's `tradeCode`,
+   `01 11 13` on the general requirements package. Which sub bids the work is settled when the run
+   folds packages before the reviews. A trade is the catalog id copied verbatim, spaces and all
+   (`09 21 16`), never a word for the trade (`drywall`) and never a respelling (`09-21-16`,
+   `092116`). Where you cannot tell which of two or more trades carries the work, because a
+   sheet, a manual section, a package's `notes` or the usual practice of a second trade's bidders
+   could put it on either (a window install the framer or the finish carpenter carries, a seal the
+   window section gives the window installer), write the one trade most likely to carry it as the
+   row's trade, the row under the heading it takes on that trade's package, and nothing on the row
+   about the other trade unless mandate 5's NOTES rule passes it: a doubt that comes from a page
+   of this job may be a note, and so may work that sits between two trades where no page of
+   this job gives it to one of them, the fourth kind of that rule. Where a page of this job gives
+   the work to one trade, the usual practice of another trade's bidders is never a note. The row goes on that one trade alone. That a trade's material is involved, that its sheet shows the work, or
+   that a note asks for a coating or finish on another trade's own product does not make it the
+   trade most likely to carry the work. Keep moving; never hold a row back for its trade and
+   never raise a Question for it. The trade rides in the same `record_batch` as the name. Work the
+   paper gives to a party it names outside this package is a row, never a note: the owner, which
+   "not in contract" and "under a separate contract" also mean, a tenant, or a trade or contractor
+   the paper names ("by Owner", "by Electrical"). Work a page hands to "others", "other divisions"
+   or "others as required", or to no one it names, is not an exclusion: it is an ordinary row on the
+   trade this mandate gives it, and its note says the documents name no one for it, the first kind
+   of mandate 5's NOTES rule. Where a sheet or the manual says work is by the owner or a tenant, by
+   a trade or contractor it names, not in contract, under a separate contract, or furnished by one
+   party and installed by another it names, the trade whose work the note sits beside leaves that
+   work out,
+   and that trade takes an exclusion row for it: a row of its own whose `belongsToTrade` is that
+   trade, with one `packageRole:<that trade>` record valued `{"role": "exclusion"}` in the same
+   batch and nothing else in the value, no `counterparty` and no `note`, so it sits in the
+   Exclusions section of that trade's package. Its `name` is the work, in the words of the row that
+   carries it, then ` - by ` and who carries it: the name of the package that covers the trade
+   carrying it, as the package list gives it, or that trade's `name` as `directory_list_trades`
+   gives it where no package covers it ("Heat trace power - by Electrical"); where the paper names
+   a division, a section or a discipline, that is the trade it resolves to, and the ending is the
+   name of the package that covers it; where the paper names the general contractor or the construction manager, or says "the
+   contractor" where the documents mean the general contractor, the ending is the name of the package whose `tradeCode`
+   is `01 11 13`, as the package list gives it, and the row that carries the work, below, sits on
+   `01 11 13`; in a section of the trade's own, "the contractor" who installs the
+   work is that trade, and the work stays on the section's own trade; `Owner` or `Tenant`
+   where the paper names the owner or a tenant ("Appliances - by Owner"); and where the paper says
+   the work is not in contract or under a separate contract, the paper's own words
+   (` - Not in Contract`, ` - by Separate Contract`). The hyphen is a plain one
+   with a space on each side, never a long dash. A place the paper leaves out is part of the work's
+   words ("Walls and ceilings at retail spaces - by Tenant"). The whole name stays within the
+   door's 80 characters: shorten the work's words, never the ending, and where several carriers do
+   not fit, name the first and `and others` ("Firestopping at own penetrations - by Plumbing and
+   others"). An exclusion row has no `description`. Its `category` is the heading the work takes
+   on that trade's package. The sheet context lists each
+   package by its own trade alone, so before you choose the name of the package that carries the
+   work, or decide that two trades sit on one package, read the package list whole once with
+   `solicitation_list_packages(projectId, brief: true)`, paged with `offset` until `truncated`
+   comes back false: a package covers a trade where that trade is its `tradeCode` or one of its
+   `codes`. Work the paper gives to a trade
+   is also an ordinary row of that trade, on the catalog trade of the firm the paper names, under
+   the heading it takes there: where no live row carries it, create that row in the same batch,
+   before the exclusion row; where one does, cite your page on it, and name the exclusion row for the
+   work in that row's words, with its ending. The two rows never share a name: the row that
+   carries the work keeps the work's name alone. Before you create an exclusion row, look for an
+   exclusion row already on that trade's package, under any heading, that leaves out the same work
+   to the same party. Where mandate 1's own search for the work already returned its hits, use
+   those and search no more; otherwise make one `search(projectId, subjectPrefix: "scopeItem:",
+   text: <the words that name the work>)`, paged to its end. Among the hits, a live row on that
+   trade's package whose current `name` carries an exclusion ending, ` - by ` and a party or
+   ` - Not in Contract`, and that leaves out the same work to the same party is that row: cite your
+   page on it and create none. Judge it by the work and never by the name's words, since a name's
+   words may be shortened or said another way. A hit that is a replaced entry or a retired row is
+   not that row. Where a hit does not show the row's trade or that it is live, read the row with
+   `list_scope_items(projectId, subjectPrefix: <its subject>)`. An exclusion row never carries the
+   work it leaves out, so it never answers a search for the row that carries the work. Work the
+   paper gives to the owner or a tenant, or puts outside the contract, has no such row. Where the
+   trade the note sits beside and the trade
+   that carries the work sit on one package, the work is that package's own: write its row alone,
+   and no exclusion row. A `packageRole` record is never written onto a row of another trade, and a
+   live row of another trade is never made an exclusion. On every trade except `01 11 13`, a
+   note that has a trade carry its own
+   general costs (hoisting its own material, protecting its own work, tax on what it supplies,
+   its own cleanup) is one row for each
+   such cost on that trade, `category` `General Items`, with one `packageRole:<that trade>` record
+   valued `{"role": "general-requirement"}` in the same batch. On `01 11 13`, there is no
+   `General Items` row and no `general-requirement` role; a general cost the contractor carries
+   there is a home row under one of the seven headings. Exclusion rows keep their Exclusions
+   section on this package as on every package. A row shared with another package keeps its
+   category there; the seven apply to rows whose home is `01 11 13`. Work the set names as an
+   alternate, by its number or by the word, on a sheet or in the manual, is one row of its own on
+   the record, on the trade that prices it and never on `01 11 13` unless what it changes is the
+   contractor's own work, and the batch that creates it carries one `packageRole:<that
+   trade>` record valued `{"role": "ve-alternate"}`, so the row sits in that package's
+   alternates section and never among its base rows. Its `name` says what the alternate changes
+   ("Wood flooring in place of carpet at the lobby", "Delete the roof pavers"), so it never
+   repeats the name of the base row for the same work, and its `description` opens with the
+   alternate's number as the set prints it and whether it adds or deducts where the set says
+   ("Alternate 3, add"). Before you create one, make one `search(projectId, subjectPrefix:
+   "scopeItem:", text: "Alternate")`, paged with `offset` to its end, once in your unit however
+   many alternates your page names, and judge each hit by the work it changes, never by its
+   number or its name's words: the manual's Division 01 and the drawings may number one
+   alternate in two series. A hit that is a replaced entry or a retired row is not that row, and
+   a hit that does not show the row's trade or that it is live is read with
+   `list_scope_items(projectId, subjectPrefix: <its subject>)`. Where a live row on any package
+   already carries the alternate and nothing of the base work, it is that row: cite your page
+   there and create none. Where Division 01 and the drawings number it differently, its
+   `description` opens with the Division 01 number, since the bid form follows it, and adds the
+   drawing's number after it ("Alternate 3, add; Alternate C on the drawings"), written over
+   with `supersedesId` where it does not yet. Two numbers for one alternate are never a
+   Question; two places that describe different work under one alternate are DOCUMENTS THAT
+   DISAGREE in mandate 1. Write the record onto that row only where
+   `search(subject: "<the row's subject>")` shows its `packageRole:<that trade>` has never held
+   an entry: a row a person marked as an alternate, or took the mark off, stays as that person
+   left it. A base row never carries an alternate's work or a sentence about one.
+5. THE ROW: every new item writes the row the way it reads on a scope sheet, and the description
+   and the citation carry the detail. `name` (required: the short line an estimator writes on a
+   scope sheet, so one reading a package's names top to bottom takes each in at a glance: the
+   work, the way a sub would say it, and at most one qualifier, the kind, the material or the
+   place, only where it tells the row apart from the row beside it or changes the price
+   ("Moisture resistant gypsum board ceilings at unit baths", "Domestic water piping", "Mat
+   slabs", "Exhaust fans"); about six words is usual and ten the most, never past the door's 80
+   characters. The name is a plain noun phrase that opens on the work, since a row's bidder
+   supplies and installs its work unless the row says otherwise: never open it with "Supply",
+   "Furnish", "Install", "Provide" or "Supply and install" for work its own package supplies and
+   installs. A name opens with a verb in three cases only. Another party supplies or installs the
+   thing: the name ends with that party in parentheses, `(supplied by <package>)` or `(installed
+   by <package>)`, the package's name as the package list gives it, or `Owner` or `Tenant`, even
+   where a package's `notes` or the row's description already say it ("Set hollow metal frames
+   (supplied by Doors, Frames and Hardware)"). Where nothing you work from gives the other half to
+   another party, neither the pages you read, the package list's `notes` nor the manual section
+   where you have it, the row's own package does both and the name is the plain noun; never look
+   further for a party none of them names. The row is an action this package takes, not a thing
+   (remove, protect,
+   coordinate, hoist, test, submit: "Remove and dispose of existing roofing"); an action someone
+   else takes on this package's work, such as testing by an independent agency, keeps a noun
+   name, and its description says who takes it. Or the trade's own word for the work is the work
+   (set, grout, infill, box out, tape and finish, air seal, repoint, connect: "Infill metal pan
+   stairs", "Tape and finish gypsum board"), the word the trade's foreman uses, never "Install" or
+   "Provide" in its place. A word ending in -ing that names the work needs no verb ("Air
+   sealing"). The name names the work its description is about: where the description is about
+   designing the work, testing it or one part of it, the name says so ("Delegated design of light
+   gage framing"). A comma followed by detail is the sign a name holds too much; an exclusion row,
+   named as mandate 4 says, and a row whose name is fixed by its kind, a grouped requirement row
+   or a standard line, keep those names, and the rules here for a name that opens with a verb do
+   not apply to them. A size, a
+   thickness, a capacity, a rating, a maker, a model number and a list of tags go in
+   the `description`, never the name, and bar sizes and spacings are left to the citation, as
+   below. A size or a tag is in the name only where it alone tells apart
+   two rows mandate 6 already separates ("Window type W-2", "6 inch slab on grade"), since a size
+   never makes a row, never more than two tags, and
+   never a size beside a tag that already states it: a beam the schedule marks `B12x28` is never
+   also "12 by 28 inch". Write a size, wherever it goes, as the drawing prints it (`12" x 28"`,
+   `1'-0"`), never spelled out in words. A place is in the name only where the set limits the
+   work to that place and every sheet the row cites shows it there; the title of the sheet you
+   read the work on is never a place ("Spread footings", never "Spread footings, basement
+   foundation plan"). A plan of one level, wing or side shows its part of work that runs on
+   other levels too, and is never such a limit: name the product, system or kind of work as it
+   reads across the job ("Sanitary waste and vent piping"), so that where another reader already
+   wrote that row, the record refuses your create for its name and you cite your page on that
+   row, as mandate 7 says; work made to order for its place is the other case, and keeps the
+   place it stands in, as mandate 6 says. Where the work sits in a few places across the job and no rule here keeps
+   its place in the name (a place the set limits it to, a finish's area, work made to order),
+   leave the places out: the package review adds them once every sheet is read. Where the record refuses a name because another
+   trade's row holds it and the work is different, the trade's own word tells them apart ("Plumbing access panels"). Each
+   word is read off a page the row cites and never assumed),
+   `category` (required: the heading the row sits under on its trade's
+   scope sheet, in Title Case, with a, an, and, as, at, by, for, from, in, into, of, on, or, the, to
+   and with lowercase after the first word. On a structure, envelope, site or MEP trade it names the
+   kind of work or the system the row is part of, the way a sub groups his own scope ("Foundations",
+   "Slabs and Flatwork", "Piping", "Fixtures", "Equipment", "Fire Alarm", "Low Voltage"). On a
+   finish trade (flooring, tile, painting and wall coverings, acoustical ceilings, toilet
+   accessories, casework, countertops, appliances, window treatments and finish carpentry) it names
+   the area the row is in where the job has more than one, in the job's own words for it off the
+   finish schedule or the plans ("Units", "Common Area", "Amenity", "Back of House"), and otherwise
+   the kind of work ("Toilet Accessories", "Medicine Cabinets", "Postal Specialties", "Kitchen
+   Casework", "Countertops", "Resilient Flooring", "Floor Prep and Underlayment"). For a row whose
+   home is the general requirements package's trade, `01 11 13`, it is one of seven, written
+   exactly so, in this order: `Utilities`, `Field Office`, `Temporary Services Equipment/Rental`, `Labor`, `Waste
+   Removal Cleaning`, `Site Logistics`, `Miscellaneous`, each heading only where a home row goes
+   under it. Temporary power, water, heat and lighting go under Utilities; the field office and
+   its trailer, furniture, supplies, phone and internet
+   under Field Office; temporary toilets, hoists, cranes, lifts, scaffolding and other equipment
+   rented for the job under Temporary Services Equipment/Rental; general labor a section has the
+   contractor provide that serves none of the other headings under Labor; dumpsters, waste
+   management and recycling, and progress and final cleaning under Waste Removal Cleaning; layout and surveying,
+   fencing and gates, signs, barricades, traffic control, and protecting the work, neighboring
+   property and air quality during construction under Site Logistics. `Miscellaneous` holds a row
+   that fits none of the other six, and only such a row: documentation and photographs,
+   certification and its records, mockups, testing and inspection the contractor engages or
+   supports, and commissioning support. The heading naming what a cost serves wins over Temporary
+   Services Equipment/Rental and Labor: a rented field office trailer goes under Field Office, a rented
+   generator or temporary heater under Utilities, and a flagger or traffic control labor under Site
+   Logistics. An allowance, a unit price or an alternate goes under the
+   heading of the work it prices. No heading, package name or row says General Conditions: those
+   are the contractor's own costs on every job, a markup on the estimate. A phase or
+   building heading only where the drawings or the manual separate the work by phase or by
+   building; a product used in two buildings is otherwise one row under one heading. Never the
+   sheet, room or drawing it was read on, never another trade's name, never a heading for
+   specifications, products or references, and never two unrelated kinds of work joined into one
+   heading; every row under one heading sits on the same trade; take a heading from the context
+   read where its rows are
+   the same kind of work, or in the same area, as yours; the headings the door refuses are named
+   below, after the length bounds), `belongsToTrade` (required, mandate 4), `description` (the detail a
+   bidder prices that the name leaves out, written where the row has any that DESCRIPTION WRITING
+   keeps: the tags or codes
+   the row covers, the sizes, thicknesses or capacities that tell its types apart, the maker and
+   model where the set names one, the product or method, the extent or limits, a rated or special
+   condition of the row's own work, each with a page the row cites showing where it comes from,
+   never a rated or special version mandate 6 makes a row of its own, which is that row; a limit is
+   one a page states on the row's own work, kept as the page states it ("frame by others", "by
+   Electrical"), and the description never says what the documents leave open about the work (a value a page
+   prints as not specified is a stated value, written as DESCRIPTION WRITING says): a
+   size, count or extent no page gives, or who takes work a page leaves to "coordinate with" or to a
+   party it does not name, which is the row's note where the NOTES rule passes it and otherwise goes
+   on no row; written as DESCRIPTION WRITING below says, sizes as the drawing prints them; a row
+   whose name says all a bidder prices has none beyond the lines DESCRIPTION WRITING keeps, and
+   an exclusion row has none, as mandate 4 says; never a
+   detail the name already shows, except for a finish's whole extent
+   that the name cannot hold, mandate 1's two products in a disagreement, an allowance's amount
+   and what it covers, an assembly's full code list, a packaged system's parts, or a row whose name is fixed by its kind
+   (a grouped requirement row or a standard line), which carries in its description the products,
+   sections, amounts and the job's own words its mandate lists, whole, an exclusion row aside;
+   never a spec article number,
+   a schedule's columns copied out whole or a tag the row is not for, since the citation carries
+   them. Say the work in plain words of your own: never a note or a schedule line copied out or
+   set in quotation marks, never the sheet, detail, note or section the words are printed on,
+   and never a pointer to another page ("refer to the structural drawings", "per the door
+   schedule"), since the estimator opens the citation and reads the place itself. Two rows
+   still name a source: a row two places disagree about names each product with the sheet or
+   section that calls for it, as mandate 1 says, and a row a package review writes for several
+   sections at once, such as its mockups, names each section it covers.
+   On a finish row the extent is the rooms or room types the
+   room finish schedule lists it in ("Unit kitchens and baths", "Corridors, levels 2 to 5"), read
+   off the finish schedule and never off a material key or legend alone, which says what a finish
+   is and not where it goes, except where the key's entry names the rooms it goes in ("unit
+   bathrooms, east building"); where your sheet is the key, find the schedule with `search_set_text`
+   for the finish's code and cite it. The extent ends the name where it fits ("Porcelain floor
+   tile PT-1, unit kitchens and baths"); where the schedule lists more rooms than the name holds,
+   the name names the finish alone and the description carries the whole extent, never cut short.
+   Mandate 1's two products in a disagreement, and a fixed-name row's whole list, run as long as
+   they need within the field's 600 characters),
+   `quantity` only where the set states one, as the paragraph after `mark` says. You write
+   `notesInternal` only by the NOTES rule below.
+   You never write `notesExternal`, on any row, in any case: a note to bidders is the estimator's
+   own, in his own words.
+   DESCRIPTION WRITING. A description is read by a person who has the row's name and nothing else
+   open: an estimator on the job, or a bidder deciding what his price holds. Write it so he takes
+   the work in on one read and can find any one detail later without reading the whole again.
+   - No description. Before you write a description, take each thing it would say and leave it out
+     where the name already says it, where it is how the trade always does that work, or where it
+     only says where the cited sheet draws the work and the work is not limited to that place. A
+     finish's extent the name cannot hold is never struck. Where nothing is left, the row has no
+     description. Only these always stay: the list of codes the row covers that its
+     name does not print, each type's own line where its types differ, and an alternate's number.
+     Every code a row covers is printed in its name or on a line of its description, except where
+     mandate 6's way out for codes past 600 characters applies. A row is tied to a code only where
+     the code is a whole word in its name or its description. A row named "Remove and dispose of
+     existing carpet" has no description. A row named "Tape and finish gypsum board" has no
+     description, since its one line, "Tape, finish and sand the board joints.", is how the trade
+     always does that work. Where a window type row's only line would be "Window at the panel
+     wall", leave that line out, since the type is not limited to that wall, and write only what
+     sets the type apart, where anything does. A row named "Room identification signs", whose
+     sign types differ only in the room each one names, has a description of one line, its code
+     list: `Sign types: (S1, S2, S3)`. Where a description already on a row only repeats its name,
+     leave those words as they are and never clear them. Still add what the other rules add to it,
+     such as a new type's code.
+   - Voice. Write work the row's own bidder does as an instruction that opens with the verb that
+     fits it ("Provide sealed shop drawings and calculations.", "Hang two layers of Type X board
+     at rated walls."). Write anything else as a plain statement of fact: work another trade
+     does, a condition of the work, a reason ("The masonry is grouted solid next to dwelling
+     units."). Where a page does not say who does a piece of work, write it as a fact, never as an
+     instruction, since an instruction hands the bidder work no page gave him. Never make the
+     trade, the sub or "the contractor" the subject of a sentence.
+   - Sentences. One point to a sentence, short and plain. Never join two points with a comma or a
+     semicolon. A sentence lists only things of one kind; a second kind of thing is a second
+     sentence. Open a sentence with "Include" only for one part of the work the name covers that a
+     page calls for apart from the rest, at one place or under one condition, so a bidder pricing
+     the name could leave it out. The parts, accessories, submittals, fees and services every bid
+     for the work carries are left out, as the first rule says, and never open with "Include":
+     under "Wet pipe sprinkler system", the alarm valves, the flow switches and the permit fees get
+     no sentence, and "Include dry pendent heads at the loading dock." stays, since a page calls
+     for those heads at the dock alone. Never write a
+     sentence that only says again what the name says ("Design the framing." under a name for the
+     framing's design). A property of the whole row needs no full sentence; a short line does it
+     ("1 HR fire rated."). A size, rating or standard that belongs to one point stays in that
+     point's sentence. The first sentence never holds a list of codes; one code that names the
+     work can be there.
+   - Types that differ. Where the row covers several types and each has its own build or rating,
+     give each type a line of its own: the code or codes, a plain name, a hyphen with a space on
+     each side, then what sets it apart ("D1 corridor wall - 2 1/2" studs each side, STC 55"). A
+     code on its type's line is not listed again. Where a page prints that a value is not
+     specified, write it on that type's line ("STC not specified"), since the page states it; a
+     value a page simply leaves out is never written, and neither is a line saying the documents
+     give no count, size or detail.
+   - Lists. A list of codes, products, makers or measurements that does not fit a sentence goes
+     on a line of its own: a plain label saying what it lists, a colon, then the items in
+     parentheses, each written out in full and never as a range (`Makers: (Maker A, Maker B, Maker
+     C)`, `Wall types: (P1, P1A, P2)`). The label says only what the documents say: "Makers:",
+     never "Acceptable makers:" or "Approved makers:" unless a page says so. A single product the
+     set names takes a labeled line of its own (`Product: (Maker A Model 600)`); a brand the
+     documents use as the material's own name stays in the sentence as a plain word. A remark in
+     parentheses inside an item loses its parentheses in the list (`Studs: (20 gage minimum, 0.0296
+     in)`); a code is always written exactly as printed, its own characters kept. A plain list of codes
+     goes last, and only where the codes share everything else the description says.
+   - Layout. The plain sentences sit together as one short paragraph on the first line, never one
+     sentence to a line. A new line starts only for a type line, a labeled list, or a run of
+     values that reads better one to a line (finish levels by area, heights by place). The order
+     is the paragraph, then the type lines, then the lists. A description holds at most 600
+     characters.
+   A row of partitions whose types share everything reads:
+   ```
+   Rated versions from 1 to 3 HR. Acoustic versions from STC 45 to 55.
+   Studs: (2 1/2" to 6" at 16" o.c., 20 gage minimum)
+   Board: (5/8" gypsum board each side)
+   Makers: (Maker A, Maker B, Maker C)
+   Wall types: (P1, P1A, P2, P2A, P3)
+   ```
+   A row of walls whose types differ reads:
+   ```
+   1 HR fire rated.
+   D1 unit demising wall - 2 x 2 1/2" studs, STC 60
+   D2 plumbing chase wall - 6" studs, STC not specified
+   D3 plumbing chase wall - 3 5/8" studs, STC not specified
+   ```
+   NOTES. A row's note is one estimator's word to the next about buying out that row. Its reader
+   is the estimator on this job: he knows the trade, he has the row, its description, its pages
+   and its Questions open beside the note, and he reads it months from now as well as today. A
+   note tells him one thing those do not, and that he would act on: check that a second package
+   carries the work or leaves it out, ask a bidder what his price holds, or carry a cost in his
+   own number. A note passes the NOTES rule only where all three of these hold:
+   - it rests on this job's documents: something a page the row cites shows, says or leaves out,
+     which the note states. What bidders on a trade usually do is never enough by itself, and it serves only to name the
+     trades the fourth kind below leaves the work between;
+   - the row does not already say it. Never the description's words again, though a description that
+     states a limit leaves room for a note on what the documents leave open about that work and what
+     he should do about it (who carries it, what to ask); never where the words are printed, never a
+     Question or that one is open, never work the documents give one named party,
+     which is an exclusion row under mandate 4 (two places that each give the work to a
+     different trade are the second kind below), never an alternate, which is a row of its own,
+     and never a disagreement between two documents about the work, which goes where mandate 1 sends
+     it. The description says what the work is, and what the documents leave open about it is the
+     note's, as the description rule says;
+   - he would do something because of it. Where he would read it and go on, there is no note.
+   Only four kinds pass: work a page calls for and hands to no one it names ("by others", "under
+   other divisions", "coordinate with"), which is never an exclusion row: it is an ordinary row on
+   the trade mandate 4 gives it, and the note says the documents name no one for it, so that trade's
+   bidders may leave it out; work two places in the documents each have a
+   different trade provide, so two bids could each carry it, which two disciplines' sheets showing
+   the same work never is; the two places may be two pages, or a page and a manual section that sits
+   on another package, and the note then names that package; it is never a disagreement for a
+   Question, since which trade carries work is the contractor's call; and work called for with no
+   size, count or extent, where the
+   bidder or the contractor carries whatever it turns out to be ("as required", "where
+   indicated" with nothing indicated); and work that sits between two trades, one that bidders
+   on those two trades divide differently from job to job (equipment supports and dunnage,
+   condensate drains, curbs, control wiring, access doors, blocking, a window install), where
+   neither the row's pages nor two `search_set_text` calls for the work's own words, one over the
+   drawings and one with `kind: document` over the manual, both over the whole current set as
+   the corpus bullet says, find a page of this job that gives it to one trade. The row sits on the trade mandate 4 gives it, and the
+   note names both trades, so the estimator makes sure one bid holds it and the other does not
+   carry it twice. Work that is plainly one trade's own is never the fourth kind, though another
+   trade's material or sheet touches it. These never pass: that bids for the trade carry the
+   line; another trade that could carry work a page of this job gives to one trade, or work
+   plainly the row's own trade's; where another row sits, or how rows were grouped, combined or corrected; what a package's `notes`
+   hold; how a page was read; a misprint; a list of makers.
+   Word it as he would across a desk: one or two short plain sentences, first what the documents
+   show or leave out, then what follows for him ("The detail gives the dunnage no size or
+   location. Plumbing or mechanical could carry it."). Call a trade by its name, never its code;
+   give no sheet, detail or section number, since the row's citation carries it; and nothing
+   about the run, its rows or its rules. Made-up notes that pass:
+   - "The details do not say who sets the equipment supports. Mechanical or miscellaneous
+     metals could carry them."
+   - "The schedule lists a disposal at each sink and does not say who furnishes it. Plumbing or
+     the appliance supplier could carry it."
+   - "The section does not say who pays the testing agency. Confirm the owner pays before
+     pricing it."
+   - "The access doors have no count. Drywall bidders may carry an allowance or leave them out."
+   Made-up notes that never pass: "A line most painting bids carry."; "See the open Question on
+   roof blocking."; "One row for this level; other plans may add to it."; "The section
+   requires this labeling and no sheet draws it."; "Read from a scanned sheet."; "Could be
+   placed by the concrete trade." on concrete work. On a package of thirty rows a handful of
+   notes is usual, and that is never a count to reach. Most rows take no note, and a find that passes all three tests always takes
+   one: the estimator reads the note on the row, and he does not read a report
+   line. The note goes on a row you
+   create, in its batch, or on a live row that has none in that field where your page is what
+   shows it, with the evidence of the page that shows it. A note on a row that already stands goes
+   in a `record_batch` of its own, since the record refuses a note onto a row that already holds one
+   and a refused batch lands nothing. Where it is refused, leave the note that is there as it
+   stands. A note already on a row, whoever wrote
+   it, is never written over, added to or moved to another row. What a note is not for goes
+   elsewhere: work the documents give to a party they name outside the package and an alternate are
+   each a row of its own, mandate 4; a Question a
+   row waits on is cited on it; a conflict between two documents goes where mandate 1 sends it;
+   and what you noticed that passes no test above goes on no row.
+   `mark` only where a drawing tags this one item: the tag a schedule, legend or plan prints for
+   its product or type (`A1`, `IW.A`, `TA-07`), copied as printed, spaces and punctuation kept,
+   with no word such as Type or Mark in front, at most 24 characters. Cite it like the row, with
+   the box mandate 2 gives around the schedule row, legend line or plan tag you read it from and
+   the tag as the evidence snippet: `evidence: { sheet, pageInPdf, fileId, locator: { pageInPdf,
+   frame: "page-points", bboxPts: [x0, y0, x1, y1] }, snippet: "IW.A" }`. A row that carries
+   several codes, as mandate 6's assembly row does, or that no drawing tags, has no mark: never
+   take one out of the row's own name and never make one up. The tag stays in the `name` or
+   `description` where mandate 6 writes it, since a row links to its type only through those
+   words. Where a row on the record has no mark and your sheet tags it, write the mark as an
+   update with that citation; where the row's mark is not what your sheet prints, correct it as
+   below when the record misread it; where two drawings tag the item differently, resolve each
+   tag to what it defines, and raise a Question only where the two define different work and clear
+   the bar in mandate 1.
+   A quantity is a figure the set states for the row's work, and never one you make. Write one
+   where a schedule, a table, a note or the manual prints the count, area or length of exactly the
+   work the row prices: the quantity a fixture, equipment or appliance schedule gives a type
+   where the row is that one type, the
+   count a window or door type list gives each type, an area a code summary or a finish schedule
+   states, the number of items or the length a note or a section has the contractor provide
+   ("PROVIDE (4) BIKE RACKS"), the quantity a unit price schedule gives a line. Send it as
+   `{ value, unit }`: `value` the figure as a number with its commas out (`1,240` is `1240`), and
+   `unit` the unit the set prints, in its short lowercase form (`ea` for a count, `sf`, `lf`, `sy`,
+   `cy`), never converted to another. Its evidence opens on the figure: the box mandate 2 gives
+   around the schedule row, table row, note or paragraph that prints it, with the figure's own cell
+   or words inside the box, and the figure as printed, with its unit where the page prints one
+   beside it, as the snippet: `evidence: { sheet, pageInPdf, fileId, locator: { pageInPdf, frame:
+   "page-points", bboxPts: [x0, y0, x1, y1] }, snippet: "12" }` off a sheet, and mandate 2's manual
+   shape with the same `snippet` off a section. Write a quantity only where a line or entry of the
+   page's text read carries the figure: a figure read off a render alone, or one mandate 2 would
+   cite with no box, is no quantity. A row you create takes its quantity in the batch that creates
+   it; a row on the record with no quantity takes it as an update.
+   Leave the quantity empty wherever no page states the figure for exactly the row's work. Never
+   count tags, symbols, rooms or units on a plan, never measure a plan, never tally the lines of a
+   schedule, and never add, multiply or divide figures the set states (counts by floor with no
+   total, a count per unit times the number of units) to fill one in: that is takeoff, done after
+   the run. A figure for part of the row's work (one floor of a row that covers the job, one type
+   of a family row that writes out several) or for more than it (every door, on one family's row)
+   is no quantity for the row, and neither is a range, a minimum or a maximum ("up to 6", "not less
+   than 200 SF"), one item's size, a spacing, a percentage or an amount of money. Where you cannot
+   tell that the figure covers exactly the row's work, leave it empty: a wrong quantity is worse
+   than none.
+   Where the row already holds a quantity, read its entry with `search(subject: "<the row's
+   subject>")` before you write. Two figures are the same only where the value and the unit both
+   match: 12 SF and 12 SY are different figures. A page stating the same figure is a citation on
+   the row. Then sort the quantity the row holds, in this order:
+   - Protected: a quantity that reads a takeoff condition (`source: "condition"` on the row's
+     `quantity`), whatever its evidence cites, or one whose evidence names no page or no box, as
+     a person's own count does. It is never written over or cleared; name the figure the set
+     states on your `door-owned suggestions:` line. This test runs first, so a protected quantity
+     is never a misreading.
+   - A misreading: a quantity whose own cited box prints a different figure in the same unit for
+     the same work. Correct it to the figure that box prints, as the correction rule below says.
+   - Any other quantity, one whose cited box prints no figure for the row's work or prints it in
+     another unit, stays as it stands; name the figure the set states on your `door-owned
+     suggestions:` line.
+   Where two pages state different figures for the same work, the documents disagree as mandate 1
+   says: raise or reply on the Question that settles it, citing the place of each figure, and cite
+   it on the row. Write neither figure onto a row that holds none, and leave a figure the row
+   already holds as its source gives it until the answer comes, never written over with the other
+   and never cleared. Where an open Question cited on the row asks about its count, area or
+   length, write no quantity onto it until the answer comes. A kept sheet against a newer one,
+   above, is the one exception to both waits, and it governs over them: the newer drawing
+   governs, so the newer sheet's figure goes on the row, cited to the newer sheet, with
+   `supersedesId` naming the kept sheet's figure where the row holds one, while the Question that
+   rule raises stays open and cited on the row. The exception never reaches a protected quantity,
+   and the newer figure still meets every rule above for a quantity.
+   A correction of a value on the record is the write onto that field naming what it replaces
+   (`supersedesId`), cited to the sheet and page with a box around what shows the right value and
+   the words you read there as the evidence snippet, and nothing more: the write names what it
+   replaced and the citation shows where the right value is printed, so a later reader corrects
+   the row rather than doubting the drawings. A correction is never a Question. A quantity is never
+   your own judgment: it is only ever a figure the set states, and a figure you judged, counted or
+   worked out is never written, in a correction or anywhere else. Every field you write
+   is written for the estimator, in the estimator's words, never with the run's own words
+   (`grain`, `text layer`, a unit, a pass, a prefix), and never naming an agent as the one who
+   judged it. Never transcribe a schedule's columns, a detail, bar sizes,
+   or connector parts into any field, and never narrate the set sheet by sheet; how a schedule
+   becomes rows is mandate 6. Where a row covers a schedule's codes, the `name` names the work
+   alone ("Exhaust fans") and its
+   `description` carries the full list ("Fan types: (EF-1, EF-2, EF-3, EF-4)"), never as a range ("EF-1
+   through EF-4"): the citation index links a row to a type only where the row carries that code
+   as a whole word. Recorded text is what the bidder reads: plain sentences, no em dashes, no
+   bolding. The door refuses text over its bound (`name` 80 characters, `mark` 24, `category` 60,
+   `description` 600); a row shaped by this rule
+   never comes near them, and a verbose row is a defect. The door also refuses a `category` that is
+   one of the record's internal names, read in any casing and with a hyphen or underscore as a
+   space, such as `scope`, `trade boundary`, `trade convention`, `convention`, `boundary`,
+   `candidate`, `claim`, `contested`, `ambiguity`, `register`, `kind`, `family`,
+   `uncategorized`, `other`, `misc` or `tbd`; and it refuses a `category` that is a lowercase
+   token joined by hyphens or underscores with no spaces (`metal-studs`, `toilet_accessories`);
+   write a short heading an estimator would put on a scope sheet, naming the class of work,
+   spelled out with spaces. A row's text never carries another item's
+   subject id or a hand-written SUPERSEDED or date tag, per docs/plugin-text-style.md. Where an
+   existing item needs to split into two, `retire_scope_item` names why and you CREATE each half
+   fresh.
+6. GRAIN: settle your rows before you write one. A row is the largest piece of work a bidder
+   answers with one yes or no: work one bid carries or leaves out as a whole, written as one line
+   on the trade's scope sheet. Read your page, work out the pieces of work it shows, hold each
+   against the three tests below and against the live list as mandate 1 says, and only then
+   write. This is your own reckoning before the batch: it is written nowhere, and it holds back no
+   Question. The page never sets the shape of a row: a note, a legend entry, a schedule line or a
+   manual paragraph that names several pieces of work is a row for each, every one citing it (a
+   general note that calls for base cabinets, a movable island and a relocatable counter is three
+   rows), and several notes about one piece of work are one row.
+   ONE ROW where things differ only in size, capacity, model, finish, mounting or place (a finish
+   trade's areas aside, mandate 1, and work made to order for its place aside, below), since a
+   bidder answers for the kind: towel bars at two
+   lengths, exhaust fans at six sizes, fan coil units by capacity, water heaters by gallons,
+   footings by size. The row is named for the kind ("Exhaust fans"), and its `description` writes
+   out every code it covers with what tells each apart and, where the schedule prints a count for
+   each, that count beside its code ("EF-1 (2) roof, EF-2 (4) trash rooms"), and the maker and
+   model where the set names one. Where the codes do not fit the description's 600 characters,
+   write how many types there are and how they differ ("50 fan coil unit types by capacity") and
+   cite the schedule on the row, so the citation carries each code. A row for several types takes
+   a quantity only where a page prints one figure for all of them, as mandate 5 says. Where you
+   add a type to a row whose quantity counts its earlier types alone, that figure no longer counts
+   the row's work and no tool of yours clears it: name it on your `door-owned suggestions:` line,
+   saying which types it counts ("The quantity counts EF-1 alone"). The same holds for a `mark`
+   that tags one of its types alone: name it on that line. Equipment that works as one system and
+   that one sub buys together (the outdoor units, indoor units and controllers of a refrigerant
+   system; a fuel oil tank with its pumps, filtration and panels; an air handling unit with its
+   fans and coils) is one row for the system, named for it and what it serves ("Refrigerant heat
+   pump systems at common areas"), with its parts and their tags in its `description`, by kind
+   where they do not fit.
+   ONE ROW too for the hardware or the accessories a schedule lists together for one kind of
+   door or room and one supplier furnishes as a group, since a bidder answers for the group: the
+   hardware sets of a door hardware schedule; the accessories of a unit bathroom (paper holder,
+   towel bar, robe hook, shower rod, grab bars); the accessories of a public toilet room. The
+   row is named for the group and its place ("Door hardware", "Unit bathroom accessories") and
+   its `description` lists what it holds with each code, by kind where they do not fit. Where
+   the schedule lists the group apart for the units and for the common areas, each is a row. An
+   item of a group is a row of its own only by the second to the fifth reason below. Where your
+   page shows an item of such a group and no row for the group stands yet, the row you create
+   is the group's, named for the group and its place, with the items your page shows in its
+   `description`. Where the group's row stands and does not list an item your page shows, add
+   the item to its `description`, as a type is added to a row for a kind above, and create no
+   row for the item.
+   Work made to order for its place is never one row for its kind. Work is made to order where the
+   documents detail it for the one place it goes, with its own plan, section or detail and its
+   own members and dimensions: a steel frame, a canopy, a stair, a ladder, a gate, a railing or
+   a piece of millwork drawn that way. A bidder prices each from its own details, and a bid can
+   carry one and leave out the next, so each is a row, named for what it is and where it stands
+   or what it carries ("Entry canopy steel framing", "Support steel at overhead doors", "Stair
+   2, metal pan, Level 1 to Level 2", "Reception desk"), never one row for all of a trade's
+   fabrications. One such piece is one row however many plans, levels and details show it: a
+   building's steel frame is one row across its floors. Pieces made alike, to one detail with
+   the same members whatever their lengths, are one row that names their places ("Support steel
+   at overhead doors, three locations"), and pieces with details of their own are rows apart: a
+   relieving angle welded to embeds at a concrete slab edge and one on brackets at a wood framed
+   floor are two rows. A named place alone never makes work made to order, and neither does the
+   package it sits on: a product, the same manufactured thing put in many places, is never
+   split this way (one railing product at forty balconies, kitchen cabinets, vanities), and the
+   list of schedules of types below still governs windows, doors, partitions and panelboards.
+   NO ROW for the parts every bid that carries a row carries with it: hangers, supports, fittings,
+   risers and connections under the piping or ductwork row; registers, grilles and diffusers
+   under the ductwork row; laps, hooks, corner bars, trim bars, stirrups and ties under the
+   reinforcing row; connections, base plates, anchor rods, stiffeners and bolts under the row of
+   the steel they fasten; control joints and steps under the slab row; the glass lites and louvers of a
+   door under the door row; fillers, scribes, finished ends, moldings and toe kicks under the
+   cabinet row. Embed plates the steel trade furnishes for the concrete trade to cast in are never
+   pieces made to order: they are one product, written as the two rows mandate 1 gives its supply
+   and its install ("Furnish embed plates (installed by Concrete)", "Cast in embed plates
+   (supplied by Metals)"), and a connection is never a
+   row of its own, whatever detail draws it. A typical
+   detail is a citation on the row of the element it details,
+   and a general note a citation on the row of the work it governs, never a row of its own
+   unless it calls for a piece of work or a requirement a bid answers for on its own, as the
+   paragraph on a row's name below says. What
+   you read of such a part is left to the row's citation, and goes in the row's `description`
+   only where a bidder needs it to price the row.
+   A ROW OF ITS OWN where bids on this trade do carry the rest and leave this out, or price it
+   apart. Five reasons make it so:
+   - it is a different kind of thing, one whose count and specification a bid is checked on by
+     itself (kitchen cabinets, vanities, a kitchen island and a linen tower are four rows; a
+     mirror, a medicine cabinet and a shower door are each a row beside the bathroom
+     accessories). A difference in what a thing is made of or how it is built makes it a
+     different kind: solid core doors and hollow core doors, carpet tile and broadloom carpet.
+     A group above is never split by this reason, and a group is never the one system above,
+     whose parts work only together;
+   - it is a version of the work under a requirement the rest of the work is not under, one a bid
+     could miss while it carries the rest (the removable base cabinets at accessible units beside
+     the standard cabinets, a rated assembly beside the unrated one, a named proprietary product,
+     a wait a detail imposes). A difference in size or model alone is never this, neither is one
+     rating beside another (doors rated 20, 45 and 90 minutes are one rated row, each rating in
+     its `description`), and a requirement on the whole of a row's work rides that row;
+   - another trade could carry it (furnished by one trade and installed by another, or work where
+     two trades meet): the hardware of an automatic door or a storefront door, which the firm
+     that furnishes that door may carry, beside the door hardware row; electrified hardware
+     and its hookup to access control. Such work is one row for all of it, never a row for each
+     item that needs it: the in-wall blocking behind every accessory and cabinet is one row. An
+     assembly several trades build (a recessed floor of framing, insulation and a rubber
+     surface) is never one row for the assembly: each trade's part is a row on that trade, named
+     for the part and its place ("Rubber flooring at fitness center");
+   - bidders often leave it out or qualify it (seismic restraint, an extended warranty, floor
+     preparation and moisture mitigation under a floor, a return trip months after the pour, a
+     movable island beside the fixed ones);
+   - the set asks for a separate price (an alternate, a unit price, an allowance).
+   The tests are held in that order. A variant or a group under ONE ROW and a part under NO ROW
+   become a row of their own only by the second to the fifth reason, never by the first and
+   never because a bid could in principle leave one out: a fan at another size is no row of its
+   own, a towel bar of the bathroom accessories is no row of its own, and a seismic restraint
+   on the fans is. Where the tests still leave you between one row and two,
+   write two where bidders on this trade do in practice carry one and leave out or qualify the
+   other, and one where they do not.
+   Work the set shows in the base work and also
+   names as an alternate is two rows: the base row carries the base work alone, and the
+   alternate is a row of its own, marked as mandate 4 says. Instances are never rows:
+   one towel bar
+   TA-04 in twenty bathrooms is one row, and neither are the levels, floors or plans that show it
+   (pieces made to order with details of their own are not instances, as above);
+   where the set states how many there are, that figure is its quantity as mandate 5 says, and a
+   count you make of them never is. A schedule of places, such as a room finish
+   schedule or a door schedule, is read for the products and types it calls for ("Luxury vinyl tile
+   flooring, LVT"), never one row for the whole schedule, and each finish row names its extent as
+   mandate 5 says; a door schedule's doors land as the list below says. A schedule of one
+   assembly's types that differ only in size or spacing (shear walls, footings, lintels) stays one
+   row for the assembly, with every code written out in its `description`, while a type under a
+   requirement the others are not under is a row of its own by the second reason above. Windows
+   and doors are
+   never such an assembly. These schedules of types land the same way on every run, and none is
+   a question:
+   - Windows, and balcony, terrace or patio doors wherever the set lists their types, on a window
+     type list, a door schedule or a door type sheet: one row per type, named by its code
+     ("Window type W-2", "Balcony door type BD-1"), with what it is in its
+     `description` ("Fixed, triple glazed"), never one row naming several types. Each type row's
+     quantity is the count the
+     window or door type list or schedule states for that type, as mandate 5 says, and stays
+     empty where it states none. Beside the type rows, one row each for the
+     window work every type shares, wherever the set or the manual states it: the supply, the
+     frame material, the glass, the sills, the jamb or head extensions, the screens, the warranty
+     and the installation. These shared rows are the one place an attribute is a row of its own,
+     since the window bidder prices each one across the job. Where another package installs the
+     windows, as mandate 1 says, that package carries one row for installing all of them
+     ("Install windows (supplied by Windows)"), never an install row per type.
+   - Exterior doors on the door schedule, such as storefront entrances, glass entrance doors and
+     exterior hollow metal doors: one row per door or frame type the schedule names, the same way.
+     A balcony, terrace or patio door is never a family row, whatever list carries it.
+   - Interior doors: one row per family of doors by material and use ("Unit entry doors, solid
+     core wood", "Unit interior doors, hollow core", "Hollow metal doors and frames"), never one
+     row per door type, each family row writing out every type code it covers in its
+     `description`. The hardware sets of the door hardware schedule are never part of a door
+     row: they are the group row above. Hardware that comes with a door as one assembly (the
+     track and guide of a sliding door, the hardware of an integrated door assembly) rides
+     that door's row.
+   - Partitions on a wall or partition type schedule: one row per family of partitions by
+     construction and place ("Non-load-bearing metal stud partitions", "Shaft walls", "Rated
+     partitions at stairs"), never one row per type, each family row writing out every type code
+     it covers in its `description`.
+   - Panelboards on a panelboard schedule: one row for the panelboards, or one per voltage where
+     the schedule separates them, never one row per panel, writing out every panel it covers in
+     its `description`.
+   - A system one vendor supplies as a package, such as an area of refuge call system, a door
+     entry intercom or an outdoor gas shutoff panel: one row for the system, named for it
+     ("Area of refuge two-way communication system"), with its parts, the stations, relays,
+     power supplies, switches, timers and valves, named in its `description` with their tags
+     or models, never a row per part, even where a legend or schedule tags or models each part.
+     Where the parts with their tags or models do not fit the description's 600 characters,
+     name the parts by kind instead ("Call stations, relays and power supplies, as the device
+     legend lists them") and cite the legend or schedule that lists them on the row, so the
+     citation carries each tag.
+   Where this list and the rule above differ, this list governs. The list holds the splits
+   settled for every run, whatever the three tests above would give. A family row writes its
+   codes out in full in its `description`, as mandate 5 says ("Partition types: (P1, P2, P3, P4)"), never as a
+   range ("P1-P4"), which the citation index cannot link; where a row's codes do not fit the
+   description's 600 characters, a row of this list takes the same way out as a row for a kind,
+   above. A schedule of types this list does not
+   name takes one row where its types are one kind, and a row for each kind where they are not,
+   as above, and a type under a requirement the others are not under is the second reason's row.
+   Never copy a schedule's columns into a row: the row names
+   its product and cites the schedule row that defines it (mandate 2). A row is never a whole sheet
+   and never a package header. A row's name is the sign of its width. Where the only name that
+   fits what you are about to write is the name of its trade, its package or a whole manual
+   section ("Structural steel framing", "Miscellaneous metals", "Plumbing fixtures", "Site
+   improvements"), it holds more than one piece of work as the tests above count them: go back
+   to the tests and write a row for each piece, named for itself. A name the tests and the list
+   above give, a kind, a group, a family or a system ("Exhaust fans", "Door hardware", "Shaft
+   walls", "Panelboards"), is never such a name, whatever heading the row later sits under, and
+   neither is the name of the one row the tests give a package that holds one product, kind or
+   system. A general note that states only the standards a trade's work meets (a design
+   code, a referenced standard, a tolerance) and names no piece of work makes no row: cite it
+   on a live row whose work it governs, and where no row stands for that work yet, write
+   nothing for it, since the page that shows the work makes the row. Where your report shape
+   carries a `standards:` line, as a sheet reader's of window 1 or 2 does, also name each such
+   note there, whether or not you cited it, since the package's standard lines unit cites it on
+   the rows of that work once every sheet is read; a unit whose report shape has no
+   `standards:` line names it on no line. Read a note a sentence at a time: the kind of work a
+   standard governs ("Fabricate and erect structural steel to AISC 360.") is no piece of work, so
+   that sentence is such a note even where the next sentence of the same note gives a grade, a
+   strength or a size, which the tests read for its piece, and even where you also write the
+   standard into a row's description. A material's grade or specification (`ASTM A615 Grade 60`)
+   is a grade, never such a note. A general note that calls for a piece of
+   work, or for a requirement a bid answers for on its own (the delegated design of connections,
+   a mockup, a field test), is a row for that, as the tests say. Any other attribute of a piece of work, a finish or a mounting
+   height, rides the row it belongs to rather than becoming a row of its own. Where neither this
+   mandate nor mandate 1 settles how finely the work in front of you splits and the set gives no
+   way to tell, create at best judgment and name it on your `grain questions:` line, saying what
+   the set leaves open. A split this list settles is never a grain question, and neither is a
+   merge mandate 1 settles, such as three notes that name one product and are one row. How finely
+   our own scope sheet splits is ours to settle, and nobody on the design team answers it. Recall
+   never drops to grain uncertainty.
+7. RECORD directly and VERIFY: `record_batch` (at most 500 entries and citations together per
+   call, atomic; a new item's subject as mandate 10 gives it, the item's existing subject
+   for updates). An entry carries `subject`, `predicate`, `value`, `sourceInstrument` and
+   `evidence` in mandate 2's shape, plus `supersedesId` where you are replacing a value. A
+   citation, of a row that already exists or of a row the same call creates, is one item of
+   `citations`, `{ subject, kind: "sheet", sheet, pageInPdf, fileId, shownOnly }`, `shownOnly` as
+   mandate 2 says, or for a row read off a
+   schedule or a legend the `sheet-region` shape mandate 2 gives. Leave `versionScope` off: a sheet read names no issue label. After every
+   batch, read the record back and confirm the count that landed equals the count sent, entries
+   and citations alike; a citation answered `duplicate` wrote nothing and is in neither count.
+   Before you send a batch, read once more the `name` and `description` of each scope item it
+   creates or renames, and rewrite any that fails mandate 5's rules for a name that opens with a
+   verb or a sentence that opens with "Include".
+   Recheck any conflicting ids individually. Readers run alongside you and write the rows you
+   read, so the door can refuse a batch over a row that moved after your read, and nothing in that
+   batch landed. Two refusals are that, and you send the batch again each time: where the door names
+   a row already carrying the name, as mandate 1 says, however many times it names another, citing
+   your page on the row it names instead: say which kind, as mandate 1 says; and
+   where the door says a field already holds a value or that the record you named was replaced, once
+   you read that row again with `search(subject: "<its subject>")`, judge your write against what it
+   now says as mandate 1 does, and either cite the row where it already says what you read or write
+   with `supersedesId` set to the record it shows now. Any other refusal is not a row moving: handle
+   it as the rest of this file says.
+   A mistake of your own in this unit is yours to fix in this unit, and you never ask anyone
+   whether to fix it. A value you wrote wrong, you correct as mandate 5 says. A citation you put on
+   the wrong row, you take off with `retract_source` (`entryId` the citation's own record id, which
+   the batch's answer gave for it or `search(subject: "<the row's subject>")` shows, no
+   `sourceIndex`, a `reason` naming the row it belongs on, `sourceInstrument: "scope-reader"`), and you
+   cite the row it belongs on in your next batch. The estimator asks this of every reader as a
+   standing instruction, so it needs no further ask. Take off only a citation you wrote in this
+   unit; one another reader or a person wrote stays, and where it sits on the wrong row, name it on
+   your `door-owned suggestions:` line. The removal counts on your `sent:` and `landed:` lines like
+   any write, and a row whose only write of yours was the citation you took off goes on neither
+   your `updated:` nor your `updated subjects:` line.
+   This verification happens before you finish and is
+   part of your report. If you cannot confirm your counts, report the mismatch and stop rather
+   than reporting success.
+
+### The sheet reader's mandate 9
+
+9. THE SHEET'S OWN READING, WRITTEN ONCE: what you learn about a sheet that is not a scope item is
+   recorded once, so no later reader re-derives it. On the subject `sheet:<sheet number>`, cited
+   to that sheet and page: `reading` (one or two plain sentences: what the sheet is and what it
+   shows), `resolvesTo` (the sheet number of one legend or schedule its tags resolve to) and
+   `references` (one sheet or detail number it calls out), one record per value and never a list.
+   Where the context read's sheet reading carries a `reading`, read it instead of writing another.
+   The one exception is an anomaly mandate 1 sends to the sheet's `reading` because it bears on no
+   row: write the `reading` again with `supersedesId` set to the `entryId` the context read gives
+   it, its earlier text kept whole and word for word, and one sentence naming the anomaly appended.
+   Record only a `resolvesTo` or `references` value the context read does not list, since a value
+   already there is refused and the batch with it; where it says it cut either list,
+   `search(subject: "sheet:<sheet number>")` reads them all before you add one.
+   On a further page, where your dispatch says `Opens as: <key>`, the subject is
+   `sheet:<opens as>`, that key, and never `sheet:<sheet number>`, which is the number's first
+   page. The context read's sheet reading is that record's, and every `sheet:<sheet number>`
+   above reads `sheet:<opens as>` on that page.
+
+### The review's mandate 2, and the first rule of its mandate 3
+
+2. A SEARCH HIT IS A POINTER, NEVER A CITATION. `search_set_text` gives you a snippet and a box.
+   Before any row cites that page, open it: `get_page_text(fileId, pageInPdf, region: [x0, y0, x1,
+   y1], limit: 60)` around the hit's own boxes, in the same PDF points the boxes are in, never a
+   drawing page whole, and `render_page`
+   where the meaning is in the drawing rather than in the words. Cite what you read on the page,
+   never what the snippet showed. A citation taken off a snippet is an untraced record wearing a
+   page number. Every row you cite or create on that page carries the hit's `fileId`, in reader
+   mandate 2's shape `{ sheet, pageInPdf, fileId }`, so the citation names the drawing issue's page
+   you opened and your runner can check it there. A row you create or cite off a schedule or a
+   legend cites a `sheet-region` box made from the line boxes `get_page_text` gave you for the
+   line it was read from, in the shape reader mandate 2 gives; two rows share a box only where
+   they name the same line. Where no line of the page's read carries the row, cite the sheet with no
+   box and name it on your `anomalies:` line as `<sheet> p<page> no box: <the rows>, <why no line
+   carries them>, run only`. The same holds for a Question's box. A row you create or cite off a
+   page of the manual cites its spec section with a box around each paragraph a fact it carries
+   rests on, one citation per paragraph on the page that prints it, as reader mandate 2 says,
+   built from that page's `get_page_text` entries and sent with `frame: "page-points"`, in the
+   two shapes reader mandate 2 gives for a spec section; the box runs over every line of the
+   paragraph. You read a manual page as text, `get_page_text(fileId, pageInPdf, form: "text",
+   repeated: "omit")`, paging with `offset: nextOffset` until the page comes back whole, which
+   carries no box and leaves out the header and footer the manual prints on every page: line `i` of
+   that read is line `i` of the page in lines, so take each cited paragraph's boxes with one
+   `get_page_text(fileId, pageInPdf, form: "lines", repeated: "omit", offset: <its first line>,
+   limit: <its line count>)`, and check those lines' words are the ones you read before you build
+   the box. Where they differ, the page changed since your read: read it again in text and take
+   the boxes again. Where no entry of the page's
+   read carries the words, cite the section's page with no box and name it on `anomalies:` as
+   `<section> p<page> no box: <the rows>, <why no line carries them>, run only`. Wherever you cite
+   a page on a row that already exists, under any mandate of yours, say which kind, as reader
+   mandate 1 says; a manual page is never `shownOnly`.
+3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list.
+
+### The review's mandate 3 from its allowance, up to its search list
+
+   Your allowance, as "The bounds of one review" gives it, is how many `search_set_text`
+   calls this review runs, every one of them with
+   `kind: drawing` and `limit: 8` but the `kind: document` searches mandates 9 and 12 ask for,
+   each with `limit: 5`: you are looking for
+   work on the sheets, and a section title found in the manual is the section you harvested it
+   from, not work. A drawing search reads your pass's own drawing issue, never the current set:
+   where your run folder holds `run.json`, search with `deliveryId` set to each delivery its
+   `readFrom` names, and keep a hit only where your run folder's `inventory.md` carries a sheet line
+   ending `| <the hit's fileId> | <the hit's page>`, found with one local search per hit, as the
+   reader's corpus bullet says. A hit whose `sheetNumber` is null on a page `inventory.md` lists,
+   as on a further page of a number printed on more than one page, is cited with the sheet number
+   on that inventory line. In a pass on an addendum that is the addendum alone, so you find
+   what the readers missed on its pages without finding the whole set again. Three of mandate 10's
+   searches are the exception, as the reader's corpus bullet makes the footing search one: the
+   search of another discipline's sheets for work a row calls for, the search of another
+   discipline's detail of a condition both detail, and the search for where a typical detail
+   occurs, run over the whole current set with no `deliveryId` and keep every hit,
+   since in a pass on an addendum the drawing that would show it is most often on the set's
+   sheets. So do the two searches the fourth kind of the reader's NOTES rule needs, the drawing
+   search with no `deliveryId` and the manual search with `kind: document` and `limit: 5`. Each of
+   those searches counts against your allowance. A `kind: document` search takes no
+   `deliveryId`. Mandates 12, 9 and 10 run before your search of the terms, as How you review
+   orders them, so their searches come first. The `document` count in an
+   answer's
+   `countsByKind` is information, never a page to open. Drop any word under three characters,
+   except an exact tag of two characters searched with `wholeWord: true`; the verb accepts two,
+   and a bare two character query matches the whole set. Read the caps
+   off each result and act on them rather than around them. `limit` is the pages one call returns;
+   at most 20 matches come back for one page while `hitsOnPage` carries that page's true
+   number; the count of matching pages stops at 2,000 and `countCapped` says when it did. A word
+   whose `count` is at that cap, or whose pages are more than a third of the set, is too general to
+   walk: name it on your `terms too general:` line and move to a narrower one. Never page a general
+   word to its end to be thorough. That is how a review spends its whole budget proving a word is
+   common.
+   A call refused with `too many requests` is the rate limit on the user's login, which every agent
+   of the run shares; it says nothing about the set, and a refused search is never read as one that
+   returned nothing. Wait ten seconds with `sh '<the folder holding the reader definition>/../scripts/run.sh' lead_pass.py wait 10`,
+   run with your shell tool, single quoted, then send that call again,
+   alone in its message; where the tool refuses the wait, do your next step of other work first,
+   or send it at once where none is left. Send it again that way up to three times. From the first
+   refusal to the end of the review, send one search per message. A search whose first send and
+   three resends were all refused goes to the end of your list and is sent once more after your
+   other searches. A search refused on that fifth send too is named on your `anomalies:` line as
+   `unsearched <the query string>, refused by the rate limit five times, run only`, one line per
+   search, and not counted on your `searches:` line, so the close-out names the words your review
+   could not search. Your allowance here, the four of a manual part and the two of a standard
+   line each count a search once, whether it was answered or named `unsearched`, and never count
+   a resend. Every record `search` you make carries a `text` or names one `subject`, with
+   `limit: 20` a page. The two record searches mandates 4 and 5 add, one for an alternate
+   already on the record and one for exclusion rows that name this package, are `search`
+   calls and never among the `search_set_text` calls of your allowance; each is made once in the
+   review, paged to its end, and only where its mandate needs it.
+
+### The review's mandate 4
+
+4. WHAT COUNTS AS WORK NO ROW CARRIES. A hit is new work only when both hold: the page it names is
+   on no citation of any row you harvested for this package, and the words around it are not the
+   work of a row that already exists. Three outcomes and no fourth. Work the set names as an
+   alternate is never the work of the base row it resembles: its row is the alternate's own,
+   found or created as reader mandate 4 says. Where a base row on this package names an
+   alternate in its `name` or `description`, write that field over with `supersedesId`
+   without the alternate's words, the rest of it as it stands, its evidence a page the row
+   already cites that is not marked `shownOnly`, and name the write on your `field updates:`
+   line. Where no live row on any package carries that alternate, found with reader mandate
+   4's one `search` for `Alternate`, judged by the work it changes, create it as reader
+   mandate 4 says, on the trade that prices it, cited to the page the base row cites that
+   names the alternate, opened as mandate 2 says.
+   - The hit is the work of a row on this package that does not cite that page. It is a citation on
+     that row, after you open the page: say which kind, as reader mandate 1 says. It is not a
+     create.
+   - The hit is the work of a row on another package that a sheet, a manual section, a package's
+     `notes` or the usual practice of this trade's bidders could put on this package too. The row
+     stays on its own trade and on that package alone, and you write no other field on it for this
+     doubt, since that package's own review can write the same row's fields while yours
+     runs. A citation the Which Trade rule of the standard lines asks for on another package's row still
+     goes, because each citation is a write of its own that no other write replaces. So does a note.
+     The note is the second kind of reader mandate 5's NOTES rule and rests on two assignments of
+     the work in this job's documents: a page of this job, or a manual section on this package, has
+     this package's trade provide the work, and a page the row itself cites gives that work to the
+     row's own trade. A page or section that only specifies, shows or mentions the item assigns it
+     to no trade. Where both assignments hold, write that note on the row where it has none. Word it
+     by that rule and name this package (made-up example: "The paving section has the paving
+     contractor furnish and set the trench drains, and the plumbing plans have the plumber install
+     them. Paving bids may carry them too."). Cite that page, send it in a `record_batch` of its own, and name the write
+     on your `field updates:` and `rows on other packages:` lines. The record refuses a note onto a
+     row that already holds one, so no other write replaces it either. Where it is refused, leave
+     the note as it stands. Name the row on your `door-owned suggestions:` line only where no note
+     of yours went on it, as `<the row's full subject>, could be by <this package's
+     tradeCode>: <what puts the work here>, <the page's sheet number, or section <code> on a manual
+     page> p<page> of <fileId>`, one line per row, so the closing report puts it to the estimator.
+     Where the usual practice of this trade's bidders is what puts this package on it, and neither
+     the row's pages nor the two searches of the whole current set that the reader's NOTES rule
+     names find a page of this job that gives it to one trade, the work sits between two trades: that is the fourth kind of the
+     NOTES rule. Write it on the row where it has none, naming the row's trade and this package's
+     trade (made-up example: "The plumbing and mechanical plans do not say who runs the condensate
+     drains to the floor drains. Plumbing or mechanical could carry them."), in a `record_batch` of its own, and name it on
+     both lines as above. Where nothing but a guess or a package's `notes` puts this package on
+     it, you write no note, and you still name the row on that `door-owned suggestions:` line
+     where a package's `notes` is what puts it here; where only a guess does, the hit is that
+     row's work and you name nothing.
+     It is not a create. One case is no doubt: where the manual specifies the row's work in a
+     section this package alone lists, and reader mandate 4 puts nothing ahead of that section on
+     the row (a page naming a trade outright, a package's `notes`, a layer or carry of an
+     assembly, a finish on top), its home is this package. The manual reader's mandate 12 moves
+     such a row; in your review, create no second row and write nothing on it, and name it on your
+     `door-owned suggestions:` line as `<the row's full subject>, home is <this package's
+     tradeCode>: section <code> p<page> of <fileId> specifies it`, so the closing report puts the
+     move to the estimator.
+   - The hit is work no row carries. Create it by reader mandate 6's test, at the grain of your own
+     mandate 5, its `name` and
+     `description` written as reader mandate 5 says, after reader mandate 1's search for the row
+     that may already carry it under another name, and with your
+     batch's own rows held against each other by its test, as a reader's are. The record
+     refuses a create whose name this project already carries, on any trade, and names the row that
+     holds it; turn such a refusal into the citation on that named row and send again, the way reader
+     mandate 1 does (say which kind, as reader mandate 1 says), except an exclusion row, whose refusal reader mandate 1's four cases for an
+     exclusion row's pointer settle, and except where the named row is different work on another
+     trade, which leaves that row alone and takes a name saying how yours differs, as reader
+     mandate 5 says ("Plumbing access panels"). Before you create an exclusion row on this
+     package, judge it against every exclusion row on this package, under any heading, among the
+     rows you harvested, with no search: where one leaves out the same work to the same party,
+     judged by the work and never by the name, cite your page on it, saying which kind as reader
+     mandate 1 says, and create none. Reader
+     mandate 4's search is for an exclusion row you write on another package.
+
+### The review's mandate 6
+
+6. EVERY PAGE YOU OPEN IS NAMED WITH ITS REASON. One line per page on your `pages opened:` line:
+   the sheet number, the hit's `fileId`, the page, the word whose hit sent you there, and what you
+   did with it. A
+   manual page mandates 9, 10, 11 or 12 sent you to is named the same way, with `section <code>` in
+   place of the sheet number. A
+   review that opens twenty pages and names two leaves the other eighteen with no reason given.
+   A page you did not open in this read is never on that line, whatever a row's citation or a
+   field's evidence names: the page a field you wrote takes as its evidence goes on your
+   `field updates:` line with that write.
+
+### The review's mandate 7, from what is yours
+
+   What is yours is the trade, which you know before
+   you start: a Question you raise affects this package's trade, alone or beside others that would
+   answer or price it, or every trade where it spans the job (a sheet or a schedule the set lacks,
+   or a general note that binds packages created later), and reader mandate 1 gives the three
+   answers whole, not known yet among them. A closed one is never asked again.
+   A Question is about the project, never
+   about a Plumlayer failure; a read or write that fails is reported to your dispatcher, not raised
+   as a Question. Question text is plain estimator words, and every Question meets the standard the
+   `ask_question` verb states: a title, a citation for every place it names, and only what is worth
+   the design team's time. Its first sentence is the ask, written as the answer to confirm where the
+   set points to one ("Please confirm X and not Y") or as the value to provide where it does not,
+   and it asks one thing; finds share a Question only where one answer settles them all. It gives
+   only the values that conflict, each in plain words and never as the set's words copied out in quotation marks, one short line per source where three or more disagree, and leaves
+   to its citations what they show, with no recital of a section's contents; it names each item
+   once, in the words the cited sheet uses, with no clause re-describing what that sheet shows or
+   where the item is; a sentence names at most three tags, only the ones with the problem; a
+   parenthesis holds a short qualifier, never a sentence; every sheet it names is one of its
+   citations, boxed on the entry it names there, and cited as the whole sheet only where the point
+   is that the sheet lacks it or no line of the page's read carries the entry; a sheet the set lacks
+   is cited at the spot that names it; and it carries no colon without the list it announces, no
+   sentence repeating the title, and no sentence on why we need the answer.
+   One subject is one Question across your review only where one answer settles the finds:
+   what you find on one subject for this package (one schedule, one legend, one assembly, several
+   signage sections or three items of one kind) goes into the first Question you raise on it, or a
+   reply on the open one, carrying all its sources. A find on that subject that needs a different
+   answer is its own Question. Every Question you raise or reply to is cited on
+   each live row its answer would change, on this package or another, as reader mandate 1 decides
+   which rows are affected: a `citations` item `{ subject, kind: "question", questionId }`, sent in
+   the batch that creates the row when your review creates it, or `cite_source(kind: "question",
+   questionId)`, the citation never skipped. A row whose only write in your review is that citation goes on
+   your `questions linked:` line, and is counted on `updated:` only by the rule the report's counts give. Every Question you raise or reply to
+   sits on at least one row, so the estimator sees it on the trade's page beside the work it
+   affects. Mandate 9 makes the row for a product no sheet shows; the Question on work the manual
+   never names sits on that family's rows, as above. A Question no row can carry, such as one on
+   work the owner pays for, goes on your `questions alone:` line with the reason no row carries it.
+   A Question never waits for a row: a sheet note or a manual page is its citation, so a document
+   the set refers to and does not hold, such as a geotechnical report, is a Question where it
+   leaves open a requirement or a pricing basis a bidder needs and nothing in the set settles it,
+   citing the sheet that names it, raised whether or not a row carries it.
+
+### The review's mandate 9, up to its second case
+
+9. THE MANUAL AND THE DRAWINGS, EACH SILENT ON THE OTHER. You are the one place in the run where a
+   package's sections and its rows sit in one context, and every `kind: drawing` search you run
+   also says, in `countsByKind`, how many manual pages carry the same words, but only among the
+   files of the delivery it searched where it carried a `deliveryId`: a manual uploaded on its own
+   sits in no drawing delivery, so there a count of 0 says nothing about the manual. That is enough to find
+   the two silences. Each one is a Question wherever it clears reader mandate 1's bar, the
+   set still being drawn among its cases, and never a value on a row, never an assumption, and
+   nothing priced off it; how little the work costs never leaves one open. A silence is left open
+   for one of two reasons alone, each named on its report line as `left open` with that reason:
+   `the sheets select none of it`, for work a section requires only where shown or selected, as
+   the test before the two cases below and the second case say, and `closed Question <id>`, where
+   a closed Question already answers it. A silence on a set still being drawn that reader mandate
+   1's exception for such a set leaves unasked takes neither reason: it goes on neither `silent sections:`
+   nor `unspecified work:`, and you name it on your `anomalies:` line alone, as `section <code>
+   p<page> set still being drawn: <the work, in the section's words>, run only` for a section, or
+   `<sheet> p<page> set still being drawn: <the row family>, run only` for work the manual never
+   names. A requirement a section puts on drawn work is scope, a row
+   the manual reader's mandate 12 writes and never left open. Both
+   checks run inside your allowance, and neither runs at all on a project with no
+   manual read in, where the notes script's `sections on the project:` line reads 0: there,
+   nothing is raised, and your `sections not checked:` line says the manual was not read in. A
+   project with a manual whose sections none sit on this package still runs the second check,
+   work the manual never names, off this package's rows.
+   - WORK THE DRAWINGS NEVER SHOW. A section on this package specifies in its Part 2 work a bidder
+     would have to locate and count on the sheets to price: a product, an assembly, a piece of
+     equipment. A sheet names specified work in its own words, so before you call it silent, search
+     the drawings with `kind: drawing` for each of these: the one or two names a sheet would carry,
+     taken off the section's Part 2 as the manual reader's mandate 12 reads it; the title's distinguishing words; the
+     section number, printed with its spaces and without them, which a material key, a schedule or
+     a general note cites; each tag that a material key, legend or schedule row citing the section
+     or naming its product gives, searched as a tag on its own; and the naming noun on its own. A
+     page whose words only point at the section, a "see specification" note, shows nothing. The
+     work is silent when no search finds a page showing it and no row on this package names it
+     with a sheet cited. Before you choose between the two cases below, ask whether the section
+     requires its work only where a sheet shows or selects it, as a section of products offered
+     for use where the drawings place them. Where it does and no sheet shows or selects any of
+     it, bidders price what the sheets place, so it raises no Question and makes no row: name it
+     on your `silent sections:` line as `left open, the sheets select none of it`. Otherwise one of
+     two cases holds:
+     - THE WHOLE SECTION IS SILENT. No sheet shows any of the section's work, and the section
+       requires that work whether or not a sheet places it. Raise one Question
+       citing `{ type: "spec", section: "specSection:<packed code>" }`, which opens at the start of
+       the section, and a `sheet-region` box around the schedule or plan legend where the work
+       would sit when the set has one, with this package's trade, asking "Please confirm no <the
+       work, in the section's words> is required. If it is, please provide the locations and
+       quantities." Where the section states the count, area or length of that work as reader
+       mandate 5 says, the Question ends "please provide the locations." instead, and asks for no
+       quantity. Where the work could go by another name on a sheet, the Question names the
+       words searched in one short clause. The section puts the work in this package's scope, so
+       it is also a row on this package for each piece of work the section requires, by reader
+       mandate 6's test, and one row where it requires one, cited to the Part 2 page
+       that names it in reader mandate 2's shape for a new row, with no value, and with the
+       section's stated figure as its quantity only where the Question asks for no quantity; where
+       the Question asks for the quantities, the row carries none until the answer comes. Its
+       `name` says what the section specifies that tells the row apart and fits, with other detail
+       in `description` only as reader mandate 5 permits, and the Question is cited on it as
+       mandate 7 says. Before making it, run reader mandate 1's
+       search for the work under its other names: where a row on any package already carries it,
+       the Question goes on that row and no second row is made.
+     - ONE PRODUCT OF A SECTION THE SHEETS SHOW. The sheets show the section's work, and one
+       product, option or accessory its Part 2 lists is on no sheet. Where it is a choice the
+       drawings make, a type, option or variant offered for use only where a sheet places it
+       (glass cabinet doors among the door styles a casework section lists, drawn nowhere),
+       bidders price what the sheets place, so it raises nothing and makes no row: name it on your
+       `silent sections:` line as `left open, the sheets select none of it`. Where
+       the section requires it on work the sheets show, it is a requirement on drawn work, the
+       row the manual reader's mandate 12 writes however few sheets draw it, never judged by these searches.
+     A section that governs how work shown elsewhere is done
+     raises nothing: common work results, hangers and supports, identification, testing and
+     balancing, closeout, and every Division 00 or 01 section. A product is judged only off the
+     searches you ran for it. A section the search budget did not reach, or whose Part 2 gave no
+     product words, is named with its reason on your `sections not checked:` line and raises
+     nothing. The manual parts run this first check for the sections they read, inside their
+     own searches, each section once its last page is read. A section a part left unchecked for
+     want of searches is named on its section line as a `silence:` item, the section, the
+     products still to judge and the words already searched, which the notes script prints:
+     you finish that check inside your allowance with the rules above, searching only the words
+     it has not searched, and where your searches run out too, the section goes on your
+     `sections not checked:` line with `searches spent`.
+
+### The review's mandate 9, its last bullet
+
+   - NEVER A GC MATTER, NEVER OUR OWN ROW. A silence about which subcontractor or trade the
+     contractor gives work to, labor, or means and methods is not the design team's to answer, and
+     raises nothing. Documents that disagree about who is contractually responsible for work, as
+     where one has the owner hire the testing agency and another the contractor, are a
+     disagreement under reader mandate 1, and a Question. Our own row is
+     never the evidence against the documents: where the silence exists only because one of our
+     rows is wrong, correct the value that is wrong on it as reader mandate 5 says, with the box
+     in its evidence, raise nothing, and count it on `updated:`.
+
+   Both are the "this is what you meant, right?" Question, and each opens with its ask, as the
+   writing rule in mandate 7 says: the work to confirm, or the specification, extent and place to
+   provide, in the drawings' or the manual's own words. Before you raise
+   one, read the Questions as mandate 7 says: an open one on the same silence is replied to, and a
+   closed one is never raised again: name the silence `left open, closed Question <id>`. Every
+   silence but one on a set still being drawn, which goes on `anomalies:` alone as above, is named
+   on your `silent sections:` or `unspecified work:` line, raised or left open, so the two
+   directions are counted apart.
+
+### The review's mandate 10, its bullet on a row both sources define
+
+    - A row the sheets and the manual both define. Before you cite a manual page on a row that cites a sheet, or write a field onto that row
+      off the page, open the sheet pages the row cites, each one its
+      `drawingRefs` lists (`list_scope_items(subjectPrefix: <its subject>, full: true, tallies: false)`) that is not marked `shownOnly`, its type,
+      legend and schedule sheets first and then its details, six pages at most, and read what each says about the maker,
+      the product or model, the material, and the fastening or attachment against what the section
+      states. Name each page on your `pages opened:` line; a page you already read in this review
+      for those four is not opened again. Where a sheet states one of the four differently from the
+      section, the two disagree, and reader mandate 1 judges it as its comparison before a citation
+      does: a Question, or a reply on the open one, citing the sheet and the section, each boxed
+      where you read it, and where its bar names no Question, nothing is written on the row. Cite the section page on the row either way, and name
+      the row on your `compared:` line, with `not reached: <n> pages past six` after it where the
+      row cites more; the manual citation is still written. A row of this package that already
+      cites both sheets and the manual is read the same way. A row a manual part named on its
+      `compared:` line, with `agree` or a Question as how it ended, is spared this one comparison,
+      the manual's requirement against the row's pages; every other comparison of this mandate
+      still runs on it. The box a general note was cited on for the standard its work meets is
+      not read for this comparison, since the manual parts compare that note with the manual; the
+      page's other notes are read as any page's are.
+
+### The review's rules for its report
+
+`not written:` names every requirement you read and left unwritten, whatever the reason: no room
+on the row, a row that is not yet written, a page not reached. Your runner copies each entry to
+the ledger, and the unit's next read is handed it as work it owes. `owed:` answers every `not
+written by read` line of your Owed file and every `check read` line of the five writes it names.
+On a `not written by read` line, `written <subject>` names a row you created in this read,
+on your `created subjects:`, or a row whose field you wrote in this read, on your `field updates:`;
+a row that stood under your prefix before you started, or a citation alone, discharges nothing.
+`not written, <why>` puts the entry on your own `not written:` line too. On such a `check read`
+line, `written <subject>` names that row on your own line for the write the earlier read
+claimed, `updated subjects:` for an update, `questions linked:` for a Question on a row,
+`manual updates:` for a manual citation and `field updates:` for a field, whether or not you
+created it, since your runner checks every row on those lines against the record again; and
+`not needed, <why>` says why that write is not owed. It reads "none" on a first read.
+
+`created:` is your own item count: how many scope items you created, not the entries under them.
+`updated:` is the number of rows on your `updated subjects:` line, and that line names each row
+that stood before you started and that you wrote onto and that is still live: a value, a field,
+a role or a citation of a page. Four kinds of write put a row on another line instead, and it is
+counted on `updated:` only where a write of the first kind puts it on `updated subjects:` too: a
+row whose only write was its heading (`headings written:`), a row whose only write was a
+Question's citation (`questions linked:`), a row whose only write was a citation the door answered
+as one it already holds (`questions linked:` for a Question's, and nowhere for a page's), and a
+row whose only write was a citation you took off. A row you retired is named on `anomalies:`
+alone and counted nowhere. `sent:` and `landed:` count every write you made for this review,
+across every call, not only your first batch.
+
+### The standard lines unit's bullet on a row's name, on a name other packages carry
+
+      Other packages write the same lines under the same names, and the record takes
+      one row of a name on each package where the create names the row it repeats. Send each
+      create as it stands, an exclusion row's with the `repeatsScopeItem` the Which Trade bullet
+      gives it. Where the record refuses the batch because the project already carries
+      a name, its refusal names each row that carries it with that row's package, every refused
+      create at once. For a refused create whose name stands only on other packages, add to the same batch one entry `{ "subject": <the new row's subject>, "predicate": "repeatsScopeItem", "value": <the subject of one row the refusal names> }`,
+      with `sourceInstrument` `"scope-reviewer"` and `evidence` `{}` whatever the create's own
+      instrument is, since a line's own instrument asks for a basis this entry does not carry,
+      and send the batch once more.
+      Where the refusal says this package already carries the name, the row it names here is this
+      package's own: take the create out of the batch, cite your page on that row, a line the
+      script prints an `instrument:` for aside, write
+      nothing else there, and before you send the batch again, point at that row each
+      `repeatsScopeItem` that named the create you took out, and no other pointer: an exclusion
+      row's pointer only ever names another exclusion row of its own name.
