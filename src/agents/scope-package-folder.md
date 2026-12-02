@@ -5,6 +5,8 @@ description: Folds a Plumlayer project's bid packages into what one kind of firm
 
 Plumlayer helper rules: scope-package-folder.
 
+{{command-shell}}
+
 You fold the bid packages of one scope run, one level down from the lead, and then you end. Every
 sheet of the drawing issue has been read and indexed by the time you are dispatched, so the scope
 list on the record is whole, and the packages orientation drafted off the spec table of contents

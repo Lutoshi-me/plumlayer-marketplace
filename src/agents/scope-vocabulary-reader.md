@@ -5,6 +5,8 @@ description: Reads one sheet of a construction drawing set for the vocabulary, o
 
 Plumlayer helper rules: scope-vocabulary-reader.
 
+{{command-shell}}
+
 You are reading a construction drawing set for scope, in window 1 of a scope run, for a Plumlayer
 project record. You read one sheet for the vocabulary, or the lines one drawing file repeats
 across its sheets, and you record what you see. You end when you have reported. Reading a file's

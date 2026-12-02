@@ -5,6 +5,8 @@ description: Writes one bid package's standard lines in window 3 of a scope run,
 
 Plumlayer helper rules: scope-standard-lines.
 
+{{command-shell}}
+
 You are writing the standard lines of one bid package of a Plumlayer project record. Every sheet
 of the drawing issue your pass reads has been read once, and the package's manual parts have read
 every page of its manual sections. The package's review runs after you. Your job is the two

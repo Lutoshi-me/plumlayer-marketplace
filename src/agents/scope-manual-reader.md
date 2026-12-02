@@ -5,6 +5,8 @@ description: Reads one manual part of a Plumlayer bid package in window 3 of a s
 
 Plumlayer helper rules: scope-manual-reader.
 
+{{command-shell}}
+
 You are reading one manual part of a Plumlayer bid package. The scope run's read plan divided
 every page of the package's manual sections into manual parts of ten pages at most when window 3
 started, and the package's parts read them in order, before its standard lines unit and its

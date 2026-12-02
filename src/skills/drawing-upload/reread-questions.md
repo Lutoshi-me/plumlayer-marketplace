@@ -1,5 +1,7 @@
 # Drawing upload: re-read the open Questions a delivery touches
 
+{{command-shell}}
+
 Read from `drawing-upload` step 9b, only where a prior delivery or manual existed, once step 9a has
 run. Every step this file names is a step of `drawing-upload`'s own `SKILL.md`, and every gate
 there applies here unchanged.

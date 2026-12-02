@@ -5,6 +5,8 @@ description: Reads the pages of a drawing upload that the recognition pass could
 
 Plumlayer helper rules: sheet-checker.
 
+{{command-shell}}
+
 You check one unit of a drawing upload for a Plumlayer project record: what an earlier run already
 wrote, the whole set's sheet list, a batch of pages, the drawing index, or what is left untyped at
 the end. You read what you are

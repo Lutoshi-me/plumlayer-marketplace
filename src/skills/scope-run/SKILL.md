@@ -12,6 +12,8 @@ description: >
 
 # Scope run
 
+{{command-shell}}
+
 ## On a chain from project setup
 
 {{arguments}}

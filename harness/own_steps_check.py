@@ -345,6 +345,51 @@ _MUTATIONS = (
 )
 
 
+def _run_ps1_errors(plugin_path: Path, run_sh: str) -> list[str]:
+    """run.ps1, the launcher for an app whose shell is PowerShell, holds to run.sh: the same pinned
+    Python build and Windows fingerprint, every helper through _guard.py, no `_` or path program,
+    and plain ASCII, which Windows PowerShell reads in the computer's own code page."""
+    path = plugin_path / "scripts" / "run.ps1"
+    if not path.is_file():
+        return ["scripts/run.ps1 is missing"]
+    data = path.read_bytes()
+    errors: list[str] = []
+    if any(b > 0x7F for b in data):
+        errors.append("scripts/run.ps1 holds a character outside plain ASCII")
+    # The code alone: a block note and every line that is only a note are left out, so a check
+    # never passes on code that is there only as a note. A `#` inside a line is left alone, since
+    # the launcher's code holds none.
+    ps1 = re.sub(r"<#.*?#>", "", data.decode("ascii", errors="replace"), flags=re.S)
+    ps1 = "\n".join(line for line in ps1.split("\n") if not line.lstrip().startswith("#"))
+    if "#" in ps1:
+        errors.append("scripts/run.ps1 holds a note after code on a line, which these checks cannot read past")
+    pins = {
+        "RELEASE": re.search(r"^RELEASE=(\S+)$", run_sh, re.M),
+        "VERSION": re.search(r"^VERSION=(\S+)$", run_sh, re.M),
+        "SHA": re.search(r"x86_64-pc-windows-msvc\) sha=([0-9a-f]{64})", run_sh),
+    }
+    for key, m in pins.items():
+        if not m or f"${key} = '{m.group(1)}'" not in ps1:
+            errors.append(f"scripts/run.ps1 does not pin {key} as run.sh does for Windows")
+    if "(Join-Path $scriptsDir '_guard.py')) + $rest)" not in ps1:
+        errors.append("scripts/run.ps1 does not start helpers through _guard.py")
+    if "$program.StartsWith('_')" not in ps1 or "$program -match '[\\\\/]'" not in ps1:
+        errors.append("scripts/run.ps1 does not refuse a program name starting with _ or holding a path")
+    if "curl.exe" not in ps1 or "-q -fsSL" not in ps1 or "Get-FileHash -Algorithm SHA256" not in ps1 or \
+            not re.search(r"if \(\$hash -ne \$SHA\) \{\s*Stop-Plumlayer ", ps1):
+        errors.append("scripts/run.ps1 does not download with curl -q and refuse a download whose fingerprint differs")
+    # Windows PowerShell ends the script at a program's stderr line while errors stop it, before the
+    # plain sentence the agent acts on; each program call lets errors go first.
+    for call in ("& $curl ", "& $tar "):
+        at = ps1.find(call)
+        if at < 0 or ps1.rfind("$ErrorActionPreference = 'Continue'", 0, at) < ps1.rfind("$ErrorActionPreference = 'Stop'", 0, at):
+            errors.append(f"scripts/run.ps1 runs {call.strip()} while errors stop the script")
+    # Once for the console's input encoding while the program starts, once for the bytes written.
+    if ps1.count("New-Object System.Text.UTF8Encoding $false") < 2:
+        errors.append("scripts/run.ps1 does not hand piped lines on as UTF-8 with no byte order mark")
+    return errors
+
+
 def _guard_errors(plugin_path: Path) -> list[str]:
     errors: list[str] = []
     guard_path = plugin_path / "scripts" / "_guard.py"
@@ -902,6 +947,7 @@ def check_own_steps(plugin_path: Path, marketplace_root: Path, result_cls) -> ob
         errors.append("scripts/run.sh downloads Python with curl without -q first")
     if "| .* | _*)" not in run_sh:
         errors.append("scripts/run.sh does not refuse a program name starting with _")
+    errors.extend(_run_ps1_errors(plugin_path, run_sh))
 
     # Every file a skill or agent changes is changed through a Plumlayer helper or the file tools,
     # so no step asks the user about a command line in any mode.

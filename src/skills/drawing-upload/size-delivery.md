@@ -1,5 +1,7 @@
 # Drawing upload: size a new delivery before anything reads it
 
+{{command-shell}}
+
 Read from `drawing-upload` step 9a, wherever a prior delivery or manual existed. Every step this
 file names is a step of `drawing-upload`'s own `SKILL.md`, and every gate there applies here
 unchanged.

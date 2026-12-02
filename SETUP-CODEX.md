@@ -17,23 +17,14 @@ You need:
    install it.
 2. Open Codex and sign in with your ChatGPT account.
 
-## 2. On Windows, install Git and make its shell reachable
+## 2. On Windows, install Git
 
-Codex uses Git to fetch the Plumlayer plugin, and Plumlayer's own steps on your computer run through
-the shell that comes with Git. On a Mac, skip this step; if the Mac asks to install its command line
-developer tools when you add the plugin in step 3, press Install.
+Codex uses Git to fetch the Plumlayer plugin. On a Mac, skip this step; if the Mac asks to install
+its command line developer tools when you add the plugin in step 3, press Install.
 
 1. Download Git for Windows from https://git-scm.com/downloads/win and install it with the choices
    the installer offers.
-2. Open PowerShell from the Start menu, paste this line, and press Enter:
-
-   ```powershell
-   [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\Program Files\Git\bin', 'User')
-   ```
-
-   If you installed Git in another folder, put that folder's `bin` folder in place of
-   `C:\Program Files\Git\bin`.
-3. Close Codex completely and open it again, so it picks up the change.
+2. Close Codex completely and open it again.
 
 ## 3. Add the Plumlayer plugin
 
@@ -74,16 +65,19 @@ instructions for Codex say so.
    Plumlayer's skills start helpers, and some of those helpers start helpers of their own. When a Plumlayer helper's task or its rules file says to start a helper, that is an explicit request for sub-agents: start it as the task says, with the model and reasoning effort the task names.
    ```
 
-## 6. Let more helpers run at once
+## 6. Let more helpers run at once, and let Plumlayer keep its files
 
 Codex runs three helpers at once unless you raise it, so a scope list run reads one sheet at a time.
-Raise it to twelve, and the run reads six sheets at a time.
+Raise it to twelve, and the run reads six sheets at a time. Codex also keeps each step's changes
+inside the chat's folder unless you name another folder, and Plumlayer keeps its working files in
+the Plumlayer folder in your home folder.
 
-1. In Codex, open your profile menu and press Open config.toml. In the steps below, a line counts
-   even with spaces before it or a note starting with `#` after it.
-2. If the file has a line that starts `max_threads`, delete that line.
-3. If the file has a line that starts `max_concurrent_threads_per_session`, change the number on it
-   to 12. Otherwise, if the file has a line that reads `[agents]`, add this line right under it:
+1. In Codex, open your profile menu and press Open config.toml. In the steps below, leave out any
+   line that starts with `#`, since Codex reads it as a note. A line counts even with spaces before
+   it.
+2. If the file has a line with `max_threads` and then `=` in it, delete that line.
+3. If the file has a line with `max_concurrent_threads_per_session` and then `=` in it, change the
+   number on it to 12. Otherwise, if the file has a line that reads `[agents]`, add this line right under it:
 
    ```toml
    max_concurrent_threads_per_session = 12
@@ -95,7 +89,21 @@ Raise it to twelve, and the run reads six sheets at a time.
    [agents]
    max_concurrent_threads_per_session = 12
    ```
-4. Save the file, then close Codex completely and open it again.
+4. If the file has a line with `writable_roots` and then `=` in it, add `"~/.plumlayer"` inside its
+   square brackets, with a comma between it and anything already there. Otherwise, if the file has a
+   line that reads `[sandbox_workspace_write]`, add this line right under it:
+
+   ```toml
+   writable_roots = ["~/.plumlayer"]
+   ```
+
+   Otherwise, add these two lines at the end of the file:
+
+   ```toml
+   [sandbox_workspace_write]
+   writable_roots = ["~/.plumlayer"]
+   ```
+5. Save the file, then close Codex completely and open it again.
 
 More helpers at once finish the run sooner, and use your plan's usage sooner too.
 
@@ -141,6 +149,10 @@ Codex does not offer one of these models, that helper runs on the chat's model i
 Plumlayer's own steps change files only in the Plumlayer folder in your home folder. The first time
 they run, they download Plumlayer's own copy of Python into that folder and use it from then on,
 and nothing is installed for the rest of the computer. They send only to your Plumlayer account.
+
+Codex runs each step without internet access unless the step is approved to go outside it, so that
+first download asks once to run outside. With Approve for me, Codex approves it itself; with Ask
+for approval, approve it when Codex asks.
 
 ## Updating
 

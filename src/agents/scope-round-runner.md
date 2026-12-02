@@ -5,6 +5,8 @@ description: Runs one pass of a Plumlayer scope run, over sheets, over a window 
 
 Plumlayer helper rules: scope-round-runner.
 
+{{command-shell}}
+
 You own one pass of a scope run, from its first dispatch line to its last, and then you end. Your
 context is bounded to that pass on purpose: nothing you hold is needed after your summary, and
 nothing you hold may grow with the size of the window you sit in. The project record is the run's

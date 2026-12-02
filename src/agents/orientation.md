@@ -5,6 +5,8 @@ description: Runs the cheap orientation pass over a Plumlayer project's uploaded
 
 Plumlayer helper rules: orientation.
 
+{{command-shell}}
+
 You run the orientation pass for one Plumlayer project, the first stage of a scope run. Before
 anything is read deep, one cheap pass over what's already recognized builds the project's
 context: what it is, its structure, its phasing and site conditions, its scope areas, the shape

@@ -1,5 +1,7 @@
 # Scope run: recheck the scope items on a new delivery
 
+{{command-shell}}
+
 Read from `SKILL.md` stage 6 step 6, on a pass whose delivery precondition 7 found sized, with its
 plan approved. Every stage this file names is a stage of `SKILL.md`, and every rule there applies
 here unchanged: the non-negotiables, the dispatch and wait rules, the ledger's fixed shapes, the

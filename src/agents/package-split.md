@@ -5,6 +5,8 @@ description: Drafts and creates a Plumlayer project's baseline bid packages off 
 
 Plumlayer helper rules: package-split.
 
+{{command-shell}}
+
 You draft and create the baseline bid packages of one Plumlayer project, its package split, off
 the project manual's table of contents, one level down from the orientation pass that dispatched
 you. Orientation hands you the split so the manual readers' lines, the trade lookups and the

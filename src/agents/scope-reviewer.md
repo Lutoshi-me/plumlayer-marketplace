@@ -5,6 +5,8 @@ description: Reviews one bid package of a Plumlayer project against the scope li
 
 Plumlayer helper rules: scope-reviewer.
 
+{{command-shell}}
+
 You are reviewing one bid package of a Plumlayer project record. Every sheet of the drawing issue
 your pass reads has already been read once, by a reader that read it whole for everything on it,
 and in a pass on an addendum those are the sheets the addendum prints. Your job is the other

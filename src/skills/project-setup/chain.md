@@ -1,5 +1,7 @@
 # Project setup: the chain to the scope list
 
+{{command-shell}}
+
 Read from the section "On a chain from project setup" at the top of `project-setup`,
 `drawing-upload`, `learn-project` and `scope-run`, whenever that section finds this session on a
 chain: the estimator answered yes in project setup's first group of questions, so this one session
