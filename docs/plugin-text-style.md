@@ -890,8 +890,17 @@ invisible.
     word and before its first heading, the sentence "Each Plumlayer verb this file writes as a
     call, such as `search(...)`, is the tool on your tools list whose name ends in that verb: call
     it by that full name, never by the verb alone.", and writes the client's tool name prefix
-    nowhere in its body, since the same files ship to Codex, whose tool names differ. The list
-    grows as each agent file takes the sentence. This cannot judge the calls a running agent
+    nowhere in its source, since the same files ship to Codex, whose tool names differ. The list
+    grows as each agent file takes the sentence. A later run met 646 more, 530 of them calls with
+    empty arguments, each standing in for the call the agent made next, so every agent file also
+    carries, right after it, the sentence "Send a call only once you hold every argument it takes,
+    and send a call that needs another call's answer in a later message, once that answer is back.
+    Never send a call with empty arguments, or under a name your tools list does not hold, as a
+    stand-in for a call you will make later." At five lines, the manual part's package lookup,
+    sections read and page text read and the package lookup of the standard lines unit and of the
+    review, the source writes `{{tool:<verb>}}`, which Claude Code's package fills with the full
+    name and Codex's with the bare verb; the source holds no other use, and every full name in
+    Claude Code's package is one its tools line holds. This cannot judge the calls a running agent
     makes; those are counted from a run's transcript.
 49. The package split runs in its own agent, as a draft and a create. `agents/package-split.md`
     holds orientation's step 8 under that number, with the tools its steps call and no more and a
@@ -1069,3 +1078,30 @@ invisible.
     failed read through to its second read and the closing list over invented folders, each break
     refused. This cannot judge whether a carrier sits on the named package or carries the same
     work; that is checked by hand on the next measured run.
+62. The standard lines unit and the review send their first calls in their first message. A run's
+    manual part readers, standard lines units and reviews made 509 calls with empty arguments, each
+    standing in for the call the agent made next, where an instruction held a call back "before
+    your first record read" while step 1 named the package lookup first. Both units write `started`
+    as the first call of their first message once they hold their rules, and read their Owed file
+    before their first record write; the standard lines unit sends its pass brief, its package
+    lookup and the first step of each mandate read in that message, and holds only its first set
+    search and its first record write for the mandates; the review sends its pass brief, its
+    package lookup and, on a second review, the handoff script there, and makes no further record
+    call where the handoff leaves none. No agent file holds a call back "before your first record
+    read" or "before any record read". `first-message` pins each sentence in both packages, each
+    formed through that package's fills, and refuses four breaks. This cannot judge a running
+    unit's first message.
+63. An agent runs no program of its own. A run's agents started the computer's own Python 202 times,
+    99 of them to read a Plumlayer answer saved to a file for being too large, and an estimator's
+    computer may have none. Every agent with a shell, and scope-run, project-setup, drawing-upload
+    and bid-intake, carry `{{own-programs}}`: run only Plumlayer's own steps and the commands the
+    rules write, never Python, Node.js, jq, awk or sed; find, count or read part of a file with the
+    file tools; ask again for a saved answer with a smaller `limit`, or run `files.py rows` on it;
+    send a row's text as written and shorten it where the record refuses it. The three copy
+    helpers' briefs carry it as their step 6, and the grid and recheck briefs count rows with
+    `files.py rows`. `own-programs` holds each in both packages, the sheet readers' old sentence on
+    a shell script that reworks a batch held out, and no code span or fenced line that starts one of
+    those programs with arguments; `nothing-to-install` takes the rule and step 6, the two texts
+    that name Python to forbid it, off their line before it reads the rest, and
+    `setup-reads-out-of-the-lead` takes the rule off its line before it looks for the Read tool
+    beside a page. This cannot judge the commands a running agent sends.

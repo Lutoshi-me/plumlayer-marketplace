@@ -12,6 +12,8 @@ description: >
 
 # Bid intake: read sub proposals into cited bid entries, cloud-first
 
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with the Grep tool or the Read tool. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
+
 Take a trade's subcontractor proposals (the PDFs a sub actually sent back against a bid package) and
 turn each one into the bundle of **cited bid entries** the leveling surface reads: who bid, what
 they included or excluded per scope row, the dollars they attached, their coverage, and their totals.

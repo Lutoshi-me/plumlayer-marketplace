@@ -16,8 +16,10 @@
     sh '<scripts path>/run.sh' files.py move '<from>' '<to>'
     sh '<scripts path>/run.sh' files.py unzip '<archive>' '<folder>'
     sh '<scripts path>/run.sh' files.py packages '<package list file>'
+    sh '<scripts path>/run.sh' files.py rows '<answer>'
+    sh '<scripts path>/run.sh' files.py rows '<answer>' '<to>' [--list <path>] [<field> ...]
 
-copy    copies a file, such as a Plumlayer answer Claude Code saved, to <to>, making its folders.
+copy   copies a file, such as a Plumlayer answer Claude Code saved, to <to>, making its folders.
 append  adds the lines on standard input to the end of <file>, making it and its folders, and ends
         what it adds with a line break. With --from, it adds that file's lines instead, so a long
         section reaches the file without passing through the agent's context.
@@ -37,6 +39,18 @@ unzip   unpacks a .zip file into <folder>, refusing any other file and an entry 
         place outside the folder, is a link, or has a link on its way or at its own name.
 packages  reads a saved package list and prints `packages <n>`, then one line per package with
         its id, name, tradeCode, codes and manualSections, and changes nothing.
+rows    reads a Plumlayer answer saved to a file, one in the runs folder or one Claude Code saved,
+        at most 4 MB: a JSON answer, or a list of content blocks whose text blocks each hold one.
+        Its rows are each list of objects at its top or one level down, named by its path: `-` for
+        a list at the top, otherwise `rows`, `sheets`, `referenceRows.rows` and so on. With no
+        <to>, it prints `rows <path> <n>; <path> <n> bytes <b> <answer>`, then ` matched <m>`,
+        ` truncated <true or false>` and ` nextOffset <k>` where the answer's top carries them, and
+        writes nothing. With <to>, it writes one JSON line per row of the one list to <to>, a new
+        file, keeping only the fields named, in their order, or every field where none is named,
+        and prints `rows <path> <n> <to>` and the same paging fields. Where the answer holds more
+        than one list, --list names the one to write. It refuses an answer it cannot read, more
+        than one list with no --list, a --list path the answer lacks, and a <to> already there,
+        and on a refusal writes nothing.
 
 append and new check their file first, then take the lines on standard input; where none come,
 from a terminal, an empty input or a pipe no one writes to, they refuse and change nothing
@@ -44,15 +58,15 @@ from a terminal, an empty input or a pipe no one writes to, they refuse and chan
 neither stays open.
 
 Each prints one line, `copied <to>`, `appended <n> lines to <file>`, `empty <file>`,
-`new <file>`, `time <file>`, `now <time> <stamp>`, `lines <n> <file>`, `folder <folder>`, `moved <to>` or
-`unpacked <n> files into <folder>`, or one plain sentence and exits 1.
+`new <file>`, `time <file>`, `now <time> <stamp>`, `lines <n> <file>`, `folder <folder>`, `moved <to>`,
+`unpacked <n> files into <folder>` or the `rows` line above, or one plain sentence and exits 1.
 
 These are Plumlayer's own steps: run.sh starts this script through _guard.py, which lets it change
 files only in the Plumlayer runs folder, `~/.plumlayer/runs`. A <to>, <file>, <folder> or move
 outside it is stopped before anything changes. The file copied, or added with --from, is one in
 the runs folder or a Plumlayer answer Claude Code saved in a `tool-results` folder under its own
 `projects` folder, since a copy of any other file would let the file tools read it without a
-question. The archive unpacked can be anywhere the user's own account can read, since a delivery
+question; so is the answer rows reads. The archive unpacked can be anywhere the user's own account can read, since a delivery
 comes as a zip from wherever it was saved.
 """
 
@@ -309,6 +323,171 @@ def packages(source: str) -> int:
     return 0
 
 
+# The largest answer rows reads: 4 MiB. The largest saved on a measured run was about 770 KB.
+ROWS_MAX_BYTES = 4 * 1024 * 1024
+# The paging fields an answer carries at its top, printed where they are there.
+ROWS_PAGING = ("matched", "truncated", "nextOffset")
+
+
+class _Unread(Exception):
+    pass
+
+
+def _row_lists(data) -> list[tuple[str, list]]:
+    """Each list of objects at the answer's top or one level down, with its path, in the answer's order."""
+    def holds_rows(value) -> bool:
+        return isinstance(value, list) and all(isinstance(item, dict) for item in value)
+
+    if holds_rows(data):
+        return [("-", data)]
+    found = []
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if holds_rows(value):
+                found.append((key, value))
+            elif isinstance(value, dict):
+                found += [(f"{key}.{inner}", rows_) for inner, rows_ in value.items() if holds_rows(rows_)]
+    return found
+
+
+def _text_block(item: dict) -> bool:
+    return item.get("type") == "text" and isinstance(item.get("text"), str)
+
+
+# The types a saved answer's content block has. A list holding an object of any other type is a
+# list of rows, whatever its rows call their own `type`.
+_BLOCK_TYPES = ("text", "image", "audio", "resource", "resource_link", "document")
+
+
+def _content_blocks(data) -> bool:
+    """A saved answer's content blocks: each an object of a block's type, each `text` one holding
+    its text, one at least a text block. A block of another type beside the text, an image say,
+    is no row and is left out."""
+    return isinstance(data, list) and bool(data) and all(
+        isinstance(item, dict) and item.get("type") in _BLOCK_TYPES
+        and (item["type"] != "text" or isinstance(item.get("text"), str)) for item in data) and any(
+        _text_block(item) for item in data)
+
+
+def _read_answer(source: str) -> tuple[list[tuple[str, list]], dict, int]:
+    """(its lists of rows, its paging fields, its size in bytes), or _Unread with the sentence to print."""
+    refused = (f"Plumlayer did not read {source}: it reads only a file in the Plumlayer folder or in a folder "
+               f"where Claude Code saves answers.")
+    if not plumlayer_source(source):
+        raise _Unread(refused)
+    try:
+        # An ordinary file only, asked before it is opened, since opening a pipe would wait on it.
+        if not stat.S_ISREG(os.stat(source).st_mode):
+            raise _Unread(refused)
+        with open(source, "rb") as handle:
+            facts = os.fstat(handle.fileno())
+            if not stat.S_ISREG(facts.st_mode):
+                raise _Unread(refused)
+            if facts.st_size > ROWS_MAX_BYTES:
+                raise _Unread(f"Plumlayer did not read {source}: it is larger than 4 MB.")
+            body = handle.read(ROWS_MAX_BYTES + 1)
+    except OSError:
+        raise _Unread(refused)
+    if len(body) > ROWS_MAX_BYTES:
+        raise _Unread(f"Plumlayer did not read {source}: it is larger than 4 MB.")
+    try:
+        data = json.loads(body.decode("utf-8"))
+        answers = [json.loads(item["text"]) for item in data if _text_block(item)] \
+            if _content_blocks(data) else [data]
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise _Unread(f"Plumlayer could not read {source} as a Plumlayer answer.")
+    found: dict[str, list] = {}
+    paging: dict = {}
+    for answer in answers:
+        for path, rows_ in _row_lists(answer):
+            found.setdefault(path, []).extend(rows_)
+        if isinstance(answer, dict):
+            for key in ROWS_PAGING:
+                if key in answer and key not in paging:
+                    paging[key] = answer[key]
+    return list(found.items()), paging, len(body)
+
+
+def _paging_text(paging: dict) -> str:
+    return "".join(f" {key} {json.dumps(paging[key], ensure_ascii=False)}" for key in ROWS_PAGING if key in paging)
+
+
+def rows(source: str, *rest: str) -> int:
+    usage = "Plumlayer was asked for a file step it does not have."
+    target = None
+    named = None
+    fields: list[str] = []
+    if rest:
+        target, rest = rest[0], list(rest[1:])
+        if target.startswith("--"):
+            return fail(usage)
+        while rest:
+            word = rest.pop(0)
+            if word == "--list":
+                if named is not None or not rest:
+                    return fail(usage)
+                named = rest.pop(0)
+            elif word.startswith("--"):
+                return fail(usage)
+            else:
+                fields.append(word)
+    try:
+        lists, paging, size = _read_answer(source)
+    except _Unread as unread:
+        return fail(str(unread))
+    if target is None:
+        counts = "; ".join(f"{path} {len(rows_)}" for path, rows_ in lists) or "none"
+        print(f"rows {counts} bytes {size} {source}{_paging_text(paging)}")
+        return 0
+    paths = ", ".join(path for path, _rows in lists) or "none"
+    if named is not None:
+        chosen = [(path, rows_) for path, rows_ in lists if path == named]
+        if not chosen:
+            return fail(f"Plumlayer did not write {target}: {source} holds no list of rows at {named} "
+                        f"(it holds {paths}); name one with --list <path>.")
+    else:
+        # A list with rows in it is the one meant, where only one has any.
+        full = [(path, rows_) for path, rows_ in lists if rows_]
+        chosen = full if full else lists
+        if not chosen:
+            return fail(f"Plumlayer did not write {target}: {source} holds no list of rows.")
+        if len(chosen) > 1:
+            return fail(f"Plumlayer did not write {target}: {source} holds more than one list of rows "
+                        f"({', '.join(path for path, _rows in chosen)}); name one with --list <path>.")
+    path, rows_ = chosen[0]
+    try:
+        # Every byte of the new file is made before the file is, so a row that cannot be written
+        # (text that is no UTF-8, a lone surrogate say) refuses with nothing left behind.
+        body = "".join(json.dumps({key: row.get(key) for key in fields} if fields else row, ensure_ascii=False) + "\n"
+                       for row in rows_).encode("utf-8")
+    except (ValueError, RecursionError):
+        return fail(f"Plumlayer could not read {source} as a Plumlayer answer.")
+    if os.path.lexists(target):
+        return fail(f"Plumlayer did not write {target}: it is already there.")
+    os.makedirs(os.path.dirname(os.path.abspath(target)) or ".", exist_ok=True)
+    made = False
+    try:
+        # Made only where nothing is there yet, in one step, so a file already there is never written over.
+        with open(target, "xb") as handle:
+            made = True
+            handle.write(body)
+    except FileExistsError:
+        return fail(f"Plumlayer did not write {target}: it is already there.")
+    except PermissionError:
+        raise
+    except OSError:
+        # A write that stopped part way, a full disk say, leaves no part of the file behind. Only a
+        # file this call made is removed: an open that failed made none.
+        if made:
+            try:
+                os.remove(target)
+            except OSError:
+                pass
+        return fail(f"Plumlayer did not write {target}: the write did not finish.")
+    print(f"rows {path} {len(rows_)} {target}{_paging_text(paging)}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     usage = "Plumlayer was asked for a file step it does not have."
     if not argv:
@@ -316,8 +495,8 @@ def main(argv: list[str]) -> int:
     step, args = argv[0], argv[1:]
     steps = {"copy": (copy, (2,)), "append": (append, (1, 3)), "empty": (empty, (1,)), "new": (new, (1,)),
              "time": (time, (1,)), "now": (now, (0,)), "lines": (lines, (1,)), "folder": (folder, (1,)), "move": (move, (2,)),
-             "unzip": (unzip, (2,)), "packages": (packages, (1,))}
-    if step not in steps or len(args) not in steps[step][1]:
+             "unzip": (unzip, (2,)), "packages": (packages, (1,)), "rows": (rows, None)}
+    if step not in steps or (len(args) not in steps[step][1] if steps[step][1] else not args):
         return fail(usage)
     try:
         return steps[step][0](*args)

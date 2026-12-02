@@ -289,9 +289,12 @@ Checks:
       rule string, and none of the attended run's words; each broken and refused.
   47. Full tool names: each agent file on FULL_TOOL_NAMES_AGENTS carries the fixed sentence that
       has it call a Plumlayer verb by the full name on its tools list, word for word, before its
-      first heading, and writes the client's tool name prefix nowhere in its body, since the same
-      files ship to Codex. The tool surface check reads the sentence's `search(...)` as an example,
-      not a call. Four fixtures and four breaks of the shipped text, each refused.
+      first heading, with the stand-in sentence beside it (a call only with every argument in hand,
+      never empty or under a name the tools list lacks). The source writes `{{tool:<verb>}}` at five
+      lines, held to an exact inventory; in Claude Code's package every `mcp__` name is the plugin's
+      prefix on a verb that agent holds, as many as the inventory gives, and Codex's package writes
+      none. The tool surface check reads the sentence's `search(...)` as an example, not a call. Six
+      fixtures and seven breaks, each refused.
   48. Package split: agents/package-split.md holds step 8 with its pinned tools and under its size
       bound; orientation dispatches it from one template as the draft and then the create, points
       the old citations of its step 8 at it, and carries none of the moved rules; learn-project
@@ -303,6 +306,17 @@ Checks:
       after a demolition, Phase left blank with no Question, Total Area never added up, and
       `search_set_text` on its tools line; project-setup's phase from the user's words with its
       `source.asked`. Each phrase taken out, refused.
+  50. First message: in each package, through its own fills, the standard lines unit and the review
+      write `started` as the first call of their first message, read their Owed file before their
+      first record write, and send their pass brief and package lookup (and the review its handoff
+      script) in that message; no agent file holds a call back "before your first record read" or
+      "before any record read", each finding named by its line. Four breaks a package, refused.
+  51. Own programs: `fills/own-programs.md` is the pinned rule, carried before the first heading of
+      every agent with a shell and in four skills; the copy briefs' step 6 and `files.py rows`; the
+      sheet readers' shell script sentence held out; no code span or fenced line starts Python,
+      Node.js, jq, awk or sed with arguments. Ten breaks a package, refused. `nothing-to-install`
+      takes the rule and step 6 off a line before it reads the rest of it, and
+      `setup-reads-out-of-the-lead` the rule before it looks for the Read tool beside a page.
 
 Grounding role: reads files and shells out to the claude CLI. No inference.
 """
@@ -10837,13 +10851,18 @@ def _lead_lines(text: str, only: str | None, exempt: tuple[str, ...]) -> list[tu
     return lines
 
 
-def _lead_read_errors(text: str, label: str, only: str | None = None, exempt: tuple[str, ...] = ()) -> list[str]:
+def _lead_read_errors(text: str, label: str, only: str | None = None, exempt: tuple[str, ...] = (),
+                      allowed: tuple[str, ...] = ()) -> list[str]:
     """One refusal per page read verb, and per `set_grid` that is not a summary call, on a line a
-    lead runs; one more where `only` names a section the text does not carry."""
+    lead runs; one more where `only` names a section the text does not carry. Each exact `allowed`
+    text, the program rule as the package carries it, which pages a saved answer and reads no PDF,
+    is taken off its line first, so anything else on that line is still read."""
     if only is not None and not any(heading == only for heading, _, _ in _sections(text)):
         return [f"{label}: no `## {only}` section"]
     errors: list[str] = []
     for at, line in _lead_lines(text, only, exempt):
+        for allowed_text in allowed:
+            line = line.replace(allowed_text, "")
         for m in _LEAD_READ_VERB_RE.finditer(line):
             errors.append(f"{label}:{at}: the lead names `{m.group(1)}`, a page read that goes to an agent")
         for m in _LEAD_GRID_RE.finditer(line):
@@ -10985,6 +11004,14 @@ def check_setup_lead_reads(plugin_path: Path, marketplace_root: Path) -> Result:
         ("size", None, ()),
     )
     errors: list[str] = []
+    # The program rule formed through the fills of the app whose package this is.
+    build, packages = _package_fills(marketplace_root)
+    owner = packages.get(marketplace_root / plugin_path.resolve().relative_to(marketplace_root.resolve()))
+    allowed: tuple[str, ...] = ()
+    if owner is None:
+        errors.append(f"{plugin_path} is no package the build writes")
+    else:
+        allowed = (build.expand(OWN_PROGRAMS_RULE, owner[1], owner[0], "setup-reads-out-of-the-lead"),)
     lead_lines = 0
     for skill, only, exempt in scans:
         lead_lines += len(_lead_lines(texts[skill], only, exempt))
@@ -10993,8 +11020,17 @@ def check_setup_lead_reads(plugin_path: Path, marketplace_root: Path) -> Result:
             "reread": "drawing-upload/reread-questions.md",
             "size": "drawing-upload/size-delivery.md",
         }.get(skill, f"{skill}/SKILL.md")
-        errors.extend(_lead_read_errors(texts[skill], label, only, exempt))
+        errors.extend(_lead_read_errors(texts[skill], label, only, exempt, allowed))
     errors.extend(_lead_shape_errors(texts))
+    # The program rule is allowed only as this package carries it: anything appended to its line,
+    # a PDF's pages read with the Read tool among it, is still refused.
+    rule_at = next((at for at, line in _lead_lines(texts["project-setup"], None, ()) if allowed and allowed[0] in line), None)
+    broken_rule = texts["project-setup"].replace(
+        allowed[0], allowed[0] + " Read the PDF's pages with the Read tool.", 1) if allowed else texts["project-setup"]
+    if rule_at is None or broken_rule == texts["project-setup"] or not any(
+            f":{rule_at}: the lead reads a PDF's pages" in e
+            for e in _lead_read_errors(broken_rule, "project-setup/SKILL.md", None, (), allowed)):
+        errors.append("a PDF page read appended to the program rule's line in project-setup was not refused")
 
     # The scan over fixtures, so a refusal is shown rather than assumed: a clean lead with a page
     # read under an exempt heading passes, and each broken one is refused in one line.
@@ -11085,7 +11121,8 @@ def check_setup_lead_reads(plugin_path: Path, marketplace_root: Path) -> Result:
         f"and none of the steps in the skill, the pages file line shape given in drawing-upload "
         f"field for field as the sheet checker writes it, step 9 sending a sheet the index lists "
         f"and the set lacks straight to its Question, and their pointers checked, "
-        f"{len(_RETIRED_GATES)} retired gate sentences absent, "
+        f"{len(_RETIRED_GATES)} retired gate sentences absent, the program rule as this package carries "
+        f"it taken off its line before the Read tool scan and a PDF page read appended to it refused, "
         f"{len(expected)} fixtures, {len(mutations)} mutations refused; bound: text only, not a "
         f"session's context"
     )
@@ -17722,6 +17759,10 @@ _READ_AGAIN_STARTED = (
     "`<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner "
     "counts this read against your unit only where that file is there."
 )
+# The review writes the same file as the first call of its first message, beside its package lookup
+# (the `first-message` check).
+_READ_AGAIN_STARTED_FIRST = _READ_AGAIN_STARTED.replace(
+    "Before anything else, write", "As the first call of your first message once you hold these rules, write")
 _READ_AGAIN_PINS: tuple[tuple[str, str], ...] = (
     # Attempts counted by their dispatch lines with a reader started after each; spent reads by
     # the failed checks alone. A read cut off or blocked spends nothing.
@@ -17806,7 +17847,7 @@ _READ_AGAIN_PINS: tuple[tuple[str, str], ...] = (
     # Each reader marks its start and names what it created.
     ("agents/scope-reader.md", _READ_AGAIN_STARTED),
     ("agents/scope-vocabulary-reader.md", _READ_AGAIN_STARTED),
-    ("agents/scope-reviewer.md", _READ_AGAIN_STARTED),
+    ("agents/scope-reviewer.md", _READ_AGAIN_STARTED_FIRST),
     ("agents/scope-rechecker.md", _READ_AGAIN_STARTED),
     ("agents/scope-reader.md", "created subjects: <the subject of every scope item you created, each "
      "under your `New items:` prefix, or \"none\">"),
@@ -18870,7 +18911,10 @@ _FAILED_UNIT_PINS: tuple[tuple[str, str], ...] = (
     (_FAILED_UNIT_RUNNER, "send the call again with that line correct, as a new line"),
     *((reader, "`Owed: <path>`, the work earlier reads of your unit left, on a read after the first, "
        "or `Owed: none`;") for reader in _FAILED_UNIT_READERS),
-    *((reader, "On a read after your first, read your Owed file before your first write.")
+    # The review reads it before its first record write, since its package lookup and its pass
+    # brief go in its first message beside the `started` write (the `first-message` check).
+    *((reader, "On a read after your first, read your Owed file before your first "
+       + ("record write." if reader == _FAILED_UNIT_REVIEWER else "write."))
       for reader in _FAILED_UNIT_READERS),
     *((reader, "they are an earlier read's, and a row of theirs never shows an owed line is written")
       for reader in _FAILED_UNIT_READERS),
@@ -23202,7 +23246,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
 
 _SLIM_STANDARD_LINES_PINS = (
     "model: sonnet",
-    "Before anything else, write the one word `started`, with the Write tool, to",
+    "As the first call of your first message once you hold these rules, write the one word `started`, with the Write tool, to",
     "`blocked: <the tool's name> <sign-in, refused by the client or server>`",
     "`Read` mandate 2 to the line before mandate 5, mandate 6 to the line before mandate 7, and mandate 8 to the line before mandate 9.",
     "Each page this mandate has you cite on a row that already exists, say which kind, as reader mandate 1 says.",
@@ -25627,7 +25671,9 @@ _CODES_PINS = (
     (_CODES_READER, "- SYMBOLS WITH NO PRINTED CODE."),
     (_CODES_READER, "cite the schedule on the row. The codes themselves are definitions, recorded as mandate 8 says."),
     (_CODES_READER, "the list files mandate 8 writes go with `record_batch_file` too"),
-    (_CODES_READER, "Apart from `definitions_file.py`, which writes the list files mandate 8 names, a shell script"),
+    # The reader writes the list files with the definitions script, the command its mandate 8 gives;
+    # the program rule says the rest that a sentence on a shell script once said here.
+    (_CODES_READER, "sh '<scripts path>/run.sh' definitions_file.py '<run folder>' <unit id> <kind> < '<the table>'"),
     (_CODES_READER, "code lists: <one entry per kind the page's lists print"),
     (_CODES_READER, "the printed count each code of that kind counted once however many of the page's lists print it"),
     (_CODES_READER, "\", <k> not readable: <codes>\" for codes whose every other cell is blank or cannot be read"),
@@ -26116,10 +26162,22 @@ def _run_sh_errors(text: str) -> list[str]:
 _RUN_SH_CALL = re.compile(r"/run\.sh'\s+([a-z_]+\.py)\b")
 
 
-def _install_ban_hits(texts: dict[str, str]) -> list[str]:
+def _install_allowed(marketplace_root: Path) -> tuple[str, ...]:
+    """The two texts that name Python to forbid it (the `own-programs` check): the program rule as
+    Claude Code's package carries it, and the copy helpers' step 6."""
+    build = apps_check._build(marketplace_root)
+    rule = build.expand(OWN_PROGRAMS_RULE, build._fills("claude-code"), "claude-code", "nothing-to-install")
+    return rule, OWN_PROGRAMS_STEP
+
+
+def _install_ban_hits(texts: dict[str, str], allowed: tuple[str, ...] = ()) -> list[str]:
+    """Each banned command or word on a line, once each exact allowed text is taken off that line,
+    so anything else on it is still read."""
     hits = []
     for rel, text in texts.items():
         for i, line in enumerate(text.splitlines(), 1):
+            for allowed_text in allowed:
+                line = line.replace(allowed_text, "")
             for label, pattern in _INSTALL_BANS:
                 m = pattern.search(line)
                 if m:
@@ -26132,7 +26190,15 @@ def check_nothing_to_install(plugin_path: Path, marketplace_root: Path) -> Resul
     errors: list[str] = []
     files = sorted((plugin_path / "skills").rglob("*.md")) + sorted((plugin_path / "agents").rglob("*.md"))
     texts = {str(f.relative_to(plugin_path)).replace("\\", "/"): f.read_text(encoding="utf-8") for f in files}
-    errors.extend(_install_ban_hits(texts))
+    allowed = _install_allowed(marketplace_root)
+    errors.extend(_install_ban_hits(texts, allowed))
+    # Each allowed text is where the shipped text puts it: the rule in each agent with a shell and in
+    # the four skills, step 6 in the three copy briefs.
+    rule_lines = sum(line.strip() == allowed[0] for t in texts.values() for line in t.splitlines())
+    step_lines = sum(line.strip() == allowed[1] for t in texts.values() for line in t.splitlines())
+    if (rule_lines, step_lines) != (13 + len(_OWN_PROGRAMS_SKILLS), len(_OWN_PROGRAMS_BRIEFS)):
+        errors.append(f"the program rule stands alone on {rule_lines} lines and step 6 on {step_lines}, where "
+                      f"{13 + len(_OWN_PROGRAMS_SKILLS)} and {len(_OWN_PROGRAMS_BRIEFS)} are meant")
 
     scripts = plugin_path / "scripts"
     called = sorted({m.group(1) for t in texts.values() for m in _RUN_SH_CALL.finditer(t)})
@@ -26177,10 +26243,25 @@ def check_nothing_to_install(plugin_path: Path, marketplace_root: Path) -> Resul
     ]
     refused = 0
     for label, line in mutations:
-        if _install_ban_hits({"skills/scope-run/SKILL.md": texts.get("skills/scope-run/SKILL.md", "") + "\n" + line}):
+        if _install_ban_hits({"skills/scope-run/SKILL.md": texts.get("skills/scope-run/SKILL.md", "") + "\n" + line},
+                             allowed):
             refused += 1
         else:
             errors.append(f"the mutation adding {label} was not refused")
+    # Anything else on a line that carries an allowed text is still read.
+    reader, scope = "agents/scope-reader.md", "skills/scope-run/SKILL.md"
+    appended = [
+        ("a Python count after the program rule in the sheet reader", reader,
+         texts.get(reader, "").replace(allowed[0], allowed[0] + " Run `python3 -I -c 'print(1)'` to count.", 1)),
+        ("a script run after step 6 in the skill", scope,
+         texts.get(scope, "").replace(allowed[1], allowed[1] + " Or run python x.py.", 1)),
+    ]
+    for label, rel, broken in appended:
+        if broken != texts.get(rel) and _install_ban_hits({rel: broken}, allowed):
+            refused += 1
+        else:
+            errors.append(f"the mutation with {label} was not refused")
+    mutations += appended
     printed = [
         ("an unquoted continuation", 'f"cut at line {n}; the rest: python3 manual_notes.py --run x"'),
         ("a continuation with a flag first", 'f"the rest: python3 -B {path} print x"'),
@@ -26211,7 +26292,9 @@ def check_nothing_to_install(plugin_path: Path, marketplace_root: Path) -> Resul
 
     detail = (
         f"{len(texts)} skill and agent files carry no Python command or name, no data-file command, no "
-        f"GNU-only command and no install instruction; no helper program names Python before a word; "
+        f"GNU-only command and no install instruction, but for the program rule on {rule_lines} lines and the "
+        f"copy briefs' step 6 on {step_lines}, each taken off its line before the line is read; no helper "
+        f"program names Python before a word; "
         f"{len(called)} programs run through run.sh, each in scripts/; run.sh at LF endings with each "
         f"platform's fingerprint pinned twice, one bounded download attempt and no copy in place removed, "
         f"held at LF by .gitattributes; {refused} of {total} mutations refused; bound: text only, not a run "
@@ -26227,20 +26310,33 @@ def check_nothing_to_install(plugin_path: Path, marketplace_root: Path) -> Resul
 # A measured setup's manual readers made 163 calls the client answered "No such tool available",
 # every one a bare `search` sent after the instruction `search(projectId, ...)`, and a measured
 # scope run 164 more: the verb was on the agent's tools line under the name the client gives it,
-# and the agent called it by the verb alone. The same agent files ship to Codex, whose tool names
-# differ, so no file writes the client's prefix into its text. Each agent file on the list below
-# carries one fixed sentence telling it how to find the full name, before its first heading so it
-# is read before any call, and writes the prefix nowhere in its body.
+# and the agent called it by the verb alone. Each agent file on the list below carries one fixed
+# sentence telling it how to find the full name, before its first heading so it is read before any
+# call.
 #
-# The list is meant to end as every agent: a batch adds the files it owns once they carry the
-# sentence.
+# A later run met 646 more, 530 of them calls with no arguments under a made-up name, each standing
+# in for a call the agent made next, sent while its rules held that call back. Every agent file
+# also carries the stand-in sentence beside the full name one: a call goes only with every argument
+# in hand, and never empty or under a name the tools list lacks.
 #
-# Bound: text only. Whether a running agent calls the full name is counted from a run's transcript,
-# as the "No such tool available" results it holds.
+# The same agent files ship to Codex, whose tool names differ, so the source writes no client's
+# prefix. At the five lines tied to most of the bare calls the source writes `{{tool:<verb>}}`,
+# which Claude Code's package fills with its full name and Codex's with the bare verb. The source's
+# uses are held to an exact inventory, and in Claude Code's package every `mcp__` name is the
+# plugin's prefix on a verb that agent's tools line holds, as many times as the inventory gives it.
+#
+# Bound: text only. Whether a running agent calls the full name, or sends a stand-in, is counted
+# from a run's transcript, as the "No such tool available" results it holds.
 
 FULL_TOOL_NAMES_SENTENCE = (
     "Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your "
     "tools list whose name ends in that verb: call it by that full name, never by the verb alone."
+)
+FULL_TOOL_NAMES_STANDIN = (
+    "Send a call only once you hold every argument it takes, and send a call that needs another "
+    "call's answer in a later message, once that answer is back. Never send a call with empty "
+    "arguments, or under a name your tools list does not hold, as a stand-in for a call you will "
+    "make later."
 )
 
 FULL_TOOL_NAMES_AGENTS = (
@@ -26259,6 +26355,17 @@ FULL_TOOL_NAMES_AGENTS = (
     "scope-vocabulary-reader",
     "sheet-checker",
 )
+# Every `{{tool:<verb>}}` in the source, by the agent file it sits in: (file stem, verb) -> uses.
+# These are the lines tied to most of a measured run's bare calls.
+FULL_TOOL_NAMES_INVENTORY: dict[tuple[str, str], int] = {
+    ("scope-manual-reader", "solicitation_get_package"): 1,
+    ("scope-manual-reader", "list_spec_sections"): 1,
+    ("scope-manual-reader", "get_page_text"): 1,
+    ("scope-standard-lines", "solicitation_get_package"): 1,
+    ("scope-reviewer", "solicitation_get_package"): 1,
+}
+_TOOL_FILL_RE = re.compile(r"\{\{tool:([^{}\n]*)\}\}")
+_FULL_NAME_RE = re.compile(r"mcp__\w*")
 
 
 def _split_frontmatter(text: str) -> tuple[str, list[str]]:
@@ -26272,45 +26379,107 @@ def _split_frontmatter(text: str) -> tuple[str, list[str]]:
     return "", lines
 
 
-def _full_tool_names_errors(text: str, label: str) -> list[str]:
+def _full_tool_names_errors(text: str, label: str, inventory: dict[str, int] | None = None,
+                            bare: bool = False) -> list[str]:
+    """What breaks the rule in one built agent file. `inventory` gives, by verb, how many full names
+    its body carries (Claude Code's package); `bare` holds a package whose names carry no prefix
+    (Codex's) to none at all; a fixture gives neither and is held to the prefix and the tools line."""
     block, body = _split_frontmatter(text)
     tools_line = next((l for l in block.splitlines() if l.startswith("tools:")), "")
     errors: list[str] = []
-    if not _CONNECTOR_DECLARATION_RE.search(tools_line):
+    if not bare and not _CONNECTOR_DECLARATION_RE.search(tools_line):
         errors.append(f"{label}: its tools line lists no Plumlayer verb")
     flat = " ".join(" ".join(body).split())
-    if FULL_TOOL_NAMES_SENTENCE not in flat:
-        errors.append(f"{label}: does not carry the full tool name sentence word for word")
-    else:
-        first_heading = next((i for i, l in enumerate(body) if l.startswith("#")), len(body))
-        if FULL_TOOL_NAMES_SENTENCE not in " ".join(" ".join(body[:first_heading]).split()):
-            errors.append(f"{label}: carries the full tool name sentence after its first heading")
-    if flat.count(FULL_TOOL_NAMES_SENTENCE) > 1:
-        errors.append(f"{label}: carries the full tool name sentence more than once")
-    if "mcp__" in "\n".join(body):
-        errors.append(f"{label}: writes the client's tool name prefix (`mcp__`) in its body")
+    first_heading = next((i for i, l in enumerate(body) if l.startswith("#")), len(body))
+    opening = " ".join(" ".join(body[:first_heading]).split())
+    for sentence, what in ((FULL_TOOL_NAMES_SENTENCE, "the full tool name sentence"),
+                           (FULL_TOOL_NAMES_STANDIN, "the stand-in sentence")):
+        if sentence not in flat:
+            errors.append(f"{label}: does not carry {what} word for word")
+        elif sentence not in opening:
+            errors.append(f"{label}: carries {what} after its first heading")
+        if flat.count(sentence) > 1:
+            errors.append(f"{label}: carries {what} more than once")
+    names = _FULL_NAME_RE.findall("\n".join(body))
+    if bare:
+        if names:
+            errors.append(f"{label}: writes a full tool name ({names[0]}) in a package whose names carry no prefix")
+        return errors
+    held = set(_CONNECTOR_DECLARATION_RE.findall(tools_line))
+    found: dict[str, int] = {}
+    for full in names:
+        verb = full[len(CONNECTOR_TOOL_PREFIX):] if full.startswith(CONNECTOR_TOOL_PREFIX) else None
+        if verb is None or not verb:
+            errors.append(f"{label}: writes a tool name prefix other than the plugin's ({full})")
+        elif verb not in held:
+            errors.append(f"{label}: writes the full name of `{verb}`, which its tools line does not hold")
+        else:
+            found[verb] = found.get(verb, 0) + 1
+    if inventory is not None and found != inventory:
+        errors.append(f"{label}: writes full tool names {dict(sorted(found.items()))} where the inventory "
+                      f"gives {dict(sorted(inventory.items()))}")
     return errors
+
+
+def _tool_fill_errors(sources: dict[str, str]) -> list[str]:
+    """Each `{{tool:<verb>}}` use in the source that the inventory does not give, and each count off it."""
+    found: dict[tuple[str, str], int] = {}
+    errors: list[str] = []
+    for rel, text in sorted(sources.items()):
+        for m in _TOOL_FILL_RE.finditer(text):
+            if not rel.startswith("agents/"):
+                errors.append(f"src/{rel} writes {m.group(0)}, and only an agent file on the inventory may")
+                continue
+            key = (Path(rel).stem, m.group(1))
+            found[key] = found.get(key, 0) + 1
+    for key in sorted(set(found) | set(FULL_TOOL_NAMES_INVENTORY)):
+        want, got = FULL_TOOL_NAMES_INVENTORY.get(key, 0), found.get(key, 0)
+        if want != got:
+            errors.append(f"src/agents/{key[0]}.md writes {{{{tool:{key[1]}}}}} {got} times where the inventory gives {want}")
+    return errors
+
+
+def _inventory_for(agent: str) -> dict[str, int]:
+    return {verb: n for (stem, verb), n in FULL_TOOL_NAMES_INVENTORY.items() if stem == agent}
 
 
 def check_full_tool_names(plugin_path: Path, marketplace_root: Path) -> Result:
     name = "full-tool-names"
     texts: dict[str, str] = {}
+    codex: dict[str, str] = {}
+    codex_agents = marketplace_root / "plugins" / "plumlayer-codex" / "agents"
     for agent in FULL_TOOL_NAMES_AGENTS:
         path = plugin_path / "agents" / f"{agent}.md"
         if not path.is_file():
             return Result(name, False, detail=f"not found: {path}")
         texts[agent] = path.read_text(encoding="utf-8")
+        path = codex_agents / f"{agent}.md"
+        if not path.is_file():
+            return Result(name, False, detail=f"not found: {path}")
+        codex[agent] = path.read_text(encoding="utf-8")
+    src = marketplace_root / "src"
+    sources = {p.relative_to(src).as_posix(): p.read_text(encoding="utf-8")
+               for p in sorted(src.rglob("*.md")) if p.is_file()}
 
     errors: list[str] = []
     for agent, text in texts.items():
-        errors.extend(_full_tool_names_errors(text, f"agents/{agent}.md"))
+        errors.extend(_full_tool_names_errors(text, f"agents/{agent}.md", _inventory_for(agent)))
+    for agent, text in codex.items():
+        errors.extend(_full_tool_names_errors(text, f"plumlayer-codex/agents/{agent}.md", bare=True))
+    errors.extend(_tool_fill_errors(sources))
+    # Codex's package carries the bare verb at each of the five lines.
+    for (agent, verb), n in FULL_TOOL_NAMES_INVENTORY.items():
+        if codex[agent].count(f"`{verb}(") < n:
+            errors.append(f"plumlayer-codex/agents/{agent}.md does not call `{verb}(` by its bare name")
 
     fixtures = marketplace_root / "harness" / "fixtures"
     expected = [
         ("agent-fixture-full-names.md", None),
         ("agent-fixture-full-names-missing.md", "does not carry the full tool name sentence"),
-        ("agent-fixture-full-names-late.md", "after its first heading"),
-        ("agent-fixture-full-names-prefix.md", "writes the client's tool name prefix"),
+        ("agent-fixture-full-names-late.md", "carries the full tool name sentence after its first heading"),
+        ("agent-fixture-full-names-prefix.md", "writes a tool name prefix other than the plugin's"),
+        ("agent-fixture-full-names-unheld.md", "which its tools line does not hold"),
+        ("agent-fixture-full-names-standin-missing.md", "does not carry the stand-in sentence"),
     ]
     for fixture_name, wanted in expected:
         fixture = fixtures / fixture_name
@@ -26326,8 +26495,12 @@ def check_full_tool_names(plugin_path: Path, marketplace_root: Path) -> Result:
 
     # The shipped text broken, so each refusal is shown on a real file rather than assumed.
     mutations: list[tuple[str, str, str]] = []
+    source_breaks: list[tuple[str, dict[str, str]]] = []
     if not errors:
         flat_sentence = FULL_TOOL_NAMES_SENTENCE
+        standin_lines = [l for l in texts["scope-standard-lines"].splitlines()
+                         if l and l in FULL_TOOL_NAMES_STANDIN]
+        no_standin = "\n".join(l for l in texts["scope-standard-lines"].splitlines() if l not in standin_lines)
         mutations = [
             ("manual-reader.md with the sentence taken out", "manual-reader",
              texts["manual-reader"].replace(flat_sentence, "")),
@@ -26337,18 +26510,357 @@ def check_full_tool_names(plugin_path: Path, marketplace_root: Path) -> Result:
             ("package-split.md with the sentence moved under its first heading", "package-split",
              texts["package-split"].replace(flat_sentence + "\n", "", 1).replace(
                  "## What your dispatch gives you\n", "## What your dispatch gives you\n\n" + flat_sentence + "\n", 1)),
-            ("delivery-sizer.md with a call written under the client's prefix", "delivery-sizer",
+            ("delivery-sizer.md with one more full name of `compare_delivery`, a verb it holds", "delivery-sizer",
              texts["delivery-sizer"] + f"\nCall `{CONNECTOR_TOOL_PREFIX}compare_delivery`.\n"),
+            ("delivery-sizer.md with the full name of `record_batch`, a verb it does not hold", "delivery-sizer",
+             texts["delivery-sizer"] + f"\nCall `{CONNECTOR_TOOL_PREFIX}record_batch`.\n"),
+            ("scope-standard-lines.md with the stand-in sentence taken out", "scope-standard-lines", no_standin),
         ]
         for label, agent, broken in mutations:
-            if broken == texts[agent] or not _full_tool_names_errors(broken, agent):
+            if broken == texts[agent] or not _full_tool_names_errors(broken, agent, _inventory_for(agent)):
+                errors.append(f"the check passed {label}")
+        reader = "agents/scope-reader.md"
+        source_breaks = [
+            ("the sheet reader's source with one more `{{tool:search}}`",
+             {**sources, reader: sources[reader] + "\nCall `{{tool:search}}(projectId)`.\n"}),
+        ]
+        for label, broken in source_breaks:
+            if not _tool_fill_errors(broken):
                 errors.append(f"the check passed {label}")
 
     detail = (
-        f"{len(texts)} agent definitions carry the full tool name sentence word for word before "
-        f"their first heading and write no `{CONNECTOR_TOOL_PREFIX}` in their bodies; "
-        f"{len(expected)} fixtures, {len(mutations)} mutations refused; bound: text only, not the "
-        f"calls a running agent makes"
+        f"{len(texts)} agent definitions carry the full tool name sentence and the stand-in sentence word "
+        f"for word before their first heading; {sum(FULL_TOOL_NAMES_INVENTORY.values())} `{{{{tool:}}}}` "
+        f"uses in src/ match the inventory exactly, each `mcp__` name in Claude Code's package is "
+        f"`{CONNECTOR_TOOL_PREFIX}` on a verb its tools line holds, as many as the inventory gives, and "
+        f"Codex's package writes none; {len(expected)} fixtures, "
+        f"{len(mutations) + len(source_breaks)} mutations refused; bound: text only, not the calls a "
+        f"running agent makes"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: the standard lines unit and the review send their first calls in their first message
+# --------------------------------------------------------------------------- #
+#
+# A measured run's manual part readers, standard lines units and reviews made 509 calls with empty
+# arguments, most under made-up names, each standing in for a call the agent made next. They came where
+# an instruction held back a call the agent had already chosen: "before your first record read"
+# beside a step 1 that named the package lookup first. The standard lines unit and the review now
+# write their `started` file as the first call of their first message, send their pass brief, the
+# package lookup and, on a second review, the handoff script beside it, and hold back only what
+# waits on the mandates they read. "First message" is the agent's first message once it holds its
+# rules: in Claude Code its first message, in Codex the first after its reads of its own definition.
+#
+# Each pin is written as the source writes it and formed through each package's own fills, so the
+# check holds Claude Code's package and Codex's alike. The other readers keep their own opening and
+# Owed sentences, which this check does not read.
+#
+# Bound: text only. Whether a running unit's first message holds the lookup is read from a run's
+# transcripts.
+
+_FIRST_STANDARD_LINES = "agents/scope-standard-lines.md"
+_FIRST_REVIEWER = "agents/scope-reviewer.md"
+_FIRST_STARTED = ("As the first call of your first message once you hold these rules, write the one word "
+                  "`started`, with {{write-tool}}, to")
+_FIRST_OWED = "On a read after your first, read your Owed file before your first record write."
+_FIRST_D1 = ("Read each once, and never again in this read. Send the first step of each bullet below in your "
+             "first message, beside the `started` write, your pass brief and the reads of steps 1 and 2 of How "
+             "you write, since none of them waits on the mandates, and send your first `search_set_text` call "
+             "and your first record write only once you have read them:")
+_FIRST_D2 = ("1. **Open your pass brief** and `{{tool:solicitation_get_package}}(packageId)`, for the package's "
+             "name, trade and `categoryOrder`, in your first message, as \"The mandates you work under\" says.")
+_FIRST_E1 = ("Open your pass brief in your first message, beside the `started` write, "
+             "`{{tool:solicitation_get_package}}(packageId)` and, on a second review, the handoff script: your "
+             "pass brief says what this review reads for and the subject prefix scheme.")
+_FIRST_E3 = ("On a second review, run the handoff script once, in your first message after the `started` write, "
+             "beside the package lookup, with {{bash-tool}}, single quoted:")
+_FIRST_E4 = "Make no further record call and open no page:"
+_FIRST_E2 = "1. **Open your pass brief** and read the package, in your first message, as above."
+_FIRST_E5 = ("2. **Take the handoff**, on a second review only: the handoff script's answer from your first "
+             "message, as \"The first review and the second\" says,")
+_FIRST_PINS: tuple[tuple[str, str], ...] = (
+    (_FIRST_STANDARD_LINES, _FIRST_STARTED),
+    (_FIRST_STANDARD_LINES, _FIRST_OWED),
+    (_FIRST_STANDARD_LINES, _FIRST_D1),
+    (_FIRST_STANDARD_LINES, _FIRST_D2),
+    (_FIRST_REVIEWER, _FIRST_STARTED),
+    (_FIRST_REVIEWER, _FIRST_OWED),
+    (_FIRST_REVIEWER, _FIRST_E1),
+    (_FIRST_REVIEWER, _FIRST_E3),
+    (_FIRST_REVIEWER, _FIRST_E4),
+    (_FIRST_REVIEWER, _FIRST_E2),
+    (_FIRST_REVIEWER, _FIRST_E5),
+)
+# Held out of every agent file: a gate that holds back a call the agent's first step names.
+_FIRST_GATES = ("before your first record read", "before any record read")
+# Held out of the standard lines unit and the review: their old opening and Owed sentences.
+_FIRST_RETIRED: tuple[tuple[str, str], ...] = (
+    *((label, phrase) for label in (_FIRST_STANDARD_LINES, _FIRST_REVIEWER) for phrase in (
+        "Before anything else, write the one word `started`",
+        "On a read after your first, read your Owed file before your first write.")),
+    (_FIRST_REVIEWER, "Make no record call"),
+)
+_FIRST_OLD_D1 = "Read each once, before your first record read, and never again in this read:"
+_FIRST_OLD_E2 = "1. **Open your pass brief**, before your first record read."
+_FIRST_OLD_E4 = "Make no record call and open no page:"
+
+
+def _package_fills(marketplace_root: Path):
+    """(the build module, {package folder: (app, its fills)}) for every app the build writes."""
+    build = apps_check._build(marketplace_root)
+    packages = {}
+    for app, config in build._apps():
+        packages[marketplace_root / config["package"]] = (app, build._fills(app))
+    return build, packages
+
+
+def _first_message_errors(texts: dict[str, str], formed: dict[str, str], package: str) -> list[str]:
+    """What breaks the rule in one package's agent files, `formed` mapping each pin to its words there."""
+    flat = {label: _collapsed(text) for label, text in texts.items()}
+    errors = [f"{package}/{label} does not read {formed[phrase]!r}" for label, phrase in _FIRST_PINS
+              if formed[phrase] not in flat[label]]
+    for label, text in sorted(texts.items()):
+        for gate in _FIRST_GATES:
+            # Each place named by its line, the phrase found across a line break too.
+            for m in re.finditer(r"\s+".join(map(re.escape, gate.split())), text):
+                at = text.count("\n", 0, m.start()) + 1
+                errors.append(f"{package}/{label}:{at} holds a call back {gate!r}")
+    errors += [f"{package}/{label} still reads {phrase!r}" for label, phrase in _FIRST_RETIRED if phrase in flat[label]]
+    return errors
+
+
+def check_first_message(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "first-message"
+    build, packages = _package_fills(marketplace_root)
+    errors: list[str] = []
+    refused = 0
+    breaks = 0
+    for folder, (app, fills) in sorted(packages.items()):
+        package = folder.name
+        agents = folder / "agents"
+        if not agents.is_dir():
+            return Result(name, False, detail=f"not found: {agents}")
+        texts = {f"agents/{p.name}": p.read_text(encoding="utf-8") for p in sorted(agents.glob("*.md"))}
+        for label, _ in _FIRST_PINS:
+            if label not in texts:
+                return Result(name, False, detail=f"not found: {folder / label}")
+        formed = {phrase: _collapsed(build.expand(phrase, fills, app, f"first-message pin for {app}"))
+                  for _, phrase in _FIRST_PINS}
+        errors += _first_message_errors(texts, formed, package)
+        # Each break is made on the files with their whitespace collapsed, and is refused where it
+        # adds a finding to what the same collapsed files give, so a finding the package already
+        # carries cannot pass for a refusal.
+        flat = {label: _collapsed(text) for label, text in texts.items()}
+        before = set(_first_message_errors(flat, formed, package))
+        sl, rev = _FIRST_STANDARD_LINES, _FIRST_REVIEWER
+        cases = [
+            ("the old D1 put back", {**flat, sl: flat[sl].replace(formed[_FIRST_D1], _FIRST_OLD_D1)}),
+            ("the old E2 put back", {**flat, rev: flat[rev].replace(formed[_FIRST_E2], _FIRST_OLD_E2)}),
+            ("the old E4 put back", {**flat, rev: flat[rev].replace(formed[_FIRST_E4], _FIRST_OLD_E4)}),
+            ("E1 taken out", {**flat, rev: flat[rev].replace(formed[_FIRST_E1], "")}),
+        ]
+        for what, broken in cases:
+            breaks += 1
+            if broken == flat:
+                errors.append(f"{package}: the case {what} changed nothing")
+            elif set(_first_message_errors(broken, formed, package)) - before:
+                refused += 1
+            else:
+                errors.append(f"{package}: the check passed {what}")
+    detail = (
+        f"{len(packages)} packages, each formed through its own fills: the standard lines unit and the review "
+        f"write `started` as the first call of their first message and read their Owed file before their first "
+        f"record write; the standard lines unit sends its pass brief, its package lookup and the first step of "
+        f"each mandate read in that message; the review sends its pass brief, its package lookup and on a "
+        f"second review the handoff script there, and makes no further record call where the handoff leaves "
+        f"none; no agent file holds a call back {' or '.join(repr(g) for g in _FIRST_GATES)}; "
+        f"{len(_FIRST_PINS)} pins and {len(_FIRST_RETIRED)} retired phrases a package, {refused} of {breaks} "
+        f"breaks refused; bound: text only, not a running unit's first message"
+    )
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: an agent runs no program of its own
+# --------------------------------------------------------------------------- #
+#
+# A measured run's agents started the computer's own Python 202 times on code they wrote: to read a
+# Plumlayer answer saved to a file for being too large (99), to count a text's characters (40), to
+# run a script file of their own (26), and to read or edit a run file. An estimator's computer may
+# have no Python. Every agent with a shell, and the four skills that run commands, carry one rule:
+# run only Plumlayer's own steps and the commands the rules write, never Python, Node.js, jq, awk
+# or sed, and what to do instead, `files.py rows` among it. The copy helpers' briefs carry it as
+# their step 6, and the two that counted rows with code of their own name `files.py rows`. The sheet
+# readers' two sentences on a shell script that reworks a batch, which the rule says whole, are
+# gone. And no code span or fenced line in either package starts one of those programs with
+# arguments.
+#
+# Bound: text only. Whether a running agent starts a program is counted from a run's commands.
+
+OWN_PROGRAMS_RULE = (
+    "Run only Plumlayer's own steps and the other commands these rules write, and never start Python, "
+    "Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have "
+    "them. Find, count or read part of a file with {{grep-tool}} or {{read-tool}}. Where a Plumlayer "
+    "answer comes back saved to a file because it was too large, ask again with a smaller `limit` and "
+    "page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, "
+    "naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send "
+    "a row's name or description as written: the record refuses one over its bound, and you shorten "
+    "it then."
+)
+OWN_PROGRAMS_STEP = "6. Run no program but the commands above: never Python, Node.js, jq, awk or sed."
+_OWN_PROGRAMS_SKILLS = ("scope-run", "project-setup", "drawing-upload", "bid-intake")
+# The three copy helpers' briefs, each found by a line only it carries; the grid and recheck briefs
+# also count rows with `files.py rows`.
+_OWN_PROGRAMS_BRIEFS: tuple[tuple[str, str, bool], ...] = (
+    ("skills/scope-run/SKILL.md", "Fetch the sheet grid for project <projectId> to disk.", True),
+    ("skills/scope-run/SKILL.md", "1. Read <run folder>/reports/close-ids.txt.", False),
+    ("skills/scope-run/recheck.md", "Copy the recheck's rows for project <projectId> to disk.", True),
+)
+_OWN_PROGRAMS_COUNT = "files.py rows '<the file>'"
+_OWN_PROGRAMS_OLD_COUNT = "rows on disk, bytes, and copied"
+_OWN_PROGRAMS_READERS = ("agents/scope-reader.md", "agents/scope-vocabulary-reader.md")
+_OWN_PROGRAMS_CUT = "a shell script that assembles, splits, counts or reformats the batch"
+# A program of the computer's own started with arguments at the start of a code span or a fenced
+# line, or after `&&`, `||`, `;`, a pipe, `(` or `$(`.
+_OWN_PROGRAMS_BARE_RE = re.compile(
+    r"(?:^|&&|\|\||;|\||\(|\$\()\s*(?:python3?|py|node|jq|awk|sed)(?:\.exe)?\s+\S")
+
+
+def _bare_program_hits(text: str, label: str) -> list[str]:
+    """Each code span (read over the body joined, so a span across a line break is one) and each
+    fenced line that starts a program of the computer's own with arguments."""
+    lines = text.splitlines()
+    hits: list[str] = []
+    prose: list[str] = []
+    in_fence = False
+    for i, line in enumerate(lines, 1):
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            m = _OWN_PROGRAMS_BARE_RE.search(line)
+            if m:
+                hits.append(f"{label}:{i}: a fenced line starts a program: {line.strip()[:80]!r}")
+        else:
+            prose.append(line)
+    for span in re.findall(r"`([^`]+)`", " ".join(prose)):
+        if _OWN_PROGRAMS_BARE_RE.search(span):
+            hits.append(f"{label}: a code span starts a program: `{span[:80]}`")
+    return hits
+
+
+def _brief_block(text: str, marker: str) -> str | None:
+    """The flattened fenced block holding `marker`, or None."""
+    blocks, _ = _fenced_blocks(text.splitlines())
+    found = [_collapsed("\n".join(body)) for _, body in blocks if marker in _collapsed("\n".join(body))]
+    return found[0] if len(found) == 1 else None
+
+
+def _own_programs_errors(texts: dict[str, str], rule: str, shells: list[str], package: str) -> list[str]:
+    """What breaks the rule in one package: `rule` is the rule formed through its fills, `shells` the
+    agent files whose Claude Code tools line holds a shell."""
+    errors: list[str] = []
+    for label in shells:
+        body = _split_frontmatter(texts[label])[1]
+        first = next((i for i, l in enumerate(body) if l.startswith("#")), len(body))
+        if rule not in _collapsed("\n".join(body[:first])):
+            errors.append(f"{package}/{label} does not carry the program rule before its first heading")
+        if _collapsed(texts[label]).count(rule) != 1:
+            errors.append(f"{package}/{label} does not carry the program rule exactly once")
+    for skill in _OWN_PROGRAMS_SKILLS:
+        label = f"skills/{skill}/SKILL.md"
+        lines = texts[label].splitlines()
+        first = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
+        if rule not in _collapsed("\n".join(lines[:first])):
+            errors.append(f"{package}/{label} does not carry the program rule before its first `##`")
+    for label, marker, counts in _OWN_PROGRAMS_BRIEFS:
+        block = _brief_block(texts[label], marker)
+        if block is None:
+            errors.append(f"{package}/{label}: no one brief holds {marker!r}")
+            continue
+        if OWN_PROGRAMS_STEP not in block:
+            errors.append(f"{package}/{label}: the brief holding {marker!r} does not carry its step 6")
+        if counts and _OWN_PROGRAMS_COUNT not in block:
+            errors.append(f"{package}/{label}: the brief holding {marker!r} does not count rows with `files.py rows`")
+    for label in ("skills/scope-run/SKILL.md", "skills/scope-run/recheck.md"):
+        if _OWN_PROGRAMS_OLD_COUNT in _collapsed(texts[label]):
+            errors.append(f"{package}/{label} still reads {_OWN_PROGRAMS_OLD_COUNT!r}")
+    for label in _OWN_PROGRAMS_READERS:
+        if _OWN_PROGRAMS_CUT in _collapsed(texts[label]).lower():
+            errors.append(f"{package}/{label} still reads {_OWN_PROGRAMS_CUT!r}")
+    for label, text in sorted(texts.items()):
+        errors += [f"{package}/{hit}" for hit in _bare_program_hits(text, label)]
+    return errors
+
+
+def check_own_programs(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "own-programs"
+    build, packages = _package_fills(marketplace_root)
+    errors: list[str] = []
+    default = (marketplace_root / "fills" / "own-programs.md").read_text(encoding="utf-8").rstrip("\n")
+    if default != OWN_PROGRAMS_RULE:
+        errors.append("fills/own-programs.md is not the pinned program rule")
+    # The agents with a shell, off Claude Code's tools lines.
+    shells = []
+    for path in sorted((plugin_path / "agents").glob("*.md")):
+        block = _split_frontmatter(path.read_text(encoding="utf-8"))[0]
+        tools = next((l for l in block.splitlines() if l.startswith("tools:")), "")
+        if re.search(r"\bBash\b", tools):
+            shells.append(f"agents/{path.name}")
+    refused = 0
+    breaks = 0
+    for folder, (app, fills) in sorted(packages.items()):
+        package = folder.name
+        texts = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8")
+                 for base in ("agents", "skills") for p in sorted((folder / base).rglob("*.md"))}
+        rule = _collapsed(build.expand(OWN_PROGRAMS_RULE, fills, app, f"own-programs rule for {app}"))
+        found = _own_programs_errors(texts, rule, shells, package)
+        errors += found
+        if found:
+            continue
+        scope = "skills/scope-run/SKILL.md"
+        runner = "agents/scope-round-runner.md"
+        cases = [
+            ("the rule taken out of the delivery sizer", {**texts, "agents/delivery-sizer.md": _collapsed(
+                texts["agents/delivery-sizer.md"]).replace(rule, "")}),
+            ("the rule taken out of bid-intake", {**texts, "skills/bid-intake/SKILL.md": _collapsed(
+                texts["skills/bid-intake/SKILL.md"]).replace(rule, "")}),
+            ("step 6 taken out of the close lookups' brief", {**texts, scope: texts[scope].replace(
+                "      the responses hold.\n   " + OWN_PROGRAMS_STEP + "\n", "      the responses hold.\n", 1)}),
+            ("the grid brief's old count put back", {**texts, scope: _collapsed(texts[scope]).replace(
+                "rows on disk and bytes as", _OWN_PROGRAMS_OLD_COUNT, 1)}),
+            ("the sheet reader's shell script sentence put back", {**texts, "agents/scope-reader.md":
+                texts["agents/scope-reader.md"] + "\nA shell script that assembles, splits, counts or reformats "
+                "the batch is a call that carries nothing to the record.\n"}),
+            *((f"the skill with `{span}`", {**texts, scope: texts[scope] + f"\nRun `{span}` to see it.\n"})
+              for span in ("python -I -c 'print(1)'", "sed -n '/^a/,/^b/p' x", "cat f | jq '.rows'", "node x.js")),
+            ("a fenced line starting Python", {**texts, scope: texts[scope] + "\n```text\npython3 count.py\n```\n"}),
+        ]
+        for what, broken in cases:
+            breaks += 1
+            if broken == texts:
+                errors.append(f"{package}: the case {what} changed nothing")
+            elif _own_programs_errors(broken, rule, shells, package):
+                refused += 1
+            else:
+                errors.append(f"{package}: the check passed {what}")
+        # The runner's bare `sed`, named as a program never run, passes.
+        if _bare_program_hits(texts[runner], runner) or "`sed`" not in texts[runner]:
+            errors.append(f"{package}: the runner's bare `sed` is not there or is refused")
+    detail = (
+        f"fills/own-programs.md is the pinned rule; in {len(packages)} packages, each through its own fills, "
+        f"the {len(shells)} agents whose tools line holds a shell carry it once before their first heading and "
+        f"the {len(_OWN_PROGRAMS_SKILLS)} skills before their first `##`; the {len(_OWN_PROGRAMS_BRIEFS)} copy "
+        f"briefs carry step 6, the grid and recheck briefs count rows with `files.py rows` and neither file "
+        f"keeps the old count; neither sheet reader keeps the shell script sentence; no code span or fenced "
+        f"line starts Python, Node.js, jq, awk or sed with arguments, the runner's bare `sed` passing; "
+        f"{refused} of {breaks} breaks refused; bound: text only, not the commands a running agent sends"
     )
     if errors:
         detail += " | " + "; ".join(errors)
@@ -32328,6 +32840,8 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_code_lists(plugin_path, marketplace_root),
         check_nothing_to_install(plugin_path, marketplace_root),
         check_full_tool_names(plugin_path, marketplace_root),
+        check_first_message(plugin_path, marketplace_root),
+        check_own_programs(plugin_path, marketplace_root),
         check_package_split(plugin_path, marketplace_root),
         check_overview_fields(plugin_path, marketplace_root),
         check_alternates_once(plugin_path, marketplace_root),

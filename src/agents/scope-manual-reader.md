@@ -17,6 +17,11 @@ end when you have reported.
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+{{own-programs}}
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited to a page you opened, carrying who wrote it and
@@ -479,9 +484,9 @@ number alone, the rule above says whose.
 
 1. **Open what you start from**, in your first message, after the `started` write, as above:
    your pass brief, your Owed file where your dispatch names one, the carry file
-   step 2 names, `solicitation_get_package(packageId)` for the package's name, trade,
+   step 2 names, `{{tool:solicitation_get_package}}(packageId)` for the package's name, trade,
    `manualSections`, `notes` and `categoryOrder`, `get_project` once, as reader mandate 1 says,
-   `list_spec_sections(projectId, sections: [<the codes your Reads: line names>])`, step 3's
+   `{{tool:list_spec_sections}}(projectId, sections: [<the codes your Reads: line names>])`, step 3's
    `list_questions` reads by trade and by section, and the notes script of mandate 12's bullet on
    a general note against your sections. The read by trade names the trade your dispatch names;
    where the package's `tradeCode`, once read, differs from it, read the Questions again by that
@@ -542,7 +547,7 @@ number alone, the rule above says whose.
    since the plan was made: read none of that span, and name the section on `sections not
    checked:` as `manual changed` and on `anomalies:` as `section <code> not read: manual changed,
    run only`. Read each page of a group with
-   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
+   `{{tool:get_page_text}}(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
    in one message, paging with `offset: nextOffset` until each page comes back whole. Record
    what a group's pages put in scope, step 5, before you read the next group.
    A paragraph is recorded by the part and the group whose page holds its first line. Where one

@@ -28,6 +28,11 @@ sheet's.
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with a text search or your app's tool for reading files. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited, carrying who wrote it and when. It becomes
@@ -1648,9 +1653,7 @@ mandate 1 says.
 
 The batch is one call: one Write to a file sent with `record_batch_file`, or sent inline with
 `record_batch`, each by its full tool name as the sentence at the top of this file says; the
-short name is refused as no such tool. Apart
-from `definitions_file.py`, which writes the list files mandate 8 names, a shell script that
-assembles, splits, counts or reformats the batch is a call that carries nothing to the record.
+short name is refused as no such tool.
 
 The context read's scope rows are the items whose citations name this sheet, plus the items whose
 own name or description carries one of the page's codes. They arrive compact: name, description,

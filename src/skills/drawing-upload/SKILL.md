@@ -13,6 +13,8 @@ description: >
 
 {{command-shell}}
 
+{{own-programs}}
+
 Take whatever the architect actually sent, in whatever shape, and turn it into the one canonical,
 recognized set of **cited sheet entries** in the project's project record. This is **Stage 0**: the first
 thing that touches a delivery, before anything is split by discipline, routed, or deep-read.

@@ -17,6 +17,11 @@ mandate 12 says how you take what they did. You end when you have reported.
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+{{own-programs}}
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited to a page you opened, carrying who wrote it and
@@ -37,7 +42,7 @@ Pointers only, never pasted text. Your dispatch names:
   agent definition whose mandates you work under. The manual reader's definition,
   `scope-manual-reader.md`, sits in the same folder, and the scripts in `../scripts` beside it.
 
-Before anything else, write the one word `started`, with {{write-tool}}, to
+As the first call of your first message once you hold these rules, write the one word `started`, with {{write-tool}}, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there. Write that file with {{write-tool}}.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier
@@ -49,7 +54,7 @@ Plumlayer did not answer after one try more, write nothing more: put the one lin
 in your returned message, and end. A blocked read counts against nothing, and the run tries
 the same step again.
 
-On a read after your first, read your Owed file before your first write. Each `not written by
+On a read after your first, read your Owed file before your first record write. Each `not written by
 read <j>:` line on it is work you owe: open the page it names and write it where your mandates
 put it, or say why you cannot. The `held:` lines name the rows that stood under your prefix
 before you started; they are an earlier read's, and a row of theirs never shows an owed line is
@@ -66,8 +71,9 @@ check `headings` or `rows ordered`, run mandate 15 alone, as its last paragraph 
 second review whose handoff script prints checks of the first review this read still owes: then
 review the package whole.
 
-Open your pass brief first, before any record read: what this review reads for and the subject
-prefix scheme. Then read the reader definition at the path your dispatch names, the mandates you
+Open your pass brief in your first message, beside the `started` write,
+`{{tool:solicitation_get_package}}(packageId)` and, on a second review, the handoff script: your
+pass brief says what this review reads for and the subject prefix scheme. Then read the reader definition at the path your dispatch names, the mandates you
 work under whole, once, as "The reader mandates you work under" says. If a path in your dispatch does not exist, say so and stop rather than reviewing blind.
 
 ## The first review and the second
@@ -79,13 +85,13 @@ id says which you are. The first review's unit id, the review id below, is your 
 review and your own less `r-1` on a second. The notes script of mandate 12 and the terms file of
 mandate 3 take the review id, so a second review reads the same notes and continues the same list.
 
-On a second review, run the handoff script once, after your `started` file and before your first
-record read, with {{bash-tool}}, single quoted:
+On a second review, run the handoff script once, in your first message after the `started` write,
+beside the package lookup, with {{bash-tool}}, single quoted:
 `sh '<the folder holding the reader definition>/../scripts/run.sh' unit_report.py handoff --run-folder '<run folder>' --unit '<your unit id>'`.
 It reads the first review's outcome off the run folder and prints a `mode:` line, then what you
 take. Write `role: second, <the mode>` on your report.
 
-- `mode: none left`: the first review was confirmed and stopped at no allowance. Make no record call
+- `mode: none left`: the first review was confirmed and stopped at no allowance. Make no further record call
   and open no page: write your report with every count 0 and every other list `none`, and end.
 - `mode: continue`: the first review was confirmed and stopped at its allowance. The script prints
   its `left:` steps and the terms it did not search. Harvest as a first review does (How you review
@@ -1043,7 +1049,7 @@ which leaves out the whole project's tallies (`categoryCounts`, `retractedItems`
 no step of a review reads them, and they make up much of each answer.
 
 Read them where they live, the reader definition path your dispatch names. Working from a summary of one of them, this one included, is how a
-mandate quietly loses a clause. Read them once, before your first record read, and never again in
+mandate quietly loses a clause. Read them once, in your first messages, and never again in
 this review: find where they sit with one {{grep}} on that file for
 `^## The mandates|^[0-9]+\. [A-Z]`, then {{read}} it from the `## The mandates` heading to the line
 before mandate 8, and mandate 9 to the line before mandate 10. The rest of that file, mandate 8,
@@ -1057,9 +1063,9 @@ and a schedule you open is one you are citing, not one you are transcribing.
 
 ## How you review
 
-1. **Open your pass brief**, before your first record read.
-2. **Take the handoff**, on a second review only: the handoff script, as "The first review and
-   the second" says, which says whether you run the steps below at all and which of them.
+1. **Open your pass brief** and read the package, in your first message, as above.
+2. **Take the handoff**, on a second review only: the handoff script's answer from your first
+   message, as "The first review and the second" says, which says whether you run the steps below at all and which of them.
 3. **Harvest**, the four reads of mandate 1, and run the notes script, mandate 12. Write the terms
    file, mandate 3, where it is not on file, and rank the words there rather than in your context.
    Then run the allowance script, as "The bounds of one review" says.

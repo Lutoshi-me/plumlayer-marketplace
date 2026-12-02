@@ -14,6 +14,8 @@ description: >
 
 {{command-shell}}
 
+{{own-programs}}
+
 ## On a chain from project setup
 
 {{arguments}}
@@ -1468,11 +1470,14 @@ lines.
       rewrite of it.
    3. Where a call's result came back inline instead, write the whole response object to the same
       place yourself with {{write-tool}}, as JSON, and say so in your returned line.
-   4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for
-      each page. No account of what the sheets are, no sheet numbers, no titles.
+   4. Return exactly one line: pages fetched, rows on disk and bytes as
+      `sh '{{plugin-root}}/scripts/run.sh' files.py rows '<the file>'` prints them for each file, and
+      copied or transcribed for each page. No account of what the sheets are, no sheet numbers, no
+      titles.
    5. Where a call cannot be made, because {{app}} refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, stop and return exactly one line instead:
       `blocked: <tool> <sign-in, refused by the client or server>`.
+   6. Run no program but the commands above: never Python, Node.js, jq, awk or sed.
    ```
 
 3. **Turn it into counts.** Run the inventory mode of the plugin's plan script, with the `count`
@@ -2145,6 +2150,7 @@ again what was skipped says in its step 2, and closes out again.
       Plumlayer did not answer after one try more, skip it and go on to the next.
    5. Return exactly one line: calls made, files on disk, calls skipped and why. No account of what
       the responses hold.
+   6. Run no program but the commands above: never Python, Node.js, jq, awk or sed.
    ```
 
 2. **Say the short version, with the link.**

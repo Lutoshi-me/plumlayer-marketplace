@@ -18,6 +18,11 @@ end when you have reported.
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with the Grep tool or the Read tool. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited to a page you opened, carrying who wrote it and
@@ -480,9 +485,9 @@ number alone, the rule above says whose.
 
 1. **Open what you start from**, in your first message, after the `started` write, as above:
    your pass brief, your Owed file where your dispatch names one, the carry file
-   step 2 names, `solicitation_get_package(packageId)` for the package's name, trade,
+   step 2 names, `mcp__plugin_plumlayer_plumlayer__solicitation_get_package(packageId)` for the package's name, trade,
    `manualSections`, `notes` and `categoryOrder`, `get_project` once, as reader mandate 1 says,
-   `list_spec_sections(projectId, sections: [<the codes your Reads: line names>])`, step 3's
+   `mcp__plugin_plumlayer_plumlayer__list_spec_sections(projectId, sections: [<the codes your Reads: line names>])`, step 3's
    `list_questions` reads by trade and by section, and the notes script of mandate 12's bullet on
    a general note against your sections. The read by trade names the trade your dispatch names;
    where the package's `tradeCode`, once read, differs from it, read the Questions again by that
@@ -543,7 +548,7 @@ number alone, the rule above says whose.
    since the plan was made: read none of that span, and name the section on `sections not
    checked:` as `manual changed` and on `anomalies:` as `section <code> not read: manual changed,
    run only`. Read each page of a group with
-   `get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
+   `mcp__plugin_plumlayer_plumlayer__get_page_text(fileId, pageInPdf, form: "text", repeated: "omit")`, all of the group's pages
    in one message, paging with `offset: nextOffset` until each page comes back whole. Record
    what a group's pages put in scope, step 5, before you read the next group.
    A paragraph is recorded by the part and the group whose page holds its first line. Where one

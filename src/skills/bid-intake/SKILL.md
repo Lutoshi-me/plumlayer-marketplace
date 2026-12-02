@@ -14,6 +14,8 @@ description: >
 
 {{command-shell}}
 
+{{own-programs}}
+
 Take a trade's subcontractor proposals (the PDFs a sub actually sent back against a bid package) and
 turn each one into the bundle of **cited bid entries** the leveling surface reads: who bid, what
 they included or excluded per scope row, the dollars they attached, their coverage, and their totals.

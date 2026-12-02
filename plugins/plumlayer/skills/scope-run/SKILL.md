@@ -12,6 +12,8 @@ description: >
 
 # Scope run
 
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with the Grep tool or the Read tool. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
+
 ## On a chain from project setup
 
 Arguments: $ARGUMENTS
@@ -1486,11 +1488,14 @@ lines.
       rewrite of it.
    3. Where a call's result came back inline instead, write the whole response object to the same
       place yourself with the Write tool, as JSON, and say so in your returned line.
-   4. Return exactly one line: pages fetched, rows on disk, bytes, and copied or transcribed for
-      each page. No account of what the sheets are, no sheet numbers, no titles.
+   4. Return exactly one line: pages fetched, rows on disk and bytes as
+      `sh '${CLAUDE_PLUGIN_ROOT}/scripts/run.sh' files.py rows '<the file>'` prints them for each file, and
+      copied or transcribed for each page. No account of what the sheets are, no sheet numbers, no
+      titles.
    5. Where a call cannot be made, because Claude Code refused it, your sign-in failed, or
       Plumlayer did not answer after one try more, stop and return exactly one line instead:
       `blocked: <tool> <sign-in, refused by the client or server>`.
+   6. Run no program but the commands above: never Python, Node.js, jq, awk or sed.
    ```
 
 3. **Turn it into counts.** Run the inventory mode of the plugin's plan script, with the `count`
@@ -2165,6 +2170,7 @@ again what was skipped says in its step 2, and closes out again.
       Plumlayer did not answer after one try more, skip it and go on to the next.
    5. Return exactly one line: calls made, files on disk, calls skipped and why. No account of what
       the responses hold.
+   6. Run no program but the commands above: never Python, Node.js, jq, awk or sed.
    ```
 
 2. **Say the short version, with the link.**

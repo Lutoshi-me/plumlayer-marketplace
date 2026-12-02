@@ -33,7 +33,11 @@ the session. These checks hold the text and the two helpers that make that work:
     named as the copy or its unfinished file, and pages past 90 MB before they are read.
 73. helpers-fenced: `pdf_look.py`, run through `_guard.py` as `run.sh` runs it, reads a PDF outside
     the runs folder and is refused a write outside it, its pages taken out included, and `files.py now` and `files.py lines`
-    write nothing.
+    write nothing. `files.py rows`, with a home and a Claude Code folder of its own, prints the counts line
+    for a saved answer and writes the fields named of the one list meant, and refuses in one line, exit 1
+    and nothing written, two lists with no `--list`, a `--list` path the answer lacks, an answer outside
+    both folders or linked there, one over 4 MB, one nested too deep, bytes not UTF-8, and a `<to>`
+    already there, linked out or outside the runs folder.
 74. scope-pass-running: the scope run's lead judges each runner it has out on `started.txt` by the
     session that started it, never by a unit's unmatched line or a timer, so a live runner is never
     started twice and a dead one is; no line reaches the ledger before `run.json`; a resume with no
@@ -741,6 +745,145 @@ def fence_errors(plugin_path: Path, harness: Path) -> list[str]:
     return errors
 
 
+def _tree(*folders: Path) -> dict[str, bytes]:
+    """Every file under the folders, by path, with its bytes; a link by where it points."""
+    found: dict[str, bytes] = {}
+    for folder in folders:
+        for path in sorted(folder.rglob("*")):
+            if path.is_symlink():
+                found[str(path)] = b"link " + os.fsencode(os.readlink(path))
+            elif path.is_file():
+                found[str(path)] = path.read_bytes()
+    return found
+
+
+def rows_errors(plugin_path: Path) -> tuple[list[str], int, bool]:
+    """`files.py rows` run through _guard.py as run.sh runs it, with a home and a Claude Code folder of
+    its own: (what went wrong, the cases run, whether the system let the check make a link)."""
+    errors: list[str] = []
+    scripts = plugin_path.resolve() / "scripts"
+    cases = 0
+    links = True
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        runs = home / ".plumlayer" / "runs" / "scope" / "p1"
+        runs.mkdir(parents=True)
+        saved = home / ".claude" / "projects" / "p" / "tool-results"
+        saved.mkdir(parents=True)
+        outside = Path(tmp) / "Jobs"
+        outside.mkdir()
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), CLAUDE_CONFIG_DIR=str(home / ".claude"))
+
+        def run(*args: str) -> tuple[int, str]:
+            r = subprocess.run([sys.executable, "-E", "-s", "-B", "-X", "utf8", str(scripts / "_guard.py"),
+                                "files.py", "rows", *args], capture_output=True, env=env, timeout=120)
+            return r.returncode, r.stdout.decode("utf-8", "replace").strip()
+
+        rows = [{"subject": f"scopeItem:u1-{i}", "name": f"Invented item {i}", "trade": "09", "extra": i}
+                for i in range(1, 4)]
+        answer = {"rows": rows, "matched": 3, "truncated": True, "nextOffset": 3}
+        blocks = saved / "toolu_01.txt"
+        blocks.write_text(json.dumps([{"type": "text", "text": json.dumps(answer)}]), encoding="utf-8")
+        grid = runs / "grid" / "page-000.json"
+        grid.parent.mkdir()
+        grid.write_text(json.dumps({"count": 2, "sheets": [{"sheetNumber": "A-1"}, {"sheetNumber": "A-2"}]}),
+                        encoding="utf-8")
+        top = runs / "list.json"
+        top.write_text(json.dumps([{"id": "a"}, {"id": "b"}]), encoding="utf-8")
+        two = runs / "recheck" / "page-000.json"
+        two.parent.mkdir()
+        two.write_text(json.dumps({"referenceRows": {"total": 1, "rows": [{"subject": "x"}]},
+                                   "manualRows": {"total": 2, "rows": [{"subject": "y"}, {"subject": "z"}]}}),
+                       encoding="utf-8")
+
+        # A text block beside a block of another type: the rows are the text block's, never the blocks.
+        mixed = saved / "toolu_02.txt"
+        mixed.write_text(json.dumps([{"type": "image", "source": {"type": "base64", "data": ""}},
+                                     {"type": "text", "text": json.dumps(answer)}]), encoding="utf-8")
+        # Rows that carry a `type` of their own, one of them `text`, are rows and no content blocks.
+        typed = runs / "typed.json"
+        typed.write_text(json.dumps([{"type": "text", "text": "an invented description"}, {"type": "item", "id": "b"}]),
+                         encoding="utf-8")
+        # A row holding half of a character pair parses and cannot be written as UTF-8.
+        lone = runs / "lone.json"
+        lone.write_text('{"rows": [{"name": "good"}, {"name": "\\ud800"}]}', encoding="utf-8")
+
+        # What it reads and writes when all is in order.
+        ok = [
+            ((str(blocks),), f"rows rows 3 bytes {blocks.stat().st_size} {blocks} matched 3 truncated true nextOffset 3"),
+            ((str(mixed),), f"rows rows 3 bytes {mixed.stat().st_size} {mixed} matched 3 truncated true nextOffset 3"),
+            ((str(typed),), f"rows - 2 bytes {typed.stat().st_size} {typed}"),
+            ((str(grid),), f"rows sheets 2 bytes {grid.stat().st_size} {grid}"),
+            ((str(top),), f"rows - 2 bytes {top.stat().st_size} {top}"),
+            ((str(two),), f"rows referenceRows.rows 1; manualRows.rows 2 bytes {two.stat().st_size} {two}"),
+        ]
+        for args, wanted in ok:
+            cases += 1
+            code, out = run(*args)
+            if code != 0 or out != wanted:
+                errors.append(f"files.py rows printed {out!r} with exit {code}, where {wanted!r} is meant")
+        written = runs / "rows" / "items.jsonl"
+        cases += 1
+        code, out = run(str(blocks), str(written), "subject", "name")
+        lines = written.read_text(encoding="utf-8").splitlines() if written.is_file() else []
+        if code != 0 or out != f"rows rows 3 {written} matched 3 truncated true nextOffset 3" or \
+                [json.loads(line) for line in lines] != [{"subject": r["subject"], "name": r["name"]} for r in rows] or \
+                any(list(json.loads(line)) != ["subject", "name"] for line in lines):
+            errors.append(f"files.py rows with two fields wrote {lines!r} and printed {out!r}")
+        chosen = runs / "rows" / "manual.jsonl"
+        cases += 1
+        code, out = run(str(two), str(chosen), "--list", "manualRows.rows")
+        if code != 0 or out != f"rows manualRows.rows 2 {chosen}" or not chosen.is_file() or \
+                chosen.read_text(encoding="utf-8").splitlines() != ['{"subject": "y"}', '{"subject": "z"}']:
+            errors.append(f"files.py rows with --list manualRows.rows printed {out!r}")
+
+        # Each refusal: exit 1, one line, nothing written anywhere.
+        (outside / "answer.json").write_text(json.dumps(answer), encoding="utf-8")
+        (outside / "kept.txt").write_bytes(b"the estimator's own file\n")
+        big = runs / "big.json"
+        big.write_bytes(b"[" + b" " * (4 * 1024 * 1024 - 1) + b"]")
+        deep = runs / "deep.json"
+        deep.write_bytes(b"[" * 100_000)
+        latin = runs / "latin.json"
+        latin.write_bytes(b'{"rows": [{"name": "caf\xe9"}]}')
+        there = runs / "rows" / "there.jsonl"
+        there.write_bytes(b"kept as it was\n")
+        refusals = [
+            ("two lists and no --list", (str(two), str(runs / "rows" / "a.jsonl")),
+             "holds more than one list of rows (referenceRows.rows, manualRows.rows)"),
+            ("a --list path the answer lacks", (str(two), str(runs / "rows" / "b.jsonl"), "--list", "sheets"),
+             "holds no list of rows at sheets"),
+            ("an answer outside both folders", (str(outside / "answer.json"),), "it reads only a file in the Plumlayer folder"),
+            ("a file of 4 MB and one byte", (str(big),), "it is larger than 4 MB"),
+            ("100,000 nested lists", (str(deep),), "as a Plumlayer answer"),
+            ("bytes that are not UTF-8", (str(latin),), "as a Plumlayer answer"),
+            ("a row that cannot be written as UTF-8", (str(lone), str(runs / "rows" / "lone.jsonl")), "as a Plumlayer answer"),
+            ("a <to> already there", (str(top), str(there)), "it is already there"),
+            ("a <to> outside the runs folder", (str(top), str(outside / "rows.jsonl")), ""),
+        ]
+        try:
+            (runs / "source-link.json").symlink_to(outside / "answer.json")
+            (runs / "rows" / "dest-link.jsonl").symlink_to(outside / "kept.txt")
+        except (OSError, NotImplementedError):
+            links = False
+        if links:
+            refusals += [
+                ("a link in the runs folder to an answer outside it", (str(runs / "source-link.json"),),
+                 "it reads only a file in the Plumlayer folder"),
+                ("a <to> that is a link to a file outside the runs folder",
+                 (str(top), str(runs / "rows" / "dest-link.jsonl")), "it is already there"),
+            ]
+        for what, args, wanted in refusals:
+            cases += 1
+            before = _tree(home, outside)
+            code, out = run(*args)
+            if code != 1 or len(out.splitlines()) != 1 or wanted not in out:
+                errors.append(f"files.py rows did not refuse {what} in one line: exit {code}, {out!r}")
+            if _tree(home, outside) != before:
+                errors.append(f"files.py rows wrote a file on refusing {what}")
+    return errors, cases, links
+
+
 # --------------------------------------------------------------------------- the checks
 
 
@@ -944,10 +1087,20 @@ def check_pdf_look(plugin_path: Path, marketplace_root: Path, result_cls):
 
 def check_helpers_fenced(plugin_path: Path, marketplace_root: Path, result_cls):
     errors = fence_errors(plugin_path, marketplace_root / "harness")
+    rows_found, rows_cases, links = rows_errors(plugin_path)
+    errors += rows_found
     detail = ("pdf_look.py through _guard.py read a PDF outside the runs folder and was refused its --out there, "
               "and took its pages out into the runs folder and was refused them outside it; "
               "files.py now and lines printed their one line and wrote nothing; files.py new made a runner file "
-              "holding `begun`, refused one already there leaving it whole, and refused a file outside the runs folder")
+              "holding `begun`, refused one already there leaving it whole, and refused a file outside the runs folder; "
+              f"files.py rows in {rows_cases} cases with a home and a Claude Code folder of its own: the counts line "
+              "for an answer Claude Code saved as content blocks, a grid page, a list at the top and two lists, two "
+              "fields written in their order, one of two lists written by --list, and each refusal in one line with "
+              "exit 1 and nothing written (two lists with no --list, a --list path the answer lacks, an answer outside "
+              "both folders, 4 MB and one byte, 100,000 nested lists, bytes not UTF-8, a <to> already there, a <to> "
+              "outside the runs folder"
+              + (", a link in the runs folder to an answer outside it and a <to> linked to a file outside it)"
+                 if links else "); the two link cases skipped, since this computer let the check make no link"))
     if errors:
         detail += " | " + "; ".join(errors)
     return result_cls("helpers-fenced", not errors, detail=detail)

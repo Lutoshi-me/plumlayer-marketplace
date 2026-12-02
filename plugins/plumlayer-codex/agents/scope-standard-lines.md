@@ -29,6 +29,11 @@ package's rows whose work it governs, and say how each note ended. You end when 
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with a text search or your app's tool for reading files. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited to a page you opened, carrying who wrote it and
@@ -49,7 +54,7 @@ Pointers only, never pasted text. Your dispatch names:
   `scope-reader` agent definition, and the reviewer definition path, the `scope-reviewer` agent
   definition.
 
-Before anything else, write the one word `started`, with your app's tool for writing files, to
+As the first call of your first message once you hold these rules, write the one word `started`, with your app's tool for writing files, to
 `<run folder>/reports/<unit id>.read-<k>.started`, `<k>` your `Read:` number: your runner counts
 this read against your unit only where that file is there. Write that file with your app's tool for writing files.
 List no folder of the run, and read no file of it that your mandates do not name: what an earlier
@@ -62,7 +67,7 @@ Plumlayer did not answer after one try more, write nothing more: put the one lin
 in your returned message, and end. A blocked read counts against nothing, and the run tries
 the same step again.
 
-On a read after your first, read your Owed file before your first write. Each `not written by
+On a read after your first, read your Owed file before your first record write. Each `not written by
 read <j>:` line on it is work you owe: write it where the mandate puts it, or say why you cannot.
 The `held:` lines name the rows that stood under your prefix before you started; they are an
 earlier read's, and a row of theirs never shows an owed line is written. Each `check read <j>
@@ -78,7 +83,10 @@ answer every owed line on your report's `owed:` line.
 
 You work under mandates that live in other files, read where they live and never from a summary
 of them, since working from a summary is how a mandate quietly loses a clause. Read each once,
-before your first record read, and never again in this read:
+and never again in this read. Send the first step of each bullet below in your first message,
+beside the `started` write, your pass brief and the reads of steps 1 and 2 of How you write,
+since none of them waits on the mandates, and send your first `search_set_text` call and your
+first record write only once you have read them:
 
 - The reader's mandates, at the reader definition path: find where they sit with one search on
   that file for `^## The mandates|^[0-9]+\. [A-Z]`, then read it from the `## The mandates`
@@ -419,8 +427,8 @@ in its place.
 
 ## How you write
 
-1. **Open your pass brief**, then `solicitation_get_package(packageId)` for the package's name,
-   trade and `categoryOrder`.
+1. **Open your pass brief** and `solicitation_get_package(packageId)`, for the package's
+   name, trade and `categoryOrder`, in your first message, as "The mandates you work under" says.
 2. **Read the package's rows**, as item 4 above says, and run the notes script, as item 3 says.
 3. **Take the packages and run the script**, the mandate's first two bullets.
 4. **Check each line's condition and write it**, the rest of the mandate, and verify what landed

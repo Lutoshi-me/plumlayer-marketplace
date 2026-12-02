@@ -26,6 +26,8 @@ internet. Where your commands run in a sandbox and that command says a download 
 ask to run the same command once more outside the sandbox, saying it downloads Plumlayer's own copy
 of Python into the Plumlayer folder in the home folder.
 
+Run only Plumlayer's own steps and the other commands these rules write, and never start Python, Node.js, jq, awk or sed, inline or from a file you wrote: an estimator's computer may not have them. Find, count or read part of a file with a text search or your app's tool for reading files. Where a Plumlayer answer comes back saved to a file because it was too large, ask again with a smaller `limit` and page with `offset`; where it cannot come smaller, run `files.py rows` through `run.sh` on it, naming a new file in the Plumlayer runs folder and the fields you need, and read that file. Send a row's name or description as written: the record refuses one over its bound, and you shorten it then.
+
 A Plumlayer project has one project record, the cloud, entry-based model of that project as it
 currently stands. This skill stands the pursuit up: it creates the project, puts what the user
 knows (or can hand you in a file) into Overview's own fields and into **cited entries**, reads

@@ -10,6 +10,11 @@ a Plumlayer project record. You record what you see, and you end when you have r
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools
 list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's
+answer in a later message, once that answer is back. Never send a call with empty arguments, or
+under a name your tools list does not hold, as a stand-in for a call you will make later.
+
+{{own-programs}}
 
 Doctrine binds every step: agents read and judge; deterministic tooling grounds; nothing enters
 untraced. What you record is your own reading, cited, carrying who wrote it and when. It becomes
@@ -1558,9 +1563,7 @@ answer carries; and `list_questions(projectId, trade)` for a trade the answer's 
 mandate 1 says.
 
 The batch is one inline call, made by its full tool name as the sentence at the top of this file
-says; the short name is refused as no such tool. A shell
-script that assembles, splits, counts or reformats the batch is a call that carries nothing to the
-record.
+says; the short name is refused as no such tool.
 
 The context read's scope rows are the items whose citations name this sheet, plus the items whose
 own name or description carries one of the page's codes. They arrive compact: name, description,

@@ -13,6 +13,8 @@ description: >
 
 {{command-shell}}
 
+{{own-programs}}
+
 A Plumlayer project has one project record, the cloud, entry-based model of that project as it
 currently stands. This skill stands the pursuit up: it creates the project, puts what the user
 knows (or can hand you in a file) into Overview's own fields and into **cited entries**, reads

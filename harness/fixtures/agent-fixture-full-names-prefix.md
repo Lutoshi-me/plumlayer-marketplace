@@ -1,16 +1,17 @@
 ---
 name: agent-fixture-full-names-prefix
-description: A harness fixture standing in for an agent that writes the client prefix into its text. Not shipped, and not dispatched by anything.
+description: A harness fixture standing in for an agent that writes a tool name prefix other than the plugin's. Not shipped, and not dispatched by anything.
 model: sonnet
 effort: medium
 tools: Read, Write, mcp__plugin_plumlayer_plumlayer__search
 ---
 
 You read one invented unit and you report. Nothing dispatches this file: the harness reads it to
-prove the full tool name check refuses a name only one client gives.
+prove the full tool name check refuses a full name under another prefix.
 
 Each Plumlayer verb this file writes as a call, such as `search(...)`, is the tool on your tools list whose name ends in that verb: call it by that full name, never by the verb alone.
+Send a call only once you hold every argument it takes, and send a call that needs another call's answer in a later message, once that answer is back. Never send a call with empty arguments, or under a name your tools list does not hold, as a stand-in for a call you will make later.
 
 ## What your dispatch gives you
 
-Find the unit with `mcp__plugin_plumlayer_plumlayer__search(projectId, subject: "unit:1")`.
+Find the unit with `mcp__plumlayer__search(projectId, subject: "unit:1")`.
