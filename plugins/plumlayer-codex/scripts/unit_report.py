@@ -371,16 +371,18 @@ REVIEW_LABELS = (
     "terms too general", "pages opened", "created",
     "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
     "questions replied ids", "questions linked", "questions alone", "sent", "trades",
-    "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
-    "compared", "left by the parts", "sections not checked", "families not checked",
+    "sheet readings written", "anomalies", "grain questions", "rows named for their heading", "silent sections",
+    "unspecified work", "compared", "left by the parts", "sections not checked", "families not checked",
     "standard lines found later", "headings written", "rows ordered", "rows on other packages",
-    "bounds reached", "left", "door-owned suggestions", "not written", "owed",
+    "exclusions naming this package", "bounds reached", "left", "door-owned suggestions", "not written", "owed",
 )
-# The labels a package review's report gained with its allowance and second review, and then with
-# its rows held by their names. A report without them still reads whole, so a report written
-# before them is read as it was; the review's own checks (`review_mismatches`) name each one
-# missing as a mismatch.
-REVIEW_LATER_LABELS = ("role", "allowance", "terms", "left", "headings read with fields")
+# The labels a package review's report gained with its allowance and second review, then with its
+# rows held by their names, and then with the rows named for their heading and its search for
+# exclusion rows naming its package. A report without them still reads whole, so a report written
+# before them is read as it was; the review's own checks (`review_mismatches`) name each one missing
+# as a mismatch.
+REVIEW_LATER_LABELS = ("role", "allowance", "terms", "left", "headings read with fields", "rows named for their heading",
+                       "exclusions naming this package")
 # The four of them a first review's report has held since reviews named what they left: a second
 # review's handoff reads a first review missing any of these as one written before then.
 REVIEW_LEFT_LABELS = ("role", "allowance", "terms", "left")
@@ -2315,6 +2317,7 @@ def repairs_only(entries: list[dict]) -> bool:
     """
     return bool(entries) and all(
         entry["check"] is None and _FAILED_RE.match(entry["line"]) and _REPAIR_CHECK_RE.search(entry["line"])
+        and not any(name in entry["line"] for name in _NOT_REPAIR_CHECKS)
         for entry in entries
     )
 
@@ -2890,8 +2893,9 @@ ALLOWANCE_LEFT = "the allowance was reached"
 # The fewest terms a review's search list holds, where it harvested at least as many words.
 TERMS_FLOOR = 20
 # The steps of How you review that a review's allowance can leave to the second review: the
-# harvest (3) through the search of the terms (8), and the headings (9) on a first review.
-LEFT_STEPS = range(3, 10)
+# harvest (3) through the search of the terms (8), and the pairs and the rows named for their
+# heading (9) and the exclusions and the headings (10) on a first review.
+LEFT_STEPS = range(3, 11)
 
 _HARVESTED_COUNT_RE = {
     "rows": re.compile(r"\brows (\d+) of (\d+)\b"),
@@ -2915,6 +2919,9 @@ _ROLE_LINE_RE = re.compile(r"^(first|second, (?:none left|continue|whole))$")
 _RANGE_RE = re.compile(r"^([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
 _REFUSED_SEARCH_RE = re.compile(r"^unsearched (.+), refused by the rate limit five times, run only$")
 _REPAIR_CHECK_RE = re.compile(r"\b(?:headings|rows ordered)\b")
+# A review's own checks of step 9 and step 10, whose failure a retry answers by reviewing its
+# package, though its words may hold "headings": never a repair of the headings alone.
+_NOT_REPAIR_CHECKS = ("rows named for their heading", "exclusions naming this package")
 
 
 _EPSILON = 1e-9
@@ -3553,6 +3560,196 @@ def fields_findings(found: dict[str, list[str]], rows_limit: int | None) -> tupl
     return out, used, stopped is not None
 
 
+# The rows named for their heading: `names_scan.py headings` writes the candidates it printed to
+# `reports/<unit id>-heading-rows.txt`, `headings given: <n>` and then one `candidate <k>: <subject>
+# | <name> | <why>` a line, or `none`; the review answers each on `rows named for their heading:`
+# as `candidate <k>: <outcome>`.
+HEADING_ROWS_LABEL = "rows named for their heading"
+HEADING_ROWS_SUFFIX = "-heading-rows.txt"
+# The step of How you review that runs the script, which a first review stopped at its allowance
+# leaves to its second review.
+HEADING_ROWS_STEP = 9
+_HEADINGS_GIVEN_RE = re.compile(r"^headings given: ([0-9]+)$")
+_HEADING_CANDIDATE_RE = re.compile(r"^candidate ([1-9][0-9]*): (\S+) \| (.+) \| (.+)$")
+_CANDIDATE_OUTCOME_RE = re.compile(r"^candidate ([1-9][0-9]*): (.+)$")
+HEADING_ROW_OUTCOMES: tuple[tuple[str, re.Pattern], ...] = (
+    ("not on this package", re.compile(r"^not on this package$")),
+    ("not named so now", re.compile(r"^not named so now$")),
+    ("kept", re.compile(r"^kept, (?:a kind|a group|a family|a system|the one row of a one-product package)$")),
+    ("combined", re.compile(r"^combined, on anomalies$")),
+    ("retired", re.compile(r"^retired, on anomalies$")),
+    ("on grain questions", re.compile(r"^on grain questions$")),
+    ("not judged", re.compile(rf"^not judged, {re.escape(ALLOWANCE_LEFT)}$")),
+)
+
+
+def heading_rows_path(run_folder: Path, unit: str) -> Path:
+    return run_folder / REPORTS_FOLDER / f"{unit}{HEADING_ROWS_SUFFIX}"
+
+
+def load_heading_rows(path: Path) -> tuple[int, dict[int, str]] | None:
+    """The saved list's `headings given:` count and each candidate's line by its number, or None
+    where it is not on file or is in no shape the script writes."""
+    try:
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except (OSError, UnicodeDecodeError):
+        return None
+    given = _HEADINGS_GIVEN_RE.match(lines[0]) if lines else None
+    if given is None:
+        return None
+    candidates: dict[int, str] = {}
+    for line in lines[1:]:
+        if line == "none":
+            continue
+        match = _HEADING_CANDIDATE_RE.match(line)
+        if match is None:
+            return None
+        candidates[int(match.group(1))] = line
+    return int(given.group(1)), candidates
+
+
+def heading_rows_findings(found: dict[str, list[str]], run_folder: Path, unit: str, ran: bool,
+                          limits: dict[str, int]) -> list[str]:
+    """
+    A review's `rows named for their heading:` held to the list `names_scan.py headings` saved for
+    it, each a `rows named for their heading <value>` mismatch. Refused: no list on a read that ran
+    step 9 (`ran`); `headings given: 0` where the review harvested rows; a candidate not answered,
+    answered twice or past the list; an entry in no shape, or an outcome outside the list;
+    `on grain questions` where that line reads none; `retired` or `combined` with no `same work`
+    entry on `anomalies:`; and `not judged` with no allowance limit named. Its claim is that every
+    candidate the script printed was answered, not that every row named for its heading was found:
+    names are the names rows were created with.
+    """
+    label = HEADING_ROWS_LABEL
+    path = heading_rows_path(run_folder, unit)
+    saved = load_heading_rows(path)
+    entries = _entries(found, label)
+    out: list[str] = []
+    if saved is None:
+        if ran or entries:
+            out.append(f"{label} no list from the heading scan at {REPORTS_FOLDER}/{path.name}")
+        return out
+    given, candidates = saved
+    counts = harvested_counts(found)
+    if given == 0 and counts is not None and counts["rows"] > 0:
+        out.append(f"{label} headings given 0, where {counts['rows']} rows were harvested")
+    seen: dict[int, int] = {}
+    anomalies = " ".join(_entries(found, "anomalies"))
+    for entry in entries:
+        match = _CANDIDATE_OUTCOME_RE.match(entry.strip("`"))
+        if match is None:
+            out.append(f"{label} entry {entry[:120]!r} is not `candidate <k>: <outcome>`")
+            continue
+        number, outcome = int(match.group(1)), match.group(2).strip().rstrip(";").strip()
+        seen[number] = seen.get(number, 0) + 1
+        if number not in candidates:
+            out.append(f"{label} candidate {number} past the list of {len(candidates)}")
+            continue
+        name = next((n for n, pattern in HEADING_ROW_OUTCOMES if pattern.match(outcome)), None)
+        if name is None:
+            out.append(f"{label} candidate {number}: {outcome[:80]} is no outcome the reviewer's definition lists")
+        elif name == "on grain questions" and _is_none(found.get("grain questions", [])):
+            out.append(f"{label} candidate {number} on grain questions, and that line reads none")
+        elif name in ("retired", "combined") and "same work" not in anomalies:
+            out.append(f"{label} candidate {number} {name}, and no `same work` entry is on anomalies")
+        elif name == "not judged" and not [limit for limit in limits if limit != "items"]:
+            # The items limit stops step 5 alone, never a candidate's judgment.
+            out.append(f"{label} candidate {number} not judged with no allowance limit named")
+    for number in sorted(candidates):
+        if number not in seen:
+            out.append(f"{label} candidate {number} not answered")
+    for number, times in sorted(seen.items()):
+        if times > 1:
+            out.append(f"{label} candidate {number} answered {times} times")
+    return out
+
+
+# The review's one search for exclusion rows on other packages that name its package, mandate 5,
+# said on `exclusions naming this package:` in one of three shapes, or `none` on a read that reviews
+# nothing.
+EXCLUSION_LINE_LABEL = "exclusions naming this package"
+_EXCLUSION_SEARCHED_RE = re.compile(
+    r"^searched, ([0-9]+) found: ([0-9]+) carried already, ([0-9]+) carrying rows created, ([0-9]+) left on "
+    r"door-owned suggestions(?:, ([0-9]+) on not written)?\.?$")
+# The bound on record `search` calls, which `stopped` names and `bounds reached:` names with it.
+RECORD_SEARCHES_BOUND = 15
+_EXCLUSION_STOPPED_RE = re.compile(rf"^stopped, record searches {RECORD_SEARCHES_BOUND}: \S.*$")
+_EXCLUSION_NOT_SEARCHED = f"not searched, {ALLOWANCE_LEFT}"
+EXCLUSION_LINE_SHAPE = ("`searched, <n> found: <c> carried already, <k> carrying rows created, <l> left on door-owned "
+                        "suggestions`, with `, <d> on not written` after it where the allowance stopped a create, "
+                        "`stopped, record searches 15: <what it left>` or `not searched, the allowance was reached`")
+
+
+def record_searches_reached(found: dict[str, list[str]]) -> bool:
+    """Whether `bounds reached:` names the bound on record `search` calls, at its own number."""
+    for entry in _entries(found, "bounds reached"):
+        match = _BOUND_ENTRY_RE.match(entry)
+        if match and match.group(1).strip().lower().startswith("record search") and (
+                int(match.group(2)) == RECORD_SEARCHES_BOUND):
+            return True
+    return False
+
+
+def exclusion_line_findings(found: dict[str, list[str]], second: bool, limits: dict[str, int]) -> list[str]:
+    """
+    A review's `exclusions naming this package:` line, each an `exclusions naming this package
+    <value>` mismatch, on a read that reviews its package: the line in one of its three shapes and
+    never `none`; on `searched`, the rows carried already, the carrying rows created, the rows
+    left on door-owned suggestions and the creates the allowance stopped, named `on not written`,
+    adding up to the rows found, the carrying rows created at most the subjects on `created
+    subjects:`, the rows left at most the entries on `door-owned suggestions:`, and the creates
+    stopped at most the `not written:` entries whose reason is the allowance, with an allowance
+    limit named; `stopped` only where `bounds reached:` names the record searches bound at its own
+    number; `not searched` only on a first review that names a limit that stops it, which the
+    items limit never does. A read that reviews nothing,
+    a repair of the headings alone or a second review in mode none left, is not held to it. It holds
+    the review's own counts to each other and to its other lines, never to the record.
+    """
+    label = EXCLUSION_LINE_LABEL
+    text = _one(found, label)
+    if _is_none(found.get(label, [])):
+        return [f"{label} none on a read that reviews its package"]
+    searched = _EXCLUSION_SEARCHED_RE.match(text)
+    if searched:
+        n, c, k, l = (int(g) for g in searched.groups()[:4])
+        d = int(searched.group(5)) if searched.group(5) is not None else 0
+        out: list[str] = []
+        if c + k + l + d != n:
+            said = f"{c} carried already, {k} created and {l} left" if searched.group(5) is None else (
+                f"{c} carried already, {k} created, {l} left and {d} on not written")
+            out.append(f"{label} {said} add up to {c + k + l + d}, not the {n} found")
+        # An entry counts by its reason field alone, its fourth, never by those words elsewhere in it.
+        deferred = 0
+        for entry in _entries(found, "not written"):
+            fields = not_written_fields(entry)
+            if fields is not None and fields[3].strip().rstrip(".") == ALLOWANCE_LEFT:
+                deferred += 1
+        if d > deferred:
+            out.append(f"{label} {d} on not written, past the {deferred} entries on `not written:` whose reason is "
+                       f"{ALLOWANCE_LEFT}")
+        elif d and not [name for name in limits if name != "items"]:
+            out.append(f"{label} {d} on not written with no allowance limit named")
+        created = len(subject_ranges(found.get("created subjects", []))[0])
+        if k > created:
+            out.append(f"{label} {k} carrying rows created, past the {created} on `created subjects:`")
+        suggested = len(_entries(found, "door-owned suggestions"))
+        if l > suggested:
+            out.append(f"{label} {l} left on door-owned suggestions, past the {suggested} on that line")
+        return out
+    if _EXCLUSION_STOPPED_RE.match(text):
+        if not record_searches_reached(found):
+            return [f"{label} stopped, and `bounds reached:` does not name the record searches bound"]
+        return []
+    if text.rstrip(".") == _EXCLUSION_NOT_SEARCHED:
+        if second:
+            return [f"{label} not searched on a second review, which always runs step 10"]
+        # The items limit stops step 5 alone, never step 10.
+        if not [name for name in limits if name != "items"]:
+            return [f"{label} not searched with no allowance limit that stops the review named"]
+        return []
+    return [f"{label} {text[:120]!r} is not {EXCLUSION_LINE_SHAPE}"]
+
+
 def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, owed: dict | None) -> list[str]:
     """
     A package review's own checks, beyond its shape, each a `<check> <value>` mismatch:
@@ -3576,6 +3773,12 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
     - `left by the parts`: `left_items_findings`, the items held to the package's saved list; on a
       second review in mode continue the items handed are the carried items still live, and where
       its first review handed them on as their text, either none or the count of those entries.
+    - `rows named for their heading`: `heading_rows_findings`, each candidate the heading scan
+      printed answered once; the scan's list is owed on every read that ran step 9, which a first
+      review stopped at its allowance leaves on `left:`.
+    - `exclusions naming this package`: `exclusion_line_findings`, the line's counts adding up and
+      held to the review's other lines, a stop only at the record searches bound, and the search
+      left unmade only by a first review stopped at its allowance.
     - `terms`: the search list is on file with as many lines as `terms:` lists, at least the floor
       on a review that wrote it (a second review in mode continue keeps the first review's), and
       every line of it is searched, by this review or on a second review in mode continue by the
@@ -3681,15 +3884,23 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
         match = _LEFT_LINE_RE.match(left)
         steps = [int(n) for n in match.group(1).split(", ")] if match else []
         if match is None or any(n not in LEFT_STEPS for n in steps):
-            out.append(f"left {left or 'blank'} is not `steps <n>, <n>` of steps 3 to 9 after an allowance limit")
+            out.append(f"left {left or 'blank'} is not `steps <n>, <n>` of steps 3 to 10 after an allowance limit")
         elif "items" in limits and 5 not in steps:
             out.append(f"left {left} leaves out step 5 after the items limit")
+        elif not stopping and steps != [5]:
+            out.append(f"left {left} names more than step 5 after the items limit alone, which stops no other step")
         if stopping and not second and not (
                 _is_none(found.get("headings written", [])) and _is_none(found.get("rows ordered", []))):
             out.append("headings written by a first review that stopped at its allowance; its second review settles them")
     elif not _is_none(found.get("left", [])):
         out.append(f"left {left} with no allowance limit named on bounds reached")
     out += left_items_findings(found, run_folder, unit, state, limits)
+    # A first review stopped at its allowance leaves step 9 to its second review, which runs it
+    # whatever its own allowance says.
+    left_match = _LEFT_LINE_RE.match(left)
+    left_steps = [int(n) for n in left_match.group(1).split(", ")] if left_match else []
+    out += heading_rows_findings(found, run_folder, unit, second or HEADING_ROWS_STEP not in left_steps, limits)
+    out += exclusion_line_findings(found, second, limits)
     terms = _TERMS_LINE_RE.match(_one(found, "terms"))
     if terms is None:
         out.append(f"terms line {_one(found, 'terms')!r} is not `<n> listed, searched <ranges>`")

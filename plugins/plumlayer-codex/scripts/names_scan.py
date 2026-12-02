@@ -18,6 +18,9 @@ Usage:
 
     sh run.sh names_scan.py pass <ledger> <window> <pass id> --plan <read-plan> --names-dir <dir>
     sh run.sh names_scan.py boundary <ledger> <window> --names-dir <dir>
+    sh run.sh names_scan.py headings --run '<run folder>' --review '<unit id>' <<'EOF'
+    heading: <each heading of the rows the review harvested>
+    EOF
 
 pass: every unit of the pass's plan block whose latest `verified` line in the window reads
 `result ok` must have at least as many distinct subjects on the names files as that line's
@@ -66,11 +69,31 @@ or a wing or side by its direction ("east wing", "north side"). A reader names w
 reads across the job, so two rows apart by their level or side alone are named to the estimator
 as the same work twice. A name that is only a place keeps its words.
 
+headings: for a package review, the rows named for a heading of the package, for the package or
+for a section on it. It reads the review's package off `plan/window-3.json` (a second review
+reads its first review's), its name and the sections it lists off `plan/packages.json`, each
+section's title off `plan/spec-sections.json`, and every row's name off the names files. A row is
+a candidate where its name, in lower case with a final s taken off each word, reads as a heading
+given on stdin, as the package's name or as a section title on the package. A name that only ends
+with a heading ("Prefabricated balconies" under "Balconies") is a kind under it and no
+candidate. The name is
+compared as written and once its trailing place is taken off as two names alike are compared,
+and then a trailing ` at`, ` in` or ` on` and the words after it ("Floor tile at corridors" reads
+as "floor tile"). It prints, and writes to `<run folder>/reports/<unit id>-heading-rows.txt`:
+
+    headings given: <n>
+    candidate <k>: <subject> | <name> | heading <h>      or `| package name`, `| section <code> title`
+
+or `none` after the first line where no row is a candidate. A match makes a candidate and is
+never evidence that the row is too wide. Names are the names rows were created with: a row
+renamed since, or one not on the names files, is no candidate.
+
 Exit codes: 0 the check passed and the lines are printed; 1 a named failure (a file missing or a
 line in no shape); 2 the names are not whole, the refusal on stderr naming the units.
 
-Grounding role: reads files and compares strings. It reads no record; the counts it holds the
-names to are the ones the runner verified against the record.
+Grounding role: reads files and compares strings, and `headings` writes its list in the run
+folder. It reads no record; the counts it holds the names to are the ones the runner verified
+against the record.
 """
 
 from __future__ import annotations
@@ -137,6 +160,126 @@ def alike_key(name: str) -> str:
         if not stripped or stripped == key:
             return key
         key = stripped
+
+
+# A place phrase `headings` also takes off a row's name: ` at`, ` in` or ` on` and the words after it,
+# so "Floor tile at corridors" reads as "floor tile". It never opens the name.
+_TRAILING_PREPOSITION_RE = re.compile(r" (?:at|in|on) .+$")
+
+
+def heading_key(text: str) -> str:
+    """A name or a heading in its normal form with a final s taken off each word, so a heading in
+    the plural and a row's name in the singular read alike."""
+    return " ".join(word[:-1] if len(word) > 1 and word.endswith("s") else word for word in normal(text).split())
+
+
+def name_keys(name: str) -> list[str]:
+    """
+    What `headings` compares a row's name on: its heading key, and the same once each trailing
+    place phrase is taken off as `alike_key` takes it, and then a trailing ` at`, ` in` or ` on`
+    and the words after it.
+    """
+    keys = [heading_key(name)]
+    placeless = _TRAILING_PREPOSITION_RE.sub("", alike_key(name)).strip()
+    if placeless:
+        keys.append(heading_key(placeless))
+    return list(dict.fromkeys(key for key in keys if key))
+
+
+def _subject_order(subject: str) -> tuple:
+    """A subject sorted by its unit, then by each number in it as a number."""
+    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in re.split(r"([0-9]+)", subject))
+
+
+def package_names(run: Path, review: str) -> tuple[str | None, list[tuple[str, str]]]:
+    """
+    The review's package name and each section it lists with its title, off `plan/window-3.json`,
+    `plan/packages.json` and `plan/spec-sections.json`, as `manual_notes.py` reads them. A second
+    review reads its first review's package.
+    """
+    import json
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import manual_parts  # noqa: E402
+    import plan_inventory  # noqa: E402
+
+    if review.endswith(plan_inventory.SECOND_REVIEW_SUFFIX):
+        review = review[: -len(plan_inventory.SECOND_REVIEW_SUFFIX)]
+    plan_path = run / "plan" / "window-3.json"
+    try:
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ScanError(f"no window 3 plan file to read at {plan_path}: {e}") from e
+    chains = plan.get("chains") if isinstance(plan, dict) else None
+    if not isinstance(chains, list):
+        raise ScanError(f"the window 3 plan at {plan_path} holds no list of chains")
+    chain = next((c for c in chains if isinstance(c, dict) and c.get("review") == review), None)
+    if chain is None:
+        raise ScanError(f"the window 3 plan carries no chain for {review}")
+    name = chain.get("name") if isinstance(chain.get("name"), str) else None
+    codes: list[str] = []
+    try:
+        packages = json.loads((run / "plan" / "packages.json").read_text(encoding="utf-8"))
+        rows = packages.get("packages", []) if isinstance(packages, dict) else packages
+        package = next((row for row in rows if isinstance(row, dict) and row.get("id") == chain.get("packageId")), None)
+        if package is not None:
+            name = package.get("name") if isinstance(package.get("name"), str) else name
+            codes = manual_parts.section_codes(package)
+    except (OSError, ValueError, AttributeError, TypeError, manual_parts.SectionError):
+        pass
+    try:
+        listed = json.loads((run / "plan" / "spec-sections.json").read_text(encoding="utf-8"))
+        titles = {row["csi"]: row.get("title") for row in listed.get("sections", []) if isinstance(row, dict)}
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        titles = {}
+    sections = [(code, titles[code]) for code in codes if isinstance(titles.get(code), str) and titles[code].strip()]
+    return name, sections
+
+
+def heading_candidates(names: dict[str, dict], headings: list[str], package: str | None,
+                       sections: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
+    """
+    Each row on the names files whose name reads as one of `headings`, as the package's name or as
+    a section title on the package, as `(subject, name, why)`, `why` being `heading <h>`, `package
+    name` or `section <code> title`. A name that only ends with a heading is no candidate.
+    """
+    wanted = [(heading_key(h), h) for h in headings if heading_key(h)]
+    package_key = heading_key(package) if package else ""
+    section_keys = [(heading_key(title), code) for code, title in sections if heading_key(title)]
+    rows: dict[str, str] = {}
+    for entry in names.values():
+        rows.update(entry["subjects"])
+    out: list[tuple[str, str, str]] = []
+    for subject in sorted(rows, key=_subject_order):
+        name = rows[subject]
+        keys = name_keys(name)
+        why = next((f"heading {h}" for key in keys for folded, h in wanted if key == folded), None)
+        if why is None and package_key and package_key in keys:
+            why = "package name"
+        if why is None:
+            why = next((f"section {code} title" for folded, code in section_keys if folded in keys), None)
+        if why is not None:
+            out.append((subject, name, why))
+    return out
+
+
+def heading_rows_path(run: Path, unit: str) -> Path:
+    return run / "reports" / f"{unit}-heading-rows.txt"
+
+
+def headings_given(text: str) -> list[str]:
+    """The `heading: <h>` lines on stdin, each heading once, in order."""
+    out: list[str] = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if not line.lower().startswith("heading:"):
+            raise ScanError(f"stdin line {number} is not `heading: <a heading of the rows you harvested>`")
+        heading = line[len("heading:"):].strip()
+        if heading and heading not in out:
+            out.append(heading)
+    return out
 
 
 def read_ledger(path: Path, window: str) -> dict:
@@ -347,8 +490,13 @@ def main(argv: list[str] | None = None) -> int:
     edge.add_argument("ledger", type=Path)
     edge.add_argument("window")
     edge.add_argument("--names-dir", type=Path, required=True)
+    rows = sub.add_parser("headings")
+    rows.add_argument("--run", type=Path, required=True)
+    rows.add_argument("--review", required=True)
     args = parser.parse_args(argv)
 
+    if args.mode == "headings":
+        return _headings(args.run, args.review)
     try:
         if args.window not in ("1", "2", "3"):
             raise ScanError(f"window {args.window!r}: the names scan runs in windows 1, 2 and 3")
@@ -401,6 +549,42 @@ def main(argv: list[str] | None = None) -> int:
     except ScanError as e:
         print(f"names_scan: {e}", file=sys.stderr)
         return 1
+
+
+def _headings(run: Path, review: str) -> int:
+    """`headings`: print the rows named for a heading, the package or a section, and save the list."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from _stdin import NothingPiped, piped  # noqa: E402
+
+    try:
+        if not run.is_dir():
+            raise ScanError(f"no run folder at {run}")
+        package, sections = package_names(run, review)
+        try:
+            data = piped()
+        except NothingPiped:
+            raise ScanError("nothing came on stdin; give one `heading: <h>` line for each heading of the rows you "
+                            "harvested, in a quoted heredoc") from None
+        try:
+            headings = headings_given(data.decode("utf-8"))
+        except UnicodeDecodeError:
+            raise ScanError("the lines on stdin are not UTF-8 text") from None
+        found = heading_candidates(read_names(run / "names"), headings, package, sections)
+        lines = [f"headings given: {len(headings)}"]
+        lines += [f"candidate {k}: {subject} | {name} | {why}" for k, (subject, name, why) in enumerate(found, 1)]
+        if not found:
+            lines.append("none")
+        path = heading_rows_path(run, review)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        temp.replace(path)
+    except (ScanError, OSError) as e:
+        print(f"names_scan: {e}", file=sys.stderr)
+        return 1
+    for line in lines:
+        print(line)
+    return 0
 
 
 if __name__ == "__main__":

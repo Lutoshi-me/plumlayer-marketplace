@@ -15006,8 +15006,21 @@ STANDARD_LINES_ROWS = 327
 STANDARD_LINES_ROW_NAME_MAX = 36
 STANDARD_LINES_NAME_MAX = 80
 STANDARD_LINES_SUPPLIED_MATERIAL = "The package includes material the sub supplies"
+# The Which Trade line whose halves are the supply and the setting of products, and the files that
+# carry it, each by its slug.
+STANDARD_LINES_EMBEDS_LINE = "Embeds and Anchor Bolts Furnished by Structural Steel and Misc Metals, Set by Concrete"
+STANDARD_LINES_EMBEDS_FILES = ("miscellaneous-metals", "cast-in-place-concrete", "structural-steel")
 
 _STANDARD_LINES_PINS: tuple[tuple[str, str], ...] = (
+    # A Which Trade half that is the supply or the setting of products, the embeds line among them:
+    # every row of that half of each product, under any heading, carries it.
+    ("standard lines", "covers each of those products the job's own pages show"),
+    ("standard lines", "Find them by each product's own words, never by the line's row name alone."),
+    ("standard lines", "A row that carries the other half, or the supply and the setting together, carries none "
+                 "of it."),
+    ("standard lines", "its `description` naming only the products no row carries"),
+    ("standard lines", "Only a row that states the line, or that carries a supply or setting half for a product as "
+                 "above, is named `already on` it."),
     ("standard lines", "A line lands on this package only where you find its condition in this job's own "
                  "drawings or manual, cited to the page or section where you found it."),
     ("standard lines", "A condition holds only where every part of it holds on this job, and a part you "
@@ -15253,6 +15266,11 @@ _STANDARD_LINES_PINS: tuple[tuple[str, str], ...] = (
 # skipping a printed `yes` or a printed exclusion row lands it nowhere. Each holds the patterns refused and the sentences shown
 # refused, among them the ones that once let a review's own paper overrule the script.
 _STANDARD_LINES_REFUSED: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("a row of one half of a product the line covers turned away as not stating the line", (
+        r"Only a row that states the line is named `already on` it\.",
+    ), (
+        "Only a row that states the line is named `already on` it.",
+    )),
     ("a review the script did not name writing a half", (
         r"even (?:where|when|if|though) the script print(?:ed|s) `(?:you write it: no|carried by|left to)",
         r"(?:paper|notes)[^.]{0,80}\bbeats?\b[^.]{0,40}script",
@@ -16170,6 +16188,36 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
             else:
                 writer_halves += len(halves)
 
+    # The embeds line as the three files carry it, over three invented packages: the furnish half
+    # printed to metals and steel to write and the setting half to concrete, which is what the unit's
+    # sentence on a supply or setting half judges the standing rows against. The two standing rows
+    # name the product by its places and uses, never by the line's row name, so a match on the row
+    # name alone would find neither.
+    embeds_names = {"05 50 00": "Invented metals", "03 30 00": "Invented concrete", "05 12 00": "Invented steel"}
+    embeds_packages = {tc: [tc] for tc in embeds_names}
+    embeds_rows = (("05 50 00", "Furnish embed plates at slab edges", "Miscellaneous Metals"),
+                   ("03 30 00", "Cast in embed plates at walls", "Embeds"))
+    embeds_cases = 0
+    carriers = sorted(item["slug"] for item in files if any(r[1] == STANDARD_LINES_EMBEDS_LINE for r in item["rows"]))
+    if carriers != sorted(STANDARD_LINES_EMBEDS_FILES):
+        errors.append(f"the embeds line is carried by {carriers}, and the case reads it off {STANDARD_LINES_EMBEDS_FILES}")
+    for package, (supply, setting) in (("05 50 00", ("yes", "no")), ("05 12 00", ("yes", "no")),
+                                       ("03 30 00", ("no", "yes"))):
+        code, out, err = _run(package, embeds_names, embeds_packages)
+        block = next((b for b in _standard_lines_blocks(out) if b["line"] == STANDARD_LINES_EMBEDS_LINE), None)
+        halves = [h.get("you write it", "").split(",")[0] for h in block["halves"]] if block else None
+        names = [h.get("name") for h in block["halves"]] if block else []
+        if code != 0 or halves != [supply, setting]:
+            errors.append(f"the embeds line for {package} printed the halves {halves!r}, exit {code}, {err!r}, and the "
+                          f"case wants the supply half {supply} and the setting half {setting}")
+            continue
+        if any(row_name in names for _tc, row_name, _heading in embeds_rows):
+            errors.append(f"the embeds case proves nothing: a standing row is named {names!r}")
+            continue
+        embeds_cases += 1
+    if embeds_cases != 3:
+        errors.append(f"the embeds case held {embeds_cases} of 3 packages")
+
     # Long package names: every exclusion row names one carrier, printed whole.
     long_endings = 0
     for long_names, package, line, halves in _STANDARD_LINES_LONG_ENDINGS:
@@ -16464,7 +16512,9 @@ def check_standard_lines(plugin_path: Path, marketplace_root: Path) -> Result:
         f"`Owner`, an `or` half with no package ending with its first trade's title, an `and` half "
         f"of three packages printing three rows on each of two packages it keeps the work off, and "
         f"the same rows printed for every carrier whatever its condition, since the unit judges the "
-        f"condition for each carrier; text only); {refusals} "
+        f"condition for each carrier; text only); the embeds line as its three files carry it over three "
+        f"invented packages, the furnish half printed to metals and steel and the setting half to concrete "
+        f"({embeds_cases} of 3), beside two standing rows named for the product's places; {refusals} "
         f"broken files and calls refused in one line; {len(_STANDARD_LINES_PINS)} phrases held over "
         f"the reviewer, the runner, the skill, the project-record skill, both readers and the "
         f"reviewer report fixture (the "
@@ -21258,6 +21308,9 @@ def _close_fixture(at: Path, copies: bool, fold: bool) -> dict[str, str]:
             "packages": [{"id": "pkg-c1", "tradeCode": "09 21 16", "name": "Invented drywall"}],
             "manualSectionPlacement": {"onNoPackage": ["08 71 00"], "truncated": False},
         })
+        write_json(close / "kinds.json", {"kinds": [
+            {"kind": "doorType", "label": "Door types", "declared": True, "codeCount": 4, "belongsToTrade": "08 11 13",
+             "belongsToScopeItem": None}]})
         write_json(close / "general-requirements.json", {"package": {"manualSections": ["011000", "012500"]}})
         write_json(close / "leftover-codeNoLocation.json", {"rows": [{"code": "X-9", "sheets": ["A-1.01"]}]})
         write_json(close / "questions-named-000.json", {"questions": [{"questionId": qid, "title": "Invented door hardware"}]})
@@ -21359,12 +21412,13 @@ def check_closing_report(plugin_path: Path, marketplace_root: Path) -> Result:
     calls = calls_file.read_text(encoding="utf-8").splitlines() if calls_file.is_file() else []
     verbs = [line.split(" ", 2)[:2] for line in calls]
     wanted_first = [["questions.json", "list_questions"], ["packages.json", "solicitation_list_packages"],
+                    ["kinds.json", "list_definition_kinds"],
                     ["general-requirements.json", "solicitation_get_package"],
                     ["exclusion-names-by.json", "search"], ["exclusion-names-nic.json", "search"],
                     ["exclusion-retractions-000.json", "search"], ["exclusion-retractions-001.json", "search"],
                     ["leftover-codeNoLocation.json", "index_citations_leftover"]]
-    if code != 0 or verbs[:8] != wanted_first:
-        errors.append(f"the ids call writes {verbs[:8]}, expected {wanted_first}: exit {code}, {err or out!r}")
+    if code != 0 or verbs[:9] != wanted_first:
+        errors.append(f"the ids call writes {verbs[:9]}, expected {wanted_first}: exit {code}, {err or out!r}")
     # The exclusion calls: the two name searches compact, matching the name's value, and the
     # removals read in full, 100 a page, at offsets 0 and 100, since a compact removal entry is cut
     # before `retracted`.
@@ -22920,6 +22974,7 @@ def check_no_stops_repair(plugin_path: Path, marketplace_root: Path) -> Result:
         for kind, unit in (("vocabulary", "A1-1"), ("sheet", "A2-1")):
             (clean / "reports" / f"{unit}.md").write_text(
                 _filled_report(kind, unit, close_mod.unit_report.LABELS[kind]), encoding="utf-8")
+        _close_kinds_copy(clean)
         code, out, err = run(close_mod, ["write", str(clean)])
         text = (clean / "closing-report.md").read_text(encoding="utf-8") if (clean / "closing-report.md").is_file() else ""
         expect("U2", "a run whose every planned unit verified ok with nothing it could not do does not say so",
@@ -23319,7 +23374,14 @@ def _slim_folder(root: Path, label: str, packages: list[dict], sections: list[di
     (where / "plan" / "spec-sections.json").write_text(json.dumps({
         "count": len(sections), "sections": sections, "unparsedDivisions": 0, "residueSections": 0, "truncated": False,
     }), encoding="utf-8")
+    _close_kinds_copy(where)
     return where
+
+
+def _close_kinds_copy(where: Path, kinds: list[dict] | None = None) -> None:
+    """The close's copy of the project's kinds of code, every kind on a trade or none at all by default."""
+    (where / "plan" / "close").mkdir(parents=True, exist_ok=True)
+    (where / "plan" / "close" / "kinds.json").write_text(json.dumps({"kinds": kinds or []}), encoding="utf-8")
 
 
 def _slim_append(where: Path, *lines: str) -> None:
@@ -23665,6 +23727,8 @@ class _RepairRun:
             argv += ["--spans", self.reads(unit)]
         if unit.endswith(_SECOND_REVIEW_SUFFIX):
             argv += ["--run-folder", str(self.where), "--unit", unit]
+        if kind == "review":
+            _heading_rows_on_file(self.where, unit)
         code, out, _err = _run_script_main(self.report_mod, argv)
         self.append(*notes, f"verified 3 {pass_id} {unit} {fields} result {result}")
         if result == "ok":
@@ -23713,6 +23777,17 @@ def _repair_part_report(run: _RepairRun, unit: str, read: list[str] | None = Non
 
 # A review's `harvested:` line where it harvested nothing.
 _HARVESTED_NONE = "rows 0 of 0, definition codes 0 of 0, spec sections 0, aliases 0, notes items 0"
+# What `names_scan.py headings` saves for a review whose step 9 printed no candidate.
+_HEADING_ROWS_NONE = "headings given: 1\nnone\n"
+
+
+def _heading_rows_on_file(where: Path, unit: str, text: str = _HEADING_ROWS_NONE) -> None:
+    """The list the heading scan of a review's step 9 saves, written as the review's own run of it
+    would leave it, where none is on file for the unit."""
+    path = where / "reports" / f"{unit}-heading-rows.txt"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
 
 def _repair_review_report(report_mod, unit: str, package: str, trade: str, **values: str) -> str:
@@ -23732,9 +23807,16 @@ def _repair_review_report(report_mod, unit: str, package: str, trade: str, **val
             out.append("created: 0   updated: 0   questions raised: 0   questions replied: 0")
         elif label == "sent":
             out.append("sent: 0   landed: 0   conflicts: none")
+        elif label == "exclusions naming this package":
+            out.append(f"{label}: {_EXCLUSIONS_NONE_FOUND}")
         else:
             out.append(f"{label}: none")
     return "".join(f"{line}\n" for line in out)
+
+
+# A review's search for exclusion rows naming its package where it found none.
+_EXCLUSIONS_NONE_FOUND = ("searched, 0 found: 0 carried already, 0 carrying rows created, 0 left on door-owned "
+                          "suggestions")
 
 
 def _repair_section(code: str, start: int | None, size: int, title: str | None = None) -> dict:
@@ -30964,7 +31046,7 @@ _COPIED_LEFT_MR = {
         r"^      Other packages write the same lines under the same names", "9c517f0b6767b6b4"),
     "the standard lines bullet on a row's name, from its search before a create": (
         "agents/scope-standard-lines.md", r"^      Every create follows mandate 4's search for a row on this package",
-        r"^    - No note\.", "c3a7197201d81706"),
+        r"^    - No note\.", "503ae2941831bbb1"),
 }
 # What the review leaves out of the mandates it copies: the sheet reader's mandates 8 and 10 and its
 # "How you read" but the corpus bullet, and the manual part's bullets on which pages it reads and a
@@ -31103,10 +31185,13 @@ _COPIED_RETIRED: dict[str, tuple[str, ...]] = {
     _COPIED_REVIEWER: ("{{grep}}", "Read them where they live", "Find that bullet with one", "read where it lives",
                        "the mandates you work under whole, once"),
 }
-# The manual reader's copied passages as the build made them before the review carried copies of
-# its own, by package, a digest of the block's exact text: a passage of the review the manual reader
-# copies changes only on purpose, with this pin.
-_COPIED_MR_BLOCK: dict[str, str] = {"plumlayer": "d7d4a0363f66aa1b", "plumlayer-codex": "cd49fe7dffbc1a97"}
+# The manual reader's copied passages as the build makes them, by package, a digest of the block's
+# exact text: a passage of the review the manual reader copies changes only on purpose, with this
+# pin. Moved once since the review first carried copies of its own: the sheet reader's mandate 5
+# says to which rows the package review adds places, and that it adds none on a pass over an
+# addendum. The review's mandate 3 is copied whole into the manual reader, so a rule for the review
+# alone, such as when its exclusion search is made, goes in its mandate 5, which is not copied.
+_COPIED_MR_BLOCK: dict[str, str] = {"plumlayer": "0fbce74f6f1e0e12", "plumlayer-codex": "73e9f06845045f22"}
 
 
 def _own_text(text: str) -> str:
@@ -31357,8 +31442,8 @@ def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
         errors += _copied_heading_errors(claude, table[target], target)
         source = (marketplace_root / "src" / target).read_text(encoding="utf-8")
         errors += [f"src/{target} still carries `{p}`" for p in _COPIED_RETIRED.get(target, ()) if p in source]
-    # The manual reader's copied passages are as the build made them before the review carried
-    # copies of its own, and none of them is a line the review's copied block holds.
+    # The manual reader's copied passages are as the build makes them, the digest moved only on
+    # purpose, and none of them is a line the review's copied block holds.
     for package, digest in _COPIED_MR_BLOCK.items():
         got = _copied_block_digest(texts[package].get(_COPIED_TARGET, ""))
         if got != digest:
@@ -31421,7 +31506,7 @@ def check_copied_rules(plugin_path: Path, marketplace_root: Path) -> Result:
         f"each source by its own text, with its own patterns and held to the built file exactly, in order, at its "
         f"end, each opening and ending on its pinned first and last line; {left} passages left out on purpose pinned "
         f"by their words; every heading of each copied source's mandate range copied, pinned or in a mandate left out "
-        f"whole; the manual reader's copied passages as the build made them before the review carried copies, by "
+        f"whole; the manual reader's copied passages as the build makes them, moved only on purpose, by "
         f"digest; each source copied into reading no other agent's file by path; {refused} of {len(breaks)} breaks "
         f"refused; bound: the definitions' text, not what a running agent reads"
     )
@@ -31655,10 +31740,12 @@ _SECOND_REVIEW_PINS: tuple[tuple[str, str], ...] = (
     ("agents/scope-reviewer.md", "list ends or your allowance is reached, and never stop between"),
     ("agents/scope-reviewer.md", "A review never stops before a limit is"),
     ("agents/scope-reviewer.md", "settles neither and writes `headings written: none` and `rows ordered: none`"),
-    ("agents/scope-reviewer.md", "it always runs mandate 15 before step 10"),
-    # Every limit 0: a first review runs step 10 alone, a second mandate 15 and then step 10.
-    ("agents/scope-reviewer.md", "as reached at your start, and run step 10 alone on a first review,"),
-    ("agents/scope-reviewer.md", "or mandate 15 and then step 10 on a second."),
+    ("agents/scope-reviewer.md", "it always runs steps 9 and 10 before step 11"),
+    ("agents/scope-reviewer.md", "Then run steps 9 and 10 of How you review over the whole package, whatever your"),
+    ("agents/scope-reviewer.md", "run no further step of How you review but step 11"),
+    # Every limit 0: a first review runs step 11 alone, a second steps 9 and 10 and then step 11.
+    ("agents/scope-reviewer.md", "as reached at your start, and run step 11 alone on a first review,"),
+    ("agents/scope-reviewer.md", "or steps 9 and 10 and then step 11 on a second."),
     ("agents/scope-reviewer.md", "manual_notes.py --run '<run folder>' --review '<the review id>'"),
     ("skills/scope-run/SKILL.md", "Stage C is one second review per\n   package in passes `W3-R<n>`"),
 )
@@ -31673,7 +31760,7 @@ def _second_review_report(report_mod, unit: str, **values: str) -> str:
         "allowance": _SR_ALLOWANCE,
         "terms": "20 listed, searched 1-10",
         "bounds reached": "drawing searches 10: terms 11 to 20, and the comparisons and the headings",
-        "left": "steps 8, 9",
+        "left": "steps 8, 9, 10",
     }
     base.update(values)
     return _repair_review_report(report_mod, unit, "Invented package", "00 00 00", **base)
@@ -31711,6 +31798,7 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     def check(unit: str, text: str, owed: str = "none") -> tuple[int, str]:
         path = run.where / "reports" / f"{unit}.check.md"
         path.write_text(text, encoding="utf-8")
+        _heading_rows_on_file(run.where, unit)
         code, out, _err = _run_script_main(run.report_mod, [
             "check", "--kind", "review", "--report", str(path), "--owed", owed,
             "--run-folder", str(run.where), "--unit", unit])
@@ -31767,14 +31855,16 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         ("the rows with fields named and not used", {"bounds reached": "rows with fields 20: the headings left"},
          "bounds rows with fields 20 named, with 0 used"),
         ("the items named, step 5 not left", {"bounds reached": "drawing searches 10: terms 11 to 20\nitems 0: none taken"},
-         "left steps 8, 9 leaves out step 5"),
+         "left steps 8, 9, 10 leaves out step 5"),
         ("headings settled after stopping", {"headings written": "Invented heading"}, "headings written by a first review"),
         # A list opening `none` reads as none only where nothing after the word holds an entry, so
         # a heading named after `none, except` is a heading written.
         ("headings settled after stopping, named after `none, except`",
          {"headings written": "none, except scopeItem:A1-1-2 Invented heading"}, "headings written by a first review"),
         ("left with no limit", {"bounds reached": "none", "terms": "20 listed, searched 1-20", "searches": "20 run, 0 returned nothing"},
-         "left steps 8, 9 with no allowance limit"),
+         "left steps 8, 9, 10 with no allowance limit"),
+        ("a step past How you review's step 10 left", {"left": "steps 8, 9, 10, 11"},
+         "left steps 8, 9, 10, 11 is not `steps <n>, <n>` of steps 3 to 10"),
         ("no role line", {"role": None}, "role no `role:` line"),
         ("a second review's role", {"role": "second, continue"}, "role second, continue"),
         ("searches past the allowance", {"searches": "20 run, 0 returned nothing", "terms": "20 listed, searched 1-20",
@@ -31814,7 +31904,7 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         allowance="drawing searches 6, drawing pages 4, rows with fields 20, items 2",
         searches="6 run, 0 returned nothing", terms="20 listed, searched 1-6",
         **{"bounds reached": "drawing searches 6: terms 7 to 20\nitems 2: item 3",
-           "left": "steps 5, 8, 9",
+           "left": "steps 5, 8, 9, 10",
            "anomalies": "A-1 p2 same work: invented frames and invented frame, invented code, combined, run only",
            "left by the parts": "item 1: as the part left it\nitem 2: retired, on anomalies\nitem 3: handed to the second "
                                 "review, the allowance was reached"})
@@ -31862,7 +31952,7 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     if [modes[s]["mode"] for s in seconds] != ["continue", "none left", "whole"]:
         errors.append(f"the handoff modes read {[modes[s]['mode'] for s in seconds]}, expected continue, none left, whole")
     lines = run.report_mod.handoff_lines(modes[seconds[0]])
-    for want in ("mode: continue", "left: steps 8, 9", "terms: 20 listed, searched before 1-10", "terms not searched: 11-20"):
+    for want in ("mode: continue", "left: steps 8, 9, 10", "terms: 20 listed, searched before 1-10", "terms not searched: 11-20"):
         if want not in lines:
             errors.append(f"the continue handoff does not print `{want}`: {lines}")
     if not any("terms 3 of 20 not searched" in line for line in modes[seconds[2]]["owed"]):
@@ -33177,6 +33267,8 @@ def _second_review_bridges(plugin_path: Path, root: Path) -> tuple[list[str], in
     if run.report_mod.items_path(run.where, dw).is_file():
         errors.append("the 0.215.0 first review's package holds a saved list of items before its second review")
     run.notes(dw)
+    # The second review ran step 9: its heading scan's list is on file, with no candidate.
+    _heading_rows_on_file(run.where, second)
     listed = run.report_mod.load_items(run.report_mod.items_path(run.where, dw))
     state = run.report_mod.handoff(run.where, second)
     lines = run.report_mod.handoff_lines(state)
@@ -33232,7 +33324,7 @@ def _second_review_bridges(plugin_path: Path, root: Path) -> tuple[list[str], in
         "role": "first", "harvested": honest_harvest, "allowance": _allowance_said(run.report_mod, 30, 0, 5),
         "searches": f"{first_searches} run, 0 returned nothing", "terms": f"{listed_terms} listed, searched 1-{first_searches}",
         "bounds reached": f"drawing searches {first_searches}: the terms after the first {first_searches}",
-        "left": "steps 5, 8, 9",
+        "left": "steps 5, 8, 9, 10",
         "left by the parts": "\n".join(f"item {n}: {o}" for n, o in {
             1: handed, 2: "as the part left it", 3: "kept, invented board", 4: handed, 5: handed}.items())})
     run.settle(review_pass, dw, first_read, "review Invented drywall", result="mismatch", notes=(
@@ -33246,7 +33338,7 @@ def _second_review_bridges(plugin_path: Path, root: Path) -> tuple[list[str], in
     cases += 1
     state = run.report_mod.handoff(run.where, second)
     lines = run.report_mod.handoff_lines(state)
-    if state["mode"] != "continue" or state["items"] != [1, 4, 5] or state["left"] != [5, 8, 9] or (
+    if state["mode"] != "continue" or state["items"] != [1, 4, 5] or state["left"] != [5, 8, 9, 10] or (
             f"terms not searched: {first_searches + 1}-{listed_terms}" not in lines):
         errors.append(f"the handoff after a first review's heading repair reads {state['mode']}, items {state['items']}, "
                       f"left {state['left']}: {lines}")
@@ -34302,6 +34394,633 @@ def check_closing_items(plugin_path: Path, marketplace_root: Path) -> Result:
         f"naming the four limits; bound: invented run folders"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
+# --------------------------------------------------------------------------- #
+# Check: the rows named for their heading
+# --------------------------------------------------------------------------- #
+#
+# On a measured run seven rows were named like their heading or their package, and no review named
+# one: the retire of such a row sat in the review's mandate 5 with no numbered step. The review's
+# step 9 now settles the pairs and runs `names_scan.py headings` with the headings it harvested, and
+# its report answers each candidate the script printed. The report check holds the answers to the
+# list the script saved. Honest bound: names are the names rows were created with, so a row renamed
+# since, or one not on the run's names files, is no candidate; the claim is that every candidate
+# printed was answered.
+_HEADING_ROWS_REVIEWER = "agents/scope-reviewer.md"
+_HEADING_ROWS_PINS: tuple[tuple[str, str], ...] = (
+    (_HEADING_ROWS_REVIEWER, "9. **Settle the pairs and the rows named for their heading**, mandate 5, before any "
+     "heading is written. Take every pair this package holds, under one heading or across two, among them a name that "
+     "matches another once its place is taken off, each judged after both headings are read with their fields. Then "
+     "run, single quoted, `sh '<the folder holding the reader definition>/../scripts/run.sh' names_scan.py headings "
+     "--run '<run folder>' --review '<your unit id>'` with a `heading:` line for each heading of the rows you "
+     "harvested, read each candidate's heading with its fields, and answer every candidate it prints on your `rows "
+     "named for their heading:` line."),
+    (_HEADING_ROWS_REVIEWER, "10. **Settle the exclusions, then the headings and the rows' order**: each exclusion "
+     "row's ending, mandate 5, and its one search for exclusion rows on other packages that name this package, "
+     "creating the row that carries each one's work where none does; then mandate 15, off a fresh read of the "
+     "package's rows."),
+    (_HEADING_ROWS_REVIEWER, "11. **Record and verify**, mandate 8, then write your report."),
+    (_HEADING_ROWS_REVIEWER, "before you write any heading under mandate 15, as step 9 of How you review orders it, "
+     "a pair under two headings among them,"),
+    (_HEADING_ROWS_REVIEWER, "rows named for their heading: <each candidate the script printed, as candidate <k>: and "
+     "one outcome; or \"none\">"),
+    (_HEADING_ROWS_REVIEWER, "- `kept, a kind`, `kept, a group`, `kept, a family`, `kept, a system` or `kept, the one "
+     "row of a one-product package`, where the grain rule gives the row that name and no grain question stands;"),
+    (_HEADING_ROWS_REVIEWER, "- `retired, on anomalies`, a row named for its heading whose pieces have rows, every "
+     "guard of mandate 5 holding;"),
+    (_HEADING_ROWS_REVIEWER, "A row standing alone under its heading earns no outcome for that alone, since its pieces "
+     "may sit under other headings."),
+    (_HEADING_ROWS_REVIEWER, "- A candidate of How you review step 9: on `rows named for their heading:` as "
+     "`candidate <k>: not judged, the allowance was reached`."),
+    ("skills/scope-run/SKILL.md", "rows named for their heading: <each candidate `names_scan.py headings` printed, as "
+     "candidate <k>: and one outcome; or \"none\">"),
+)
+# The numbering before step 9: the headings were step 9 and the report step 10.
+_HEADING_ROWS_RETIRED: tuple[tuple[str, str], ...] = (
+    (_HEADING_ROWS_REVIEWER, "9. **Settle the headings and the rows' order**"),
+    (_HEADING_ROWS_REVIEWER, "10. **Settle the headings and the rows' order**"),
+    (_HEADING_ROWS_REVIEWER, "10. **Record and verify**"),
+    (_HEADING_ROWS_REVIEWER, "always runs mandate 15 before step 10"),
+    (_HEADING_ROWS_REVIEWER, "run no further step of How you review but step 10"),
+)
+_HR_REVIEW = "i1-rev-093000-1"
+# The invented names files' rows: each with its name, and the candidate's reason where it is one.
+_HR_ROWS: tuple[tuple[str, str, str | None], ...] = (
+    ("scopeItem:i1-A1-1-1", "Floor tile", "heading Floor Tiles"),
+    ("scopeItem:i1-A1-1-2", "Floor tile at corridors", "heading Floor Tiles"),
+    ("scopeItem:i1-A1-1-3", "Tiled floor", None),
+    ("scopeItem:i1-A1-1-4", "Balconies", "heading Balconies"),
+    ("scopeItem:i1-A1-1-5", "Balcony railings at Level 2", None),
+    # A name that only ends with a heading is a kind under it and no candidate: on a measured run
+    # that match printed 402 of 453 candidates and added one row, which the rule keeps.
+    ("scopeItem:i1-A1-1-6", "Prefabricated balconies", None),
+    ("scopeItem:i1-A2-1-1", "Invented tile work", "package name"),
+    ("scopeItem:i1-A2-1-2", "Invented tiling", "section 093000 title"),
+    ("scopeItem:i1-A2-1-3", "Wall tile accent band", None),
+)
+
+
+def _heading_rows_folder(root: Path) -> Path:
+    """An invented run folder holding a window 3 plan, its package and section and two names files."""
+    folder = root / "heading-rows"
+    (folder / "plan").mkdir(parents=True, exist_ok=True)
+    (folder / "names").mkdir(parents=True, exist_ok=True)
+    (folder / "reports").mkdir(parents=True, exist_ok=True)
+    # The package's manual parts left nothing: its saved list of items is on file and empty, which
+    # every review that harvested is held to.
+    (folder / "reports" / f"{_HR_REVIEW}-items.txt").write_text("", encoding="utf-8")
+    (folder / "plan" / "window-3.json").write_text(json.dumps({"chains": [
+        {"review": _HR_REVIEW, "packageId": "pkg-tl", "name": "Invented tile work", "units": []}]}), encoding="utf-8")
+    (folder / "plan" / "packages.json").write_text(json.dumps({"packages": [
+        {"id": "pkg-tl", "name": "Invented tile work", "tradeCode": "09 30 00", "manualSections": ["093000"]}]}),
+        encoding="utf-8")
+    (folder / "plan" / "spec-sections.json").write_text(json.dumps({"sections": [
+        _repair_section("093000", 1, 4, "Invented tiling")]}), encoding="utf-8")
+    for unit in ("i1-A1", "i1-A2"):
+        (folder / "names" / f"{unit}.txt").write_text("".join(
+            f"{unit}\t{subject}\t{name}\n" for subject, name, _why in _HR_ROWS if subject.startswith(f"scopeItem:{unit}-")),
+            encoding="utf-8")
+    return folder
+
+
+def _heading_rows_found(report_mod, **values: str) -> dict[str, list[str]]:
+    base = {"role": "first", "harvested": "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0",
+            "allowance": "drawing searches 10, drawing pages 4, rows with fields 20, items 0",
+            "searches": "10 run, 0 returned nothing", "terms": "20 listed, searched 1-10",
+            "bounds reached": "none", "left": "none"}
+    base.update(values)
+    text = _repair_review_report(report_mod, _HR_REVIEW, "Invented tile work", "09 30 00", **base)
+    return report_mod.sections(text, report_mod.REVIEW_LABELS)
+
+
+def _heading_rows_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    folder = _heading_rows_folder(root)
+    cases = 0
+
+    # The script lists each row named for a heading, the package or a section, and not a row that
+    # holds a heading's words in another order.
+    cases += 1
+    code, out, err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", _HR_REVIEW],
+                                "heading: Floor Tiles\nheading: Balconies\nheading: Floor Tiles\n")
+    want = ["headings given: 2"] + [
+        f"candidate {k}: {subject} | {name} | {why}"
+        for k, (subject, name, why) in enumerate([row for row in _HR_ROWS if row[2] is not None], 1)]
+    if code != 0 or out.splitlines() != want:
+        errors.append(f"names_scan.py headings prints {code} {out!r} {err!r}, expected {want}")
+    saved = folder / "reports" / f"{_HR_REVIEW}-heading-rows.txt"
+    if not saved.is_file() or saved.read_text(encoding="utf-8").splitlines() != want:
+        errors.append(f"names_scan.py headings does not save its list at {saved.name}")
+    cases += 1
+    second = _HR_REVIEW + _SECOND_REVIEW_SUFFIX
+    code, out, _err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", second],
+                                 "heading: Wall Coverings\n")
+    want_second = ["headings given: 1", "candidate 1: scopeItem:i1-A2-1-1 | Invented tile work | package name",
+                   "candidate 2: scopeItem:i1-A2-1-2 | Invented tiling | section 093000 title"]
+    if code != 0 or out.splitlines() != want_second or not (folder / "reports" / f"{second}-heading-rows.txt").is_file():
+        errors.append(f"a second review's scan prints {code} {out!r}, expected its first review's package's rows "
+                      f"{want_second} saved under its own id")
+    cases += 1
+    (folder / "names" / "i1-A2.txt").write_text("i1-A2\tnone\n", encoding="utf-8")
+    code, out, _err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", second],
+                                 "heading: Wall Coverings\n")
+    if code != 0 or out.splitlines() != ["headings given: 1", "none"]:
+        errors.append(f"a scan with no candidate prints {code} {out!r}, expected `none` after its first line")
+    (folder / "names" / "i1-A2.txt").write_text("".join(
+        f"i1-A2\t{subject}\t{name}\n" for subject, name, _why in _HR_ROWS if subject.startswith("scopeItem:i1-A2-")),
+        encoding="utf-8")
+    cases += 1
+    code, out, err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", _HR_REVIEW],
+                                "Floor Tiles\n")
+    if code != 1 or "heading:" not in err:
+        errors.append(f"a heading line in no shape is not refused: {code} {err!r}")
+    # The saved list rewritten as the script left it before each case below.
+    saved.write_text("".join(f"{line}\n" for line in want), encoding="utf-8")
+    answers = ("candidate 1: kept, a kind\ncandidate 2: not named so now\ncandidate 3: kept, the one row of a "
+               "one-product package\ncandidate 4: on grain questions\ncandidate 5: not on this package")
+    honest = {"rows named for their heading": answers,
+              "grain questions": "Invented tile work: the field tile and the base tile; no row for the base tile"}
+    for label, values, ran, want_out in (
+        ("every candidate answered, `kept, a kind` among them", honest, True, ""),
+        ("a candidate not answered", {**honest, "rows named for their heading": answers.rsplit("\n", 1)[0]}, True,
+         "rows named for their heading candidate 5 not answered"),
+        ("a candidate answered twice", {**honest, "rows named for their heading": answers + "\ncandidate 5: not named so now"},
+         True, "rows named for their heading candidate 5 answered 2 times"),
+        ("a candidate past the list", {**honest, "rows named for their heading": answers + "\ncandidate 6: not named so now"},
+         True, "rows named for their heading candidate 6 past the list of 5"),
+        ("an outcome outside the list", {**honest, "rows named for their heading": answers.replace(
+            "kept, a kind", "kept, it looked fine")}, True, "rows named for their heading candidate 1: kept, it looked fine is no outcome"),
+        ("on grain questions with that line none", {**honest, "grain questions": "none"}, True,
+         "rows named for their heading candidate 4 on grain questions, and that line reads none"),
+        ("retired with no same work anomaly", {**honest, "rows named for their heading": answers.replace(
+            "candidate 2: not named so now", "candidate 2: retired, on anomalies")}, True,
+         "rows named for their heading candidate 2 retired, and no `same work` entry is on anomalies"),
+        ("retired with its same work anomaly", {**honest, "rows named for their heading": answers.replace(
+            "candidate 2: not named so now", "candidate 2: retired, on anomalies"),
+            "anomalies": "A-2 p4 same work: Invented field tile and Floor tile at corridors, which held those pieces, "
+                         "combined, run only"}, True, ""),
+        ("not judged with no allowance limit", {**honest, "rows named for their heading": answers.replace(
+            "candidate 2: not named so now", "candidate 2: not judged, the allowance was reached")}, True,
+         "rows named for their heading candidate 2 not judged with no allowance limit named"),
+        ("not judged after the items limit alone, which stops step 5 only", {
+            **honest, "bounds reached": "items 0: item 1", "rows named for their heading": answers.replace(
+                "candidate 2: not named so now", "candidate 2: not judged, the allowance was reached")}, True,
+         "rows named for their heading candidate 2 not judged with no allowance limit named"),
+    ):
+        cases += 1
+        got = report_mod.heading_rows_findings(_heading_rows_found(report_mod, **values), folder, _HR_REVIEW, ran,
+                                               report_mod.allowance_bounds(_heading_rows_found(report_mod, **values)))
+        if (want_out and not any(g.startswith(want_out) for g in got)) or (not want_out and got):
+            errors.append(f"heading rows, {label}: {got}, and the case wants {want_out or 'nothing'}")
+    # `not judged` with an allowance limit named passes.
+    cases += 1
+    stopped = {**honest, "rows named for their heading": answers.replace(
+        "candidate 2: not named so now", "candidate 2: not judged, the allowance was reached"),
+        "bounds reached": "rows with fields 20: the tile heading"}
+    got = report_mod.heading_rows_findings(_heading_rows_found(report_mod, **stopped), folder, _HR_REVIEW, True,
+                                           report_mod.allowance_bounds(_heading_rows_found(report_mod, **stopped)))
+    if got:
+        errors.append(f"heading rows, not judged with an allowance limit named, is refused: {got}")
+    # `headings given: 0` where rows were harvested.
+    cases += 1
+    saved.write_text("headings given: 0\nnone\n", encoding="utf-8")
+    got = report_mod.heading_rows_findings(_heading_rows_found(report_mod, **{"rows named for their heading": "none"}),
+                                           folder, _HR_REVIEW, True, {})
+    if not any(g.startswith("rows named for their heading headings given 0, where 30 rows were harvested") for g in got):
+        errors.append(f"heading rows, headings given 0 with 30 rows harvested, is not refused: {got}")
+    # No list: refused on a read that ran step 9, passed on a first review that left it.
+    saved.unlink()
+    cases += 2
+    got = report_mod.heading_rows_findings(_heading_rows_found(report_mod, **{"rows named for their heading": "none"}),
+                                           folder, _HR_REVIEW, True, {})
+    if not any(g.startswith("rows named for their heading no list from the heading scan") for g in got):
+        errors.append(f"heading rows, no list on a read that ran step 9, is not refused: {got}")
+    got = report_mod.heading_rows_findings(_heading_rows_found(report_mod, **{"rows named for their heading": "none"}),
+                                           folder, _HR_REVIEW, False, {})
+    if got:
+        errors.append(f"heading rows, no list on a first review that left step 9, is refused: {got}")
+    # Through the review's own checks: a first review stopped at its searches that leaves steps 8 to
+    # 10 owes no list, one that leaves step 9 off `left:` does.
+    (folder / "reports" / f"{_HR_REVIEW}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+    stop = {"bounds reached": "drawing searches 10: terms 11 to 20", "rows named for their heading": "none"}
+    cases += 2
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **stop, left="steps 8, 9, 10"), folder,
+                                       _HR_REVIEW, None)
+    if got:
+        errors.append(f"a first review stopped at its searches that left steps 8 to 10 is refused: {got}")
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **stop, left="steps 8, 10"), folder,
+                                       _HR_REVIEW, None)
+    if not any(g.startswith("rows named for their heading no list") for g in got):
+        errors.append(f"a first review that ran step 9 with no list saved is not refused: {got}")
+    # The items limit stops step 5 alone: a review that names it alone cannot leave step 9 with it,
+    # and so cannot skip the heading scan.
+    cases += 2
+    items_stop = {"bounds reached": "items 0: item 1", "rows named for their heading": "none"}
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **items_stop, left="steps 5, 9"), folder,
+                                       _HR_REVIEW, None)
+    if not any(g.startswith("left steps 5, 9 names more than step 5 after the items limit alone") for g in got):
+        errors.append(f"a review stopped by its items limit alone that leaves step 9 is not refused: {got}")
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **items_stop, left="steps 5"), folder,
+                                       _HR_REVIEW, None)
+    if any(g.startswith("left ") for g in got) or not any(
+            g.startswith("rows named for their heading no list") for g in got):
+        errors.append(f"a review stopped by its items limit alone owes the heading scan and its `left: steps 5` "
+                      f"stands: {got}")
+    # A failed check of step 9 or step 10 holds the word "headings" and is no repair of the headings
+    # alone: its retry reviews the package. A failed `headings` check still is one.
+    cases += 3
+    for clause, want in (
+        ("Invented tile work rows named for their heading headings given 0, where 30 rows were harvested, read 1", False),
+        ("Invented tile work exclusions naming this package none on a read that reviews its package; headings "
+         "Invented heading holds one home row, read 1", False),
+        ("Invented tile work headings Invented heading holds one home row, read 1", True),
+    ):
+        owed = report_mod.parse_owed(f"owed: {_HR_REVIEW} read 2\nheld: none\ncheck read 1 failed: {clause}\n")
+        if report_mod.repairs_only(owed["entries"]) != want:
+            errors.append(f"an owed file naming `{clause}` reads as {'no ' if want else 'a '}repair of the headings alone")
+    return errors, cases
+
+
+def check_heading_candidates(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "heading-candidates"
+    pinned = _pinned_text_check(name, plugin_path, _HEADING_ROWS_PINS, _HEADING_ROWS_RETIRED,
+                                "the review's step 9 and the rows named for their heading")
+    errors = [] if pinned.passed else [pinned.detail]
+    root = Path(__file__).parent / ".test-results" / "heading-candidates"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        found, cases = _heading_rows_arms(plugin_path, root)
+        errors += found
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"the review's step 9, the steps after it renumbered, its report line and the candidates' outcomes "
+        f"({len(_HEADING_ROWS_PINS)} phrases, each taken out refused, {len(_HEADING_ROWS_RETIRED)} old ones put back "
+        f"refused); {cases} cases: `names_scan.py headings` listing a row named for its heading, one with a place "
+        f"after it, a package-name row and a section-title row, and not a row holding a heading's words in another "
+        f"order or only ending with a heading, its list saved, a second review's own list, a heading line in no shape "
+        f"refused; the report check refusing an unanswered candidate, one answered twice or past the list, an outcome "
+        f"outside the list, `on grain questions` with that line none, `retired` with no same work anomaly, `not "
+        f"judged` with no allowance limit, `headings given: 0` with rows harvested and no list on a read that ran "
+        f"step 9, and passing `kept, a kind` and a first review that left step 9; bound: invented run folders, and "
+        f"names are the names rows were created with"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
+# --------------------------------------------------------------------------- #
+# Check: the review's search for exclusion rows naming its package
+# --------------------------------------------------------------------------- #
+#
+# On a measured run 1 of 45 reviews made the search for exclusion rows on other packages that name
+# its package. Step 10 now makes it always, mandate 5 says so, and the report says on `exclusions
+# naming this package:` what it found and what came of each, or where it stopped. The report check
+# holds the line's counts to each other and to the review's other lines. Honest bound: the counts
+# are the review's own; nothing here reads the record's exclusion rows.
+_EXCLUSION_LINE_PINS: tuple[tuple[str, str], ...] = (
+    (_HEADING_ROWS_REVIEWER, "Make it on every review that reaches step 10 of How you review, in that step, whatever "
+     "this package holds."),
+    (_HEADING_ROWS_REVIEWER, "exclusions naming this package: <searched, <n> found: <c> carried already, <k> carrying "
+     "rows created, <l> left on door-owned suggestions, then `, <d> on not written` where the allowance stopped a "
+     "create; stopped, record searches 15: <the pages of the search not "
+     "read, or the hits not judged, in plain words>; not searched, the allowance was reached; or \"none\" on a read "
+     "that reviews nothing>"),
+    ("skills/scope-run/SKILL.md", "exclusions naming this package: <searched, <n> found: <c> carried already, <k> "
+     "carrying rows created, <l> left on door-owned suggestions, then `, <d> on not written` where the allowance "
+     "stopped a create;"),
+    # A carrying row the allowance stopped is on `not written:` and counted on the line.
+    (_HEADING_ROWS_REVIEWER, "Count a carrying row of step 10's search stopped this way on your"),
+    (_HEADING_ROWS_REVIEWER, "`exclusions naming this package:` line too, as `<d> on not written`."),
+)
+_EXCLUSION_LINE_RETIRED: tuple[tuple[str, str], ...] = (
+    # The words that would make the search always in mandate 3, a passage the manual reader copies.
+    (_HEADING_ROWS_REVIEWER, "and the exclusion search always, in step"),
+)
+
+
+def _exclusion_line_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    cases = 0
+    created = "scopeItem:i1-rev-093000-1-1, scopeItem:i1-rev-093000-1-2"
+    door = ("scopeItem:i1-A1-1-9 - by Invented tile work, same work as scopeItem:i1-A1-1-1: retire it\n"
+            "scopeItem:i1-A2-1-9, could be by 09 30 00: invented grout, A-3 p4 of file-a")
+    searches_bound = "record searches 15: the third page of the search for exclusion rows naming this package"
+    for label, values, second, want in (
+        ("an honest search", {"exclusions naming this package": "searched, 5 found: 2 carried already, 2 carrying rows "
+                              "created, 1 left on door-owned suggestions", "created subjects": created,
+                              "door-owned suggestions": door}, False, ""),
+        ("counts that do not add up", {"exclusions naming this package": "searched, 5 found: 2 carried already, 1 "
+                                       "carrying rows created, 1 left on door-owned suggestions",
+                                       "created subjects": created, "door-owned suggestions": door}, False,
+         "exclusions naming this package 2 carried already, 1 created and 1 left add up to 4, not the 5 found"),
+        ("more carrying rows created than on created subjects", {
+            "exclusions naming this package": "searched, 3 found: 0 carried already, 3 carrying rows created, 0 left "
+                                              "on door-owned suggestions", "created subjects": created}, False,
+         "exclusions naming this package 3 carrying rows created, past the 2"),
+        ("more left than on door-owned suggestions", {
+            "exclusions naming this package": "searched, 3 found: 0 carried already, 0 carrying rows created, 3 left "
+                                              "on door-owned suggestions", "door-owned suggestions": door}, False,
+         "exclusions naming this package 3 left on door-owned suggestions, past the 2"),
+        ("stopped with the record searches bound named, on a second review", {
+            "exclusions naming this package": "stopped, record searches 15: the third page of the search",
+            "bounds reached": searches_bound}, True, ""),
+        ("stopped with the record searches bound named, on a first review", {
+            "exclusions naming this package": "stopped, record searches 15: the third page of the search",
+            "bounds reached": searches_bound}, False, ""),
+        ("stopped with no bound named", {"exclusions naming this package": "stopped, record searches 15: the third "
+                                         "page of the search"}, True,
+         "exclusions naming this package stopped, and `bounds reached:` does not name the record searches bound"),
+        ("stopped with the record searches bound named at another number", {
+            "exclusions naming this package": "stopped, record searches 15: the third page of the search",
+            "bounds reached": "record searches 1: the search for exclusion rows naming this package"}, False,
+         "exclusions naming this package stopped, and `bounds reached:` does not name the record searches bound"),
+        ("a create the allowance stopped, counted on not written", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+                                              "door-owned suggestions, 1 on not written", "created subjects": created,
+            "bounds reached": "rows with fields 20: the heading the carrying row goes under",
+            "not written": "A-3 p4 | invented grout | no row | the allowance was reached"}, True, ""),
+        ("a create counted on not written with no such entry there", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+                                              "door-owned suggestions, 1 on not written", "created subjects": created,
+            "bounds reached": "rows with fields 20: the heading the carrying row goes under"}, True,
+         "exclusions naming this package 1 on not written, past the 0 entries on `not written:`"),
+        ("a create counted on not written where the entry holds the allowance's words outside its reason", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+                                              "door-owned suggestions, 1 on not written", "created subjects": created,
+            "bounds reached": "rows with fields 20: the heading the carrying row goes under",
+            "not written": "A-3 p4 | invented grout checked before the allowance was reached | no row | the standing "
+                           "entry could not be told"}, True,
+         "exclusions naming this package 1 on not written, past the 0 entries on `not written:`"),
+        ("a create counted on not written with no allowance limit named", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+                                              "door-owned suggestions, 1 on not written", "created subjects": created,
+            "not written": "A-3 p4 | invented grout | no row | the allowance was reached"}, True,
+         "exclusions naming this package 1 on not written with no allowance limit named"),
+        ("a found row left out of every count where the allowance stopped its create", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+                                              "door-owned suggestions", "created subjects": created,
+            "bounds reached": "rows with fields 20: the heading the carrying row goes under",
+            "not written": "A-3 p4 | invented grout | no row | the allowance was reached"}, True,
+         "exclusions naming this package 1 carried already, 1 created and 0 left add up to 2, not the 3 found"),
+        ("not searched with no allowance limit", {"exclusions naming this package": "not searched, the allowance was "
+                                                  "reached"}, False,
+         "exclusions naming this package not searched with no allowance limit"),
+        ("not searched after the items limit alone, which stops step 5 only", {
+            "exclusions naming this package": "not searched, the allowance was reached",
+            "bounds reached": "items 0: item 1"}, False,
+         "exclusions naming this package not searched with no allowance limit"),
+        ("not searched by a first review stopped at its allowance", {
+            "exclusions naming this package": "not searched, the allowance was reached",
+            "bounds reached": "drawing searches 10: terms 11 to 20"}, False, ""),
+        ("not searched by a second review", {"exclusions naming this package": "not searched, the allowance was reached",
+                                             "bounds reached": "drawing searches 10: terms 11 to 20"}, True,
+         "exclusions naming this package not searched on a second review"),
+        ("none on a read that reviews its package", {"exclusions naming this package": "none"}, False,
+         "exclusions naming this package none on a read that reviews its package"),
+        ("a line in no shape", {"exclusions naming this package": "searched, found two and carried both"}, False,
+         "exclusions naming this package 'searched, found two and carried both' is not"),
+    ):
+        cases += 1
+        found = _heading_rows_found(report_mod, **values)
+        got = report_mod.exclusion_line_findings(found, second, report_mod.allowance_bounds(found))
+        if (want and not any(g.startswith(want) for g in got)) or (not want and got):
+            errors.append(f"exclusion line, {label}: {got}, and the case wants {want or 'nothing'}")
+    # Through the review's own checks: the line missing, and `none` on a review of its package.
+    folder = _heading_rows_folder(root)
+    (folder / "reports" / f"{_HR_REVIEW}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+    _heading_rows_on_file(folder, _HR_REVIEW)
+    honest = {"bounds reached": "drawing searches 10: terms 11 to 20", "left": "steps 8, 9, 10",
+              "rows named for their heading": "none"}
+    cases += 3
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **honest), folder, _HR_REVIEW, None)
+    if got:
+        errors.append(f"an honest first review stopped at its searches is refused: {got}")
+    missing = _repair_review_report(report_mod, _HR_REVIEW, "Invented tile work", "09 30 00", **{
+        "role": "first", "harvested": "rows 30 of 30, definition codes 0 of 0, spec sections 1, aliases 0, notes items 0",
+        "allowance": "drawing searches 10, drawing pages 4, rows with fields 20, items 0",
+        "searches": "10 run, 0 returned nothing", "terms": "20 listed, searched 1-10", **honest})
+    missing = "".join(line + "\n" for line in missing.splitlines() if not line.startswith("exclusions naming"))
+    got = report_mod.review_mismatches(report_mod.sections(missing, report_mod.REVIEW_LABELS), folder, _HR_REVIEW, None)
+    if "exclusions naming this package no `exclusions naming this package:` line" not in got:
+        errors.append(f"a review with no `exclusions naming this package:` line is not refused: {got}")
+    got = report_mod.review_mismatches(_heading_rows_found(report_mod, **honest, **{
+        "exclusions naming this package": "none"}), folder, _HR_REVIEW, None)
+    if not any(g.startswith("exclusions naming this package none") for g in got):
+        errors.append(f"a first review writing none for its exclusion search is not refused: {got}")
+    return errors, cases
+
+
+def check_exclusion_line(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "exclusion-line"
+    pinned = _pinned_text_check(name, plugin_path, _EXCLUSION_LINE_PINS, _EXCLUSION_LINE_RETIRED,
+                                "the review's search for exclusion rows naming its package")
+    errors = [] if pinned.passed else [pinned.detail]
+    root = Path(__file__).parent / ".test-results" / "exclusion-line"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        found, cases = _exclusion_line_arms(plugin_path, root)
+        errors += found
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"the review's mandate 5 making the exclusion search on every review in step 10 and its report line, in the reviewer "
+        f"and the skill ({len(_EXCLUSION_LINE_PINS)} phrases, each taken out refused, {len(_EXCLUSION_LINE_RETIRED)} "
+        f"old one put back refused); {cases} cases of the report check: an honest search passing, counts that do not "
+        f"add up, more carrying rows created than created subjects and more left than door-owned suggestions refused, "
+        f"`stopped` with the record searches bound named passing on a first and a second review and with none named "
+        f"or another number named refused, a create the allowance stopped counted on not written passing, and refused "
+        f"with no such entry, with no limit named or left out of every count, `not searched` passing on a first review "
+        f"stopped at its allowance and refused with no allowance limit, after the items limit alone "
+        f"and on a second review, `none` and a line in no shape refused, and the line missing refused; bound: "
+        f"invented reports, the counts the review's own"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
+# --------------------------------------------------------------------------- #
+# Check: which rows the package review gives a place
+# --------------------------------------------------------------------------- #
+#
+# The readers leave a row's few places out of its name for the package review to add, and the
+# review cannot afford a search for every row's name: it gives a place only to a row that carries
+# its own code, tag or detail number, and none on a pass over an addendum. Both readers say so, the
+# review's own words and its two install examples stand. Honest bound: the text, not what a running
+# review names.
+_PLACES_PINS: tuple[tuple[str, str], ...] = tuple(
+    (reader, "leave the places out: once every sheet is read, the package review adds them to a row that carries its "
+     "own code, tag or detail number, and on a pass over an addendum it adds none.")
+    for reader in ("agents/scope-reader.md", "agents/scope-vocabulary-reader.md")
+) + (
+    (_HEADING_ROWS_REVIEWER, "Where a row's name gives no place and the row carries its own code, tag or detail "
+     "number, in its name or in its `mark` on a heading you read with its fields,"),
+    (_HEADING_ROWS_REVIEWER, "note (\"Install corner guards at corridors (supplied by Specialties)\")"),
+    (_HEADING_ROWS_REVIEWER, "(\"Install lockers LK-1 (supplied by Specialties)\")"),
+    (_HEADING_ROWS_REVIEWER, "In a pass on an addendum, give none:"),
+)
+_PLACES_RETIRED: tuple[tuple[str, str], ...] = tuple(
+    (reader, "leave the places out: the package review adds them once every sheet is read.")
+    for reader in ("agents/scope-reader.md", "agents/scope-vocabulary-reader.md")
+)
+
+
+def check_places_on_coded_rows(plugin_path: Path, marketplace_root: Path) -> Result:
+    result = _pinned_text_check("places-on-coded-rows", plugin_path, _PLACES_PINS, _PLACES_RETIRED,
+                                "which rows the package review gives a place")
+    bound = ("both readers' sentence on the places the package review adds, the review's rule and its two install "
+             f"examples ({len(_PLACES_PINS)} phrases, each taken out refused, {len(_PLACES_RETIRED)} old ones put back "
+             "refused); bound: the text, not what a running review names")
+    return Result(result.name, result.passed, detail=bound + ("" if result.passed else " | " + result.detail))
+
+
+# --------------------------------------------------------------------------- #
+# Check: the schedules and legends on no trade, at the close
+# --------------------------------------------------------------------------- #
+#
+# On a measured run 9 kinds of code, holding 397 codes, sat on no trade, so no package's review took
+# their codes in, and the closing report named none. The close's copy agent now copies the project's
+# kinds, and the report names each kind on no trade that holds codes under what could not be read, or
+# says the list itself could not be read. Honest bound: invented copies; the kinds are as the record
+# gives them at the close.
+_CLOSING_KINDS_UNPLACED = ("These schedules and legends were on no trade at the close, so no package's review took "
+                           "their codes in from its own schedules: ")
+_CLOSING_KINDS_UNREAD = "The list of schedules and legends could not be read at the close: "
+
+
+def _closing_kinds_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+    ok = "created 0 items 0 updated 0 questions 0 replied 0 sent 0 landed 0 conflicts 0"
+
+    def clean(label: str) -> Path:
+        at = root / label
+        shutil.rmtree(at, ignore_errors=True)
+        (at / "plan").mkdir(parents=True)
+        (at / "reports").mkdir()
+        (at / "plan" / "window-1.json").write_text(json.dumps({"units": [{"id": "A1-1"}]}), encoding="utf-8")
+        (at / "plan" / "window-2.json").write_text(json.dumps({"units": [{"id": "A2-1"}], "deferredCount": 0}),
+                                                   encoding="utf-8")
+        (at / "read-plan.md").write_text("# Read plan: window 3\n\n## Nothing read for\n\nNothing.\n", encoding="utf-8")
+        _slim_append(at, "phase: reading started 2026-01-31T22:10:00Z",
+                     "dispatch 1 A1 A1-1 sheets A-0.01 purpose the vocabulary", f"verified 1 A1 A1-1 {ok} result ok",
+                     "dispatch 2 A2 A2-1 sheets A-1.01 purpose the sheet", f"verified 2 A2 A2-1 {ok} result ok",
+                     "phase: window 3 complete")
+        for kind, unit in (("vocabulary", "A1-1"), ("sheet", "A2-1")):
+            (at / "reports" / f"{unit}.md").write_text(
+                _filled_report(kind, unit, close_mod.unit_report.LABELS[kind]), encoding="utf-8")
+        return at
+
+    def kind(name: str, label: str, codes: int, trade: str | None) -> dict:
+        return {"kind": name, "label": label, "declared": True, "codeCount": codes, "belongsToTrade": trade,
+                "belongsToScopeItem": None}
+
+    def write(at: Path) -> tuple[int, str, str]:
+        code, short, _err = _run_script_main(close_mod, ["write", str(at)])
+        path = at / "closing-report.md"
+        return code, (path.read_text(encoding="utf-8") if path.is_file() else ""), short
+
+    cases = 0
+    # An unplaced kind with codes is named with its count; a placed kind and an unplaced kind with no
+    # codes are not.
+    cases += 1
+    at = clean("unplaced")
+    _close_kinds_copy(at, [kind("doorType", "Invented door types", 4, None),
+                           kind("finishTag", "Invented finish tags", 12, "09 91 00"),
+                           kind("signType", "Invented sign types", 0, None),
+                           kind("equipmentTag", "Invented equipment tags", 1, None)])
+    code, text, short = write(at)
+    want = _CLOSING_KINDS_UNPLACED + "Invented door types (4 codes), Invented equipment tags (1 code)."
+    if code != 0 or want not in text or "Invented finish tags" in text or "Invented sign types" in text:
+        errors.append(f"unplaced kinds: exit {code}, the report does not name the two unplaced kinds with codes alone "
+                      f"as `{want}`")
+    elif "Could not read: none." in short:
+        errors.append(f"unplaced kinds: the short version counts nothing it could not read: {short!r}")
+    # Every kind with codes on a trade: no sentence.
+    cases += 1
+    at = clean("placed")
+    _close_kinds_copy(at, [kind("finishTag", "Invented finish tags", 12, "09 91 00"),
+                           kind("signType", "Invented sign types", 0, None)])
+    code, text, short = write(at)
+    if code != 0 or _CLOSING_KINDS_UNPLACED in text or _CLOSING_KINDS_UNREAD in text or "Could not read: none." not in short:
+        errors.append(f"every kind with codes on a trade: exit {code}, the report names schedules on no trade or the "
+                      f"short version counts something: {short!r}")
+    # The copy missing, and a copy in no shape: each its own sentence.
+    for label, setup, why in (
+        ("missing", lambda at: None, "the close's copy of it is not on file."),
+        ("no shape", lambda at: (at / "plan" / "close").mkdir(parents=True) or (
+            at / "plan" / "close" / "kinds.json").write_text("{\"kinds\": \"none\"}", encoding="utf-8"),
+         "the close's copy of it is not the list Plumlayer gives."),
+    ):
+        cases += 1
+        at = clean(label)
+        setup(at)
+        code, text, _short = write(at)
+        if code != 0 or _CLOSING_KINDS_UNREAD + why not in text or _CLOSING_KINDS_UNPLACED in text:
+            errors.append(f"kinds copy {label}: exit {code}, the report does not say `{_CLOSING_KINDS_UNREAD + why}`")
+    # The ids call asks for the kinds.
+    cases += 1
+    at = clean("ids")
+    code, out, err = _run_script_main(close_mod, ["ids", str(at), "--project", "proj-invented"])
+    calls = (at / "reports" / "close-ids.txt").read_text(encoding="utf-8").splitlines() if code == 0 else []
+    if 'kinds.json list_definition_kinds {"projectId": "proj-invented"}' not in calls:
+        errors.append(f"the ids call does not copy the kinds: exit {code}, {err or out!r}, {calls[:4]}")
+    # The closing report's words for the review's two checks of this build, `exclusions naming this
+    # package` read before the readers' `exclusions`, after the package and after `report` alike.
+    reasons = dict(close_mod.REASONS)
+    for name in ("rows named for their heading", "exclusions naming this package"):
+        cases += 1
+        if name not in reasons or not close_mod.MISSING.get(name) or name not in close_mod.REVIEW_CHECKS:
+            errors.append(f"the closing report has no words for the check `{name}`")
+    for body, want in (
+        ("Invented tile work rows named for their heading candidate 2 not answered",
+         ("rows named for their heading", "candidate 2 not answered")),
+        ("Invented tile work exclusions naming this package 2 carried already, 1 created and 1 left add up to 4, not "
+         "the 5 found", ("exclusions naming this package",
+                         "2 carried already, 1 created and 1 left add up to 4, not the 5 found")),
+        ("Invented tile work report exclusions naming this package none on a read that reviews its package",
+         ("exclusions naming this package", "none on a read that reviews its package")),
+    ):
+        cases += 1
+        got = close_mod._check_parts(body, "Invented tile work")
+        if got != want:
+            errors.append(f"the failure note {body!r} is read as {got}, not {want}")
+    return errors, cases
+
+
+def check_closing_kinds(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "closing-kinds"
+    root = Path(__file__).parent / ".test-results" / "closing-kinds"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    try:
+        errors, cases = _closing_kinds_arms(plugin_path, root)
+    except Exception as e:
+        errors = [f"the arm raised {type(e).__name__}: {e}"]
+    detail = (
+        f"{cases} cases over invented run folders: the ids call copying the project's kinds, the closing report naming "
+        f"each kind on no trade that holds codes with its count and no kind with no codes or on a trade, nothing said "
+        f"where every kind with codes is on a trade, and the list said as not read where its copy is missing or in no "
+        f"shape; the closing report's words for `rows named for their heading` and `exclusions naming this package`, "
+        f"the second read before the readers' `exclusions` after the package and after `report`; bound: invented "
+        f"copies, the kinds as the record gives them at the close"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
     """Run all Layer 1 checks. Returns (results, all_passed)."""
     results = [
@@ -34368,6 +35087,10 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_review_names_first(plugin_path, marketplace_root),
         check_notes_items(plugin_path, marketplace_root),
         check_closing_items(plugin_path, marketplace_root),
+        check_heading_candidates(plugin_path, marketplace_root),
+        check_exclusion_line(plugin_path, marketplace_root),
+        check_places_on_coded_rows(plugin_path, marketplace_root),
+        check_closing_kinds(plugin_path, marketplace_root),
         check_forgiving_report(plugin_path, marketplace_root),
         check_report_check_repair(plugin_path, marketplace_root),
         check_exclusion_entries(plugin_path, marketplace_root),

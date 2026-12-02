@@ -2623,6 +2623,7 @@ trades: <trade id + item count, one per trade>
 sheet readings written: <sheet number, one per sheet whose reading was recorded, or "none">
 anomalies: <one line each, with sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, naming the grain and the rows, or "none">
+rows named for their heading: <each candidate `names_scan.py headings` printed, as candidate <k>: and one outcome; or "none">
 silent sections: <section code + the Question id, or `left open` + its reason, `the sheets select none of it` or `closed Question <id>`, + the words searched, one per line, or "none">
 unspecified work: <row family + the Question id, or `left open, closed Question <id>`, + the words searched, one per line, or "none">
 compared: <subject + the sources compared + what you found + how it ended: Question <id>, `agree`, `closed Question <id>`, `not settled`, or `not reached`, one per line, or "none">
@@ -2633,6 +2634,7 @@ standard lines found later: <each line as `<the line's row name> | <sheet and pa
 headings written: <the headings in their order on the first line, then each row whose heading was written + its subject + the heading, one per line, or "none">
 rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade created or written onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
+exclusions naming this package: <searched, <n> found: <c> carried already, <k> carrying rows created, <l> left on door-owned suggestions, then `, <d> on not written` where the allowance stopped a create; stopped, record searches 15: <the pages of the search not read, or the hits not judged, in plain words>; not searched, the allowance was reached; or "none" on a read that reviews nothing>
 bounds reached: <each read whose limit was reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
 left: <the steps of the review its allowance left unfinished, as `steps <n>, <n>`, or "none">
 door-owned suggestions: <one line each, or "none">

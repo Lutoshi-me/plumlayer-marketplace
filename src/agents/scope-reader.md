@@ -817,7 +817,7 @@ of them is ever trimmed.
    row, as mandate 7 says; work made to order for its place is the other case, and keeps the
    place it stands in, as mandate 6 says. Where the work sits in a few places across the job and no rule here keeps
    its place in the name (a place the set limits it to, a finish's area, work made to order),
-   leave the places out: the package review adds them once every sheet is read. Where the record refuses a name because another
+   leave the places out: once every sheet is read, the package review adds them to a row that carries its own code, tag or detail number, and on a pass over an addendum it adds none. Where the record refuses a name because another
    trade's row holds it and the work is different, the trade's own word tells them apart ("Plumbing access panels"). Each
    word is read off a page the row cites and never assumed),
    `category` (required: the heading the row sits under on its trade's

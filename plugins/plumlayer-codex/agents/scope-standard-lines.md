@@ -232,8 +232,25 @@ in its place.
       line, the whole of the half this package writes, never the other half), for the doors line
       that the doors and frames are painted on all six sides, or on their tops, bottoms and edges;
       a row that names the same items among other surfaces, a paint color row listing walls,
-      doors, frames and trim, does not, and the line writes its own row. You never write a
-      standard line's work into another row's `description`. Only a row that states the line is named `already on` it. An exclusion row never carries the
+      doors, frames and trim, does not, and the line writes its own row. A Which Trade half that
+      is the supply or the setting of products the line's condition names, such as embed plates
+      and anchor bolts the steel trades furnish and the concrete trade sets, covers each of those
+      products the job's own pages show, found as its condition is checked. For each product it
+      covers, every live row among this package's rows, under any heading, that is that half of
+      that product carries it, whatever places, levels or uses its name gives the product
+      ("Furnish embed plates at slab edges"), since reader mandate 6 makes one product one row
+      however many places it goes. Find them by each product's own words, never by the line's row
+      name alone. A row that carries the other half, or the supply and the setting together,
+      carries none of it. Where a row carries the half for every product it covers, cite the page
+      that shows the condition on the one created first for each product, add the role there, and
+      write no row. Where rows carry it for some products only, write the line's row as the script
+      prints it, its `description` naming only the products no row carries, and name each row that
+      carries one on your `standard lines:` line as `already on <its subject>` for that product.
+      Where two or more rows carry one product, name each one after the first on your
+      `anomalies:` line as `<sheet> p<page> same work: <the first row's name> and <the other row's
+      name>, <the product>, left for the review, run only`, so the package's review combines them
+      under every guard its mandate 5 keeps. You never write a
+      standard line's work into another row's `description`. Only a row that states the line, or that carries a supply or setting half for a product as above, is named `already on` it. An exclusion row never carries the
       line, so it is never named `already on`, and it answers no search for the row that carries
       the work. A role for a standard line
       is written only on the row's own trade, never onto a row already on another package, and a

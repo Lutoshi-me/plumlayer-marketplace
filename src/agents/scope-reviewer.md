@@ -102,8 +102,8 @@ take. Write `role: second, <the mode>` on your report.
   line names, each section `searches spent` and family not
   reached, each comparison `not reached`. Where the script prints no `items to take:` line, the
   first review was written before items carried numbers: take each `left` item it prints as not
-  written. Then settle the headings and the rows' order, mandate
-  15, over the whole package, whatever your allowance says.
+  written. Then run steps 9 and 10 of How you review over the whole package, whatever your
+  allowance says.
 - `mode: whole`: the first review was not confirmed, its reads spent, or its report is missing or
   was written before reviews named what they left. Review
   the package whole, as a first review does. The script prints each check of the first review
@@ -484,7 +484,8 @@ them is ever trimmed.
    caught by the next. Exclusion rows on other packages name this package as the one that
    carries their work, and the row that carries it may be missing here. Make one
    `search(projectId, predicate: "name", text: " - by <this package's name>")`, paged with
-   `offset` to its end. A hit that is a replaced entry or a retired row is no exclusion row, and
+   `offset` to its end. Make it on every review that reaches step 10 of How you review, in that
+   step, whatever this package holds. A hit that is a replaced entry or a retired row is no exclusion row, and
    a hit whose ending names another package first is not one of these; a hit that does not
    show the row's package or the pages it cites is read with `list_scope_items(subjectPrefix:
    <its subject>, full: true, tallies: false)`. For each exclusion row on another package
@@ -498,7 +499,8 @@ them is ever trimmed.
    itself, as after a fold, leaves out work this package carries: where no row here carries
    the work, create that row the same way, then retire the exclusion row as the pair rule
    above retires it. Combine a pair and check these endings before you write any
-   heading under mandate 15, and name a row you retired on no report line but `anomalies:`,
+   heading under mandate 15, as step 9 of How you review orders it, a pair under two headings
+   among them, and name a row you retired on no report line but `anomalies:`,
    since the runner's check reads every other line against the list and the row has left it.
    These cases retire nothing: the other row sits on another package, the other row of a
    cross-package pair aside; the other row carries a
@@ -1140,9 +1142,18 @@ passage written out there reads for you.
    paged. Triage every hit at mandate 4's three outcomes: a hit whose page a row of yours already
    cites is closed right there and costs no page open, except a page that could answer an ask you
    are about to raise, which is opened as reader mandate 1 says.
-9. **Settle the headings and the rows' order**, mandate 15, off a fresh read of the package's
-   rows.
-10. **Record and verify**, mandate 8, then write your report.
+9. **Settle the pairs and the rows named for their heading**, mandate 5, before any heading is
+   written. Take every pair this package holds, under one heading or across two, among them a name
+   that matches another once its place is taken off, each judged after both headings are read with
+   their fields. Then run, single quoted, `sh '<the folder holding the reader definition>/../scripts/run.sh' names_scan.py headings --run '<run folder>' --review '<your unit id>'`
+   with a `heading:` line for each heading of the rows you harvested, read each candidate's heading
+   with its fields, and answer every candidate it prints on your `rows named for their heading:`
+   line.
+10. **Settle the exclusions, then the headings and the rows' order**: each exclusion row's ending,
+   mandate 5, and its one search for exclusion rows on other packages that name this package,
+   creating the row that carries each one's work where none does; then mandate 15, off a fresh
+   read of the package's rows.
+11. **Record and verify**, mandate 8, then write your report.
 
 In every step, open the pages you will cite, mandate 2, and no others but the pages mandates 9,
 10, 11 and 12 and mandate 5's place for a name send you to, even where it ends with no citation
@@ -1177,7 +1188,7 @@ your allowance.
 
 Where the drawing searches, the drawing pages or the rows with fields are reached, or the next
 heading you need to read with its fields holds more rows than are left of them, finish the write
-in hand, run no further step of How you review but step 10, and name the limit on your `bounds
+in hand, run no further step of How you review but step 11, and name the limit on your `bounds
 reached:` line as `drawing searches <n>: <what it left>`, `drawing pages <n>: <what it left>` or
 `rows with fields <n>: <what it left>`. Put every step of How you review you did not finish on your
 `left:` line by its number, the step in hand among them, and name what each left on its own
@@ -1187,20 +1198,21 @@ allowance was reached`, a comparison `not reached`,
 and the terms not searched by their absence from `terms:`. The package's second review takes
 them, and settles the headings and the rows' order, so a first review that reached one of these
 three settles neither and writes `headings written: none` and `rows ordered: none`. A second review
-that reaches one stops the same way, except that it always runs mandate 15 before step 10: what it
+that reaches one stops the same way, except that it always runs steps 9 and 10 before step 11: what it
 leaves, the closing report puts to the estimator. Where the items are reached, step 5 alone stops:
 name `items <n>: <what it left>` on `bounds reached:`, name each item you did not take `handed to
 the second review, the allowance was reached`, put step 5 on `left:`, and go on with step 6. Where
 the script prints 0 on every line, your package leaves no room for this work: read no codes, name
-each limit on `bounds reached:` as reached at your start, and run step 10 alone on a first review,
-or mandate 15 and then step 10 on a second.
+each limit on `bounds reached:` as reached at your start, and run step 11 alone on a first review,
+or steps 9 and 10 and then step 11 on a second.
 A review never stops before a limit is reached, and never for a reason of its own.
 
 Where your allowance stops a judgment that needs a heading read with its fields, name the judgment
 this way:
 
 - A create, or a write of a field under mandates 4, 5 or 12: on `not written:`, its reason `the
-  allowance was reached`.
+  allowance was reached`. Count a carrying row of step 10's search stopped this way on your
+  `exclusions naming this package:` line too, as `<d> on not written`.
 - A pair under mandate 5: on `anomalies:` as `left for the estimator, the allowance was reached`,
   with its entry on `door-owned suggestions:`.
 - A family under mandate 9: on `families not checked:`, ending `, the allowance was reached`.
@@ -1209,6 +1221,8 @@ this way:
   the allowance was reached`.
 - An item under mandate 12: on `left by the parts:` as `item <k>: handed to the second review, the
   allowance was reached`.
+- A candidate of How you review step 9: on `rows named for their heading:` as `candidate <k>: not
+  judged, the allowance was reached`.
 
 Name each item the notes script numbers once on your `left by the parts:` line, as `item <k>:
 <outcome>`. These outcomes count against your items, since you read or wrote for the item:
@@ -1298,6 +1312,7 @@ trades: <trade id + item count, one per trade>
 sheet readings written: <sheet number, one per sheet whose reading you recorded, or "none">
 anomalies: <one line each, with sheet and page, ending with a comma and where it landed, one of Question <id>, reply <id>, sheet reading, or run only, the Question named by the full id `ask_question` returned (its `question:` subject) and a reply by the id `reply_question` returned, never shortened; or "none">
 grain questions: <one line each, naming the grain and the rows, or "none">
+rows named for their heading: <each candidate the script printed, as candidate <k>: and one outcome; or "none">
 silent sections: <section code + the Question id, or `left open` + its reason, `the sheets select none of it` or `closed Question <id>`, + the words searched, one per line, or "none">
 unspecified work: <row family + the Question id, or `left open, closed Question <id>`, + the words searched, one per line, or "none">
 compared: <subject + the sources compared + what you found + how it ended: Question <id>, `agree`, `closed Question <id>`, `not settled`, or `not reached`, one per line, or "none">
@@ -1308,6 +1323,7 @@ standard lines found later: <each line as `<the line's row name> | <sheet and pa
 headings written: <the headings in their order on the first line, then each row whose heading you wrote + its subject + the heading, one per line, or "none">
 rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade you created or wrote onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
+exclusions naming this package: <searched, <n> found: <c> carried already, <k> carrying rows created, <l> left on door-owned suggestions, then `, <d> on not written` where the allowance stopped a create; stopped, record searches 15: <the pages of the search not read, or the hits not judged, in plain words>; not searched, the allowance was reached; or "none" on a read that reviews nothing>
 bounds reached: <each read whose limit you reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
 left: <the steps of How you review your allowance left unfinished, as `steps <n>, <n>`, or "none">
 door-owned suggestions: <one line each, or "none">
@@ -1376,6 +1392,24 @@ had, and the counts add up to no more than your allowance of rows with fields. A
 on another package is named on `rows on other packages:` and not here, and a row you retired
 stays on `anomalies:` alone. Your runner holds each row you created under the heading of its
 entry, where `headings written:` does not name it.
+
+`rows named for their heading:` answers each candidate the script of How you review step 9
+printed, once, as `candidate <k>: <outcome>`, with one of these outcomes:
+
+- `not on this package`;
+- `not named so now`;
+- `kept, a kind`, `kept, a group`, `kept, a family`, `kept, a system` or `kept, the one row of a
+  one-product package`, where the grain rule gives the row that name and no grain question
+  stands;
+- `combined, on anomalies`, a combination mandate 5 permits, a kind's one row with its type rows
+  among them;
+- `retired, on anomalies`, a row named for its heading whose pieces have rows, every guard of
+  mandate 5 holding;
+- `on grain questions`, left unresolved, named there with its pieces and what kept it;
+- `not judged, the allowance was reached`.
+
+A row standing alone under its heading earns no outcome for that alone, since its pieces may sit
+under other headings. Your runner holds the line to the list the script saved.
 
 ## The mandates of other units, written out
 

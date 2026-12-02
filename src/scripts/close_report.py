@@ -18,7 +18,8 @@ Two modes:
 
         Each response goes byte for byte to `<run folder>/plan/close/<file name>`. The calls: the
         project's Question counts (`list_questions` with `limit: 0`), a fresh package list, the
-        general requirements package where `plan/packages.json` names one, the index's
+        project's kinds of code with their trades (`list_definition_kinds`), the general
+        requirements package where `plan/packages.json` names one, the index's
         `codeNoLocation` and `codeOnlyOnReplacedPages` rows where the last `phase: index built`
         line counts any, the exclusion rows' names and removals (EXCLUSION_CALLS: the name entries
         holding ` - by ` and ` - Not in Contract`, and two full pages of `scopeItemRetraction`
@@ -204,6 +205,9 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     | shape their rules do not give, in   | (LEFT_REASON_NOTE_RE), by package, each item once in the note's |
     | the detail part                     | own words                                                       |
     | newly defined                       | `kinds` notes and boundary `kinds declared` notes               |
+    | schedules and legends on no trade,  | `plan/close/kinds.json` (`list_definition_kinds`): each kind    |
+    | under what could not be read        | with no `belongsToTrade` and a `codeCount` above 0; the list    |
+    |                                     | said as not read where the copy is missing or in no shape       |
 
 A `not written:` entry is outstanding until a later read of its unit verified ok says it was written
 or not needed: the entries kept are those of the unit's latest read that verified ok, which noted
@@ -240,6 +244,8 @@ import unit_report  # noqa: E402
 REPORT_NAME = "closing-report.md"
 CALLS_NAME = "close-ids.txt"
 CLOSE_FOLDER = ("plan", "close")
+# The close's copy of the project's kinds of code, each with its trade and its count of codes.
+KINDS_NAME = "kinds.json"
 MAX_IDS = 50
 QUESTIONS_PER_CALL = 20
 SHORT_CAP = 3000
@@ -386,6 +392,9 @@ REASONS = (
      "with the record"),
     ("codes", "it left codes of a schedule or legend off the record"),
     ("scan", "it did not read a scanned plan, diagram, schedule or legend from its picture, or say it could not"),
+    # A package review's check, ahead of the readers' `exclusions`, which its name opens with.
+    ("exclusions naming this package", "its count of exclusion rows on other packages naming its package did not add "
+     "up, or it stopped where nothing stopped it"),
     ("exclusions", "an exclusion item it wrote was not named in its report with the item that carries the work"),
     # A package review's own checks (unit_report.review_mismatches), each named right after the
     # package or after `report`, never found further into a note, since their names are common words.
@@ -401,17 +410,19 @@ REASONS = (
     ("left by the parts", "it did not account for every item the manual parts handed on, by its number and in its order"),
     ("harvested", "the rows it read did not add up to the rows on its package"),
     ("fields", "it named a row it created or changed under no heading it read whole"),
+    ("rows named for their heading", "it did not answer every row the heading list printed"),
     ("left", "it did not say rightly which steps of the review it left for the package's second review"),
 )
 REVIEW_CHECKS = ("headings written by a first review", "role", "allowance", "terms", "bounds", "searches", "pages",
-                 "items", "left by the parts", "harvested", "fields", "left")
+                 "items", "left by the parts", "harvested", "fields", "rows named for their heading",
+                 "exclusions naming this package", "left")
 REASON_FALLBACK = "the check of what it wrote did not pass, and its notes do not say which part"
 # The words of a read that failed the picture check, which a skipped sheet's entry already carries.
 SCAN_FAILURE = dict(REASONS)["scan"]
 # The report check's own lines, which a runner may copy after the word `report`: the failure is the
 # part named after it, never the count check `report` names alone.
 REPORT_PARTS = ("code lists", "codes", "scan", "spans", "section lines", "general notes compared", "general notes", "owed",
-                "exclusions", *REVIEW_CHECKS)
+                *REVIEW_CHECKS, "exclusions")
 # What a skipped unit's last read may have left off the scope list, by the check that failed, in the
 # estimator's words. None where the check found nothing missing from the list, only a report or a
 # link out of its shape; the entry then says so, unless another of the read's checks names
@@ -457,6 +468,9 @@ MISSING = {
     "left by the parts": "An item a manual part left may have been neither written nor named for you.",
     "harvested": "Some of the package's items may not have been reviewed.",
     "fields": None,
+    "rows named for their heading": "An item named only for its heading may still stand beside the items for its pieces.",
+    "exclusions naming this package": "An item for work another package's exclusion leaves to this package may be "
+                                      "missing from the scope list.",
     "left": "Steps of the review it did not reach may not have been done by a second review.",
 }
 MISSING_STOPPED = "Whatever it had not reached when it stopped may be missing from the scope list."
@@ -2043,7 +2057,39 @@ def gaps(facts: Facts) -> list[dict]:
         else:
             add(("deviation", note["window"], note["unit"], clause), name,
                 f"{_cap(name)}: {facts.say(clause, facts.group_name(note['window'], note['unit']))}.")
+    # The schedules and legends on no trade at the close: no package's review reads their codes.
+    unplaced, why = kinds_on_no_trade(facts.folder)
+    if why is not None:
+        add(("kinds",), "the list of schedules and legends",
+            f"The list of schedules and legends could not be read at the close: {why}.")
+    elif unplaced:
+        add(("kinds",), "schedules and legends on no trade",
+            "These schedules and legends were on no trade at the close, so no package's review took their codes in "
+            "from its own schedules: " + ", ".join(f"{label} ({_plural(count, 'code')})" for label, count in unplaced)
+            + ".")
     return out
+
+
+def kinds_on_no_trade(folder: Path) -> tuple[list[tuple[str, int]], str | None]:
+    """
+    Each kind the close's copy of `list_definition_kinds` shows on no trade with codes under it, as
+    its label and its count of codes, and why the copy could not be read where it could not. A kind
+    with no codes, or on a trade, is not named.
+    """
+    path = folder.joinpath(*CLOSE_FOLDER, KINDS_NAME)
+    if not path.is_file():
+        return [], "the close's copy of it is not on file"
+    data = _json(path)
+    kinds = data.get("kinds") if isinstance(data, dict) else None
+    if not isinstance(kinds, list) or not all(isinstance(kind, dict) for kind in kinds):
+        return [], "the close's copy of it is not the list Plumlayer gives"
+    out: list[tuple[str, int]] = []
+    for kind in kinds:
+        count = kind.get("codeCount")
+        if kind.get("belongsToTrade") is None and isinstance(count, int) and count > 0:
+            label = kind.get("label") if isinstance(kind.get("label"), str) and kind["label"].strip() else kind.get("kind")
+            out.append((str(label), count))
+    return out, None
 
 
 def read_again_line(facts: Facts, collection: list[dict]) -> str | None:
@@ -3199,6 +3245,7 @@ def ids(folder: Path, project: str) -> list[str]:
 
     call("questions.json", "list_questions", {"projectId": project, "status": "all", "limit": 0})
     call("packages.json", "solicitation_list_packages", {"projectId": project})
+    call(KINDS_NAME, "list_definition_kinds", {"projectId": project})
     packages = _json(folder / "plan" / "packages.json")
     package_rows = packages.get("packages") if isinstance(packages, dict) else packages
     for row in package_rows if isinstance(package_rows, list) else []:
