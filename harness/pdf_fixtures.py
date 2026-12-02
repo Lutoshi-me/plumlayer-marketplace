@@ -4,6 +4,11 @@ Each case is built from plain objects here, so no fixture holds a real drawing. 
 look has to report for each case are in fixtures/pdf-look-expected.json, measured once with the
 worker's own reader (PyMuPDF's `page_cropbox`, as the worker's `probe_pdf(page_sizes=True)` reads
 them), so the check holds the look to the worker, not to a tally of its own.
+
+`content_cases()` builds the same shapes again with every page showing something no other page
+shows: its own lettering in a content stream, its own font under its resources, and in some its
+own turn, some of them taken from the page group above the page. The page copy check compares
+each page taken out with what that page shows here.
 """
 
 from __future__ import annotations
@@ -208,3 +213,179 @@ def _bomb() -> bytes:
     out += _obj(table, b"<< /Type /XRef /Size %d /W [1 4 2] /Root 1 0 R /Filter /FlateDecode /Length %d >>\nstream\n"
                 % (table + 1, len(data)) + data + b"\nendstream")
     return out + b"startxref\n%d\n%%%%EOF\n" % table_at
+
+
+# --------------------------------------------------------------------------- what the pages show
+
+# The read window of pdf_look.py's reader, in bytes from the start of a part.
+READ_WINDOW = 8192
+
+
+class _Shows:
+    """What each page of one fixture shows, its parts numbered from `start` up: a content stream of
+    its own lettering and a font of its own under its resources. `expected` holds, by page number,
+    what the page copy has to carry: each content stream's bytes as the file writes them, the names
+    under its resources, and its turn."""
+
+    def __init__(self, case: str, start: int = 100):
+        self.case = case.encode("ascii")
+        self.next = start
+        self.objects: dict[int, bytes] = {}
+        self.fonts: dict[int, bytes] = {}
+        self.expected: dict[int, dict] = {}
+
+    def _number(self) -> int:
+        self.next += 1
+        return self.next - 1
+
+    def stream(self, text: bytes, packed: bool = False, edge: bool = False) -> tuple[int, bytes]:
+        """A content stream; packed with Flate, or with `edge` written so the reader's first window
+        ends right after the `\\r` of the `\\r\\n` that follows the word `stream`."""
+        number = self._number()
+        data = zlib.compress(text) if packed else text
+        head = b"<< " + (b"/Filter /FlateDecode " if packed else b"") + b"/Length %d" % len(data)
+        if edge:
+            opening = b"%d 0 obj\n" % number
+            pad = READ_WINDOW - len(opening) - len(head) - len(b" >>\nstream\r")
+            assert pad > 0
+            self.objects[number] = head + b" " * pad + b" >>\nstream\r\n" + data + b"\nendstream"
+        else:
+            self.objects[number] = head + b" >>\nstream\n" + data + b"\nendstream"
+        return number, data
+
+    def font(self, name: bytes) -> int:
+        number = self._number()
+        self.fonts[number] = b"<< /Type /Font /Subtype /Type1 /BaseFont /" + name + b" >>"
+        return number
+
+    def lettering(self, at: int, font: bytes, part: int = 0) -> bytes:
+        return b"BT /%s 12 Tf 72 %d Td (%s, page %d, part %d) Tj ET" % (font, 72 + 20 * part, self.case, at, part)
+
+    def page(self, at: int, box: bytes = b"", extra: bytes = b"", rotate: int | None = None,
+             own_resources: bool = True, inherited: tuple[list[str], int | None] = ([], None),
+             parts: int = 1, packed: bool = False, edge: bool = False, indirect: bool = False) -> bytes:
+        """A page body showing its own lettering. Where the page names no resources or turn of its
+        own, `inherited` gives the ones its page group gives it."""
+        font_name = b"F%d" % at
+        streams = []
+        for part in range(parts):
+            number, data = self.stream(self.lettering(at, font_name, part), packed=packed, edge=edge and part == 0)
+            streams.append((number, data))
+        contents = (b"/Contents %d 0 R" % streams[0][0] if parts == 1
+                    else b"/Contents [" + b" ".join(b"%d 0 R" % n for n, _d in streams) + b"]")
+        body = b"<< /Type /Page /Parent 2 0 R " + box + b" " + extra + b" " + contents
+        names, turn = inherited
+        if own_resources:
+            font = self.font(b"Invented-%s-%d" % (self.case, at))
+            resources = b"<< /Font << /%s %d 0 R >> /ProcSet [/PDF /Text] >>" % (font_name, font)
+            if indirect:
+                holder = self._number()
+                self.fonts[holder] = resources
+                resources = b"%d 0 R" % holder
+            body += b" /Resources " + resources
+            names = [f"Font/{font_name.decode()}"]
+        if rotate is not None:
+            body += b" /Rotate %d" % rotate
+            turn = rotate
+        self.expected[at] = {"contents": [d for _n, d in streams], "resources": sorted(names), "rotate": turn}
+        return body + b" >>"
+
+    def group_font(self, name: bytes) -> tuple[bytes, list[str]]:
+        """Resources a page group gives every page under it that names none of its own."""
+        font = self.font(b"Invented-%s-group" % self.case)
+        return b"/Resources << /Font << /%s %d 0 R >> >>" % (name, font), [f"Font/{name.decode()}"]
+
+
+def content_cases() -> dict[str, tuple[bytes, dict[int, dict]]]:
+    """The shapes of `cases()` with every page showing its own content, each with what its pages
+    show by page number; and the shapes the page copy alone has to get right or refuse."""
+    out: dict[str, tuple[bytes, dict[int, dict]]] = {}
+
+    def classic(name: str, build) -> None:
+        shows = _Shows(name)
+        objects = build(shows)
+        objects.update(shows.objects)
+        objects.update(shows.fonts)
+        out[name] = (_classic(objects), shows.expected)
+
+    classic("classic-mixed", lambda s: _tree([
+        s.page(1, ARCH), s.page(2, b"/MediaBox [0 0 1728 2592]", rotate=90), s.page(3, LETTER, packed=True)]))
+
+    def stream_file(name: str, plain_pages: dict[int, tuple], packed_pages: dict[int, tuple], kids: list[int],
+                    hybrid: bool = False) -> None:
+        shows = _Shows(name)
+        plain = {1: b"<< /Type /Catalog /Pages 2 0 R >>",
+                 2: b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids) + b"] /Count %d >>" % len(kids)}
+        packed: dict[int, bytes] = {}
+        for number, (at, kwargs) in plain_pages.items():
+            plain[number] = shows.page(at, **kwargs)
+        for number, (at, kwargs) in packed_pages.items():
+            packed[number] = shows.page(at, **kwargs)
+        plain.update(shows.objects)
+        packed.update(shows.fonts)
+        out[name] = (_stream_file(plain, packed, hybrid=hybrid), shows.expected)
+
+    stream_file("stream-packed", {}, {3: (1, {"box": ARCH, "packed": True}), 4: (2, {"box": ARCH, "parts": 2}),
+                                      5: (3, {"box": b"/MediaBox [0 0 842 595]", "rotate": 180})}, [3, 4, 5])
+    stream_file("hybrid", {3: (1, {"box": LETTER})}, {4: (2, {"box": b"/MediaBox [0 0 3024 2160]", "rotate": 270})},
+                [3, 4], hybrid=True)
+
+    shows = _Shows("prev-chain")
+    base_objects = _tree([shows.page(1, ARCH), shows.page(2, ARCH)])
+    base_objects.update(shows.objects)
+    base_objects.update(shows.fonts)
+    base = _classic(base_objects)
+    later = _Shows("prev-chain", start=shows.next)
+    changed = {4: later.page(2, LETTER, rotate=90)}
+    changed.update(later.objects)
+    changed.update(later.fonts)
+    expected = dict(shows.expected)
+    expected.update(later.expected)
+    out["prev-chain"] = (_update(base, changed, later.next), expected)
+
+    classic("crop-smaller", lambda s: _tree([s.page(1, ARCH + b" /CropBox [36 36 1036 736]"), s.page(2, ARCH)]))
+
+    def crop_inherited(s: _Shows) -> dict[int, bytes]:
+        group, names = s.group_font(b"G1")
+        given = (names, 180)
+        return _tree([s.page(1, ARCH, own_resources=False, inherited=given),
+                      s.page(2, ARCH, own_resources=False, inherited=given),
+                      s.page(3, ARCH + b" /CropBox [0 0 2592 1728]", inherited=given)],
+                     pages_extra=b"/CropBox [0 0 1000 700] /Rotate 180 " + group)
+
+    classic("crop-inherited", crop_inherited)
+
+    def media_inherited(s: _Shows) -> dict[int, bytes]:
+        group, names = s.group_font(b"G1")
+        return _tree([s.page(1, own_resources=False, inherited=(names, None)), s.page(2),
+                      s.page(3, LETTER, rotate=270)], pages_extra=b"/MediaBox [0 0 3024 2160] " + group)
+
+    classic("media-inherited", media_inherited)
+
+    def indirect_boxes(s: _Shows) -> dict[int, bytes]:
+        objects = _tree([s.page(1, b"/MediaBox 6 0 R", indirect=True), s.page(2, b"/MediaBox [0 0 7 0 R 792]"),
+                         s.page(3, b"/MediaBox [2592 1728 0 0]", indirect=True)])
+        objects[6] = b"[0 0 2592 1728]"
+        objects[7] = b"612"
+        return objects
+
+    classic("indirect-boxes", indirect_boxes)
+    classic("edge-1100-1101", lambda s: _tree([
+        s.page(1, b"/MediaBox [0 0 1100 800]"), s.page(2, b"/MediaBox [0 0 1101 800]"),
+        s.page(3, b"/MediaBox [0 0 800 1101]")]))
+    classic("tie", lambda s: _tree([s.page(1, ARCH), s.page(2, LETTER)]))
+    classic("zero-crop", lambda s: _tree([s.page(1, ARCH + b" /CropBox [0 0 0 0]")]))
+
+    # The first page's content stream starts right past the reader's first window: the `\r\n` after
+    # the word `stream` is split by the window's end.
+    classic("stream-at-edge", lambda s: _tree([s.page(1, ARCH, edge=True), s.page(2, LETTER)]))
+    # A page group with no list of its pages, counted as one of the file's two pages.
+    shows = _Shows("group-without-pages")
+    objects = {1: b"<< /Type /Catalog /Pages 2 0 R >>",
+               2: b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+               3: shows.page(1, ARCH),
+               4: b"<< /Type /Pages /Parent 2 0 R /Count 0 >>"}
+    objects.update(shows.objects)
+    objects.update(shows.fonts)
+    out["group-without-pages"] = (_classic(objects), {})
+    return out

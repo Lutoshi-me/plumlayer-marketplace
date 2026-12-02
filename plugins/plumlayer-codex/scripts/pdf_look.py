@@ -32,6 +32,24 @@ a page list nested more than 32 deep or looping, more than 32 table sections or 
 points back at itself, or a file that takes more than 20 seconds; past 60 seconds in all, the
 files left are not read.
 
+    sh '<scripts path>/run.sh' pdf_look.py pages '<file>' <page> [<page> ...] --out '<file>'
+
+writes the pages named, at most four, into a PDF of their own at the --out file, so a reader that
+cannot open the whole file can read those pages. Each page keeps what it shows and its size; its
+notes, links and the drawing program's private data stay behind. The parts the pages show are
+copied as the file writes them, never unpacked, so this reads only those parts and the tables
+above. It prints one line:
+
+    took out pages <n>, <n> of <count> from '<file>' into '<out>' | bytes <n>
+
+or, where it cannot,
+
+    took out no pages from '<file>' | <why>
+
+with the same reasons as a look, or that the file has fewer pages, that the pages hold more than
+90 MB, or that it took longer than 60 seconds. A page past the file's last is left out of the
+line. It never writes over the file the pages come from.
+
 It changes nothing but the --out file, and run.sh starts it through _guard.py, which holds it to
 the runs folder.
 """
@@ -54,6 +72,20 @@ MAX_OBJECT_BYTES = 4 * 1024 * 1024
 MAX_XREF_ENTRIES = 4_000_000
 FILE_SECONDS = 20.0
 ALL_SECONDS = 60.0
+PAGES_SECONDS = 60.0
+MAX_PAGES_TAKEN = 4
+# The copy exists so an app whose file reader refuses a large PDF can read these pages. A copy
+# larger than such a reader takes is no help, so a copy past 90 MB is refused, never reported as
+# taken out. Readers that refuse a large PDF have been seen to stop at 100 MB, and 90 leaves room
+# under that.
+MAX_TAKEN_BYTES = 90 * 1024 * 1024
+TAKEN_TOO_LARGE = f"the pages hold more than {MAX_TAKEN_BYTES // (1024 * 1024)} MB"
+# What a page takes from the page groups above it where it does not say it itself.
+INHERITED = ("Resources", "MediaBox", "CropBox", "Rotate")
+# What a page taken out keeps: what it shows and how large it is. Its notes, links and the
+# drawing program's own private data stay behind, since they can lead back to every other page.
+PAGE_KEEPS = ("MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox", "Rotate", "Resources",
+              "Contents", "Group", "UserUnit")
 
 
 class Unknown(Exception):
@@ -68,6 +100,10 @@ class Ref(tuple):
     pass
 
 
+class Hex(bytes):
+    """A string the file writes in hexadecimal, kept as written so it is written back the same way."""
+
+
 class NeedMore(Exception):
     pass
 
@@ -77,8 +113,9 @@ _DELIM = b"()<>[]{}/%"
 
 
 class Pdf:
-    def __init__(self, path: str, deadline: float):
+    def __init__(self, path: str, deadline: float, seconds: float = FILE_SECONDS):
         self.handle = open(path, "rb")
+        self.seconds = seconds
         self.size = os.fstat(self.handle.fileno()).st_size
         self.deadline = deadline
         self.entries: dict[int, tuple] = {}
@@ -92,7 +129,7 @@ class Pdf:
 
     def tick(self) -> None:
         if time.monotonic() > self.deadline:
-            raise Unknown(f"it took longer than {int(FILE_SECONDS)} seconds to read")
+            raise Unknown(f"it took longer than {int(self.seconds)} seconds to read")
 
     def read(self, offset: int, length: int) -> bytes:
         self.handle.seek(offset)
@@ -184,7 +221,7 @@ class Pdf:
                 if whole:
                     raise Unknown("its table of parts is damaged")
                 raise NeedMore
-            return buf[pos + 1:end], end + 1
+            return Hex(buf[pos + 1:end]), end + 1
         m = re.compile(rb"[+-]?(\d+\.?\d*|\.\d+)").match(buf, pos)
         if m:
             end = m.end()
@@ -241,6 +278,10 @@ class Pdf:
                         raise NeedMore
                     if buf[after:after + 6] == b"stream":
                         data = after + 6
+                        if buf[data:data + 1] == b"\r" and data + 1 >= len(buf) and not whole:
+                            # The read ends on the `\r`: a `\n` after it would belong to the line
+                            # ending too, so the stream's first byte is not yet known.
+                            raise NeedMore
                         if buf[data:data + 2] == b"\r\n":
                             data += 2
                         elif buf[data:data + 1] in (b"\n", b"\r"):
@@ -554,6 +595,82 @@ class Pdf:
             numbers.append(0.0)
         return numbers
 
+    # --- taking pages out ------------------------------------------------------------------------
+
+    def page_list(self) -> tuple[dict, list[tuple[dict, dict]]]:
+        """The file's catalog, and each page in order with what it takes from the page groups above
+        it: its resources, its boxes and its turn, as the page group writes them."""
+        trailer = self.load_table()
+        if "Encrypt" in trailer:
+            raise Unknown("it is locked")
+        root = self.resolve(trailer.get("Root"))
+        if not isinstance(root, dict):
+            raise Unknown("its page list is damaged")
+        top = root.get("Pages")
+        pages: list[tuple[dict, dict]] = []
+        on_path: set = set()
+        stack: list = [(top, 0, {}, False)]
+        while stack:
+            node_ref, depth, above, leaving = stack.pop()
+            if leaving:
+                on_path.discard(node_ref)
+                continue
+            self.tick()
+            if depth > MAX_DEPTH:
+                raise Unknown(f"its page list is nested more than {MAX_DEPTH} deep")
+            key = node_ref if isinstance(node_ref, Ref) else None
+            if key is not None and key in on_path:
+                raise Unknown("its page list loops")
+            node = self.resolve(node_ref)
+            if not isinstance(node, dict):
+                raise Unknown("its page list is damaged")
+            here = dict(above)
+            for name in INHERITED:
+                if name in node:
+                    here[name] = node[name]
+            kids = self.resolve(node.get("Kids"))
+            if isinstance(kids, list) and node.get("Type") != "Page":
+                if key is not None:
+                    on_path.add(key)
+                    stack.append((key, depth, None, True))
+                for kid in reversed(kids):
+                    stack.append((kid, depth + 1, here, False))
+                continue
+            if node.get("Type") == "Pages":
+                # A page group with no list of its pages is no page: taking it would copy the
+                # wrong page under the number asked for.
+                raise Unknown("its page list is damaged")
+            pages.append((node, here))
+        top_node = self.resolve(top)
+        declared = self.resolve(top_node.get("Count")) if isinstance(top_node, dict) else None
+        if isinstance(declared, int) and declared != len(pages):
+            raise Unknown("its page count does not match its page list")
+        return root, pages
+
+    def part(self, number: int, room: int) -> tuple[object, bytes | None] | None:
+        """One part of the file as it is written, with its stream's bytes as they sit in the file,
+        still packed; None where the file lists no such part. A stream longer than `room`, what is
+        left of the copy's limit, is refused before it is read."""
+        self.resolved += 1
+        if self.resolved > MAX_OBJECTS:
+            raise Unknown(f"it has more than {MAX_OBJECTS:,} parts to read")
+        self.tick()
+        entry = self.entries.get(number)
+        if entry is None or entry[0] == "f":
+            return None
+        if entry[0] == "s":
+            # A part packed with others is never a stream.
+            return self.packed(entry[1], entry[2], number), None
+        value, info, data_at = self.object_at(entry[1], number)
+        if info is None:
+            return value, None
+        length = self.resolve(info.get("Length"))
+        if not isinstance(length, int) or length < 0 or data_at + length > self.size:
+            raise Unknown("its table of parts is damaged")
+        if length > room:
+            raise Unknown(TAKEN_TOO_LARGE)
+        return value, self.read(data_at, length)
+
 
 def _effective(media, crop) -> tuple[float, float]:
     """A page's size as Plumlayer's reader takes it: the crop box, or the media box where the crop
@@ -632,6 +749,222 @@ def measure(path: str, deadline: float) -> tuple[int, list[tuple[float, float]] 
         pdf.close()
 
 
+class Own(int):
+    """A reference to a part of the file being written, by its new number."""
+
+
+_NAME_PLAIN = set(range(0x21, 0x7F)) - set(b"()<>[]{}/%#")
+
+
+def _write_value(value, numbers: dict[int, int | None]) -> bytes:
+    """A value written back in the file's own form, each reference to a part renumbered, or null
+    where the part stays behind."""
+    if isinstance(value, Own):
+        return b"%d 0 R" % value
+    if isinstance(value, Ref):
+        new = numbers.get(value[0])
+        return b"null" if new is None else b"%d 0 R" % new
+    if isinstance(value, Name):
+        raw = value.encode("latin-1")
+        return b"/" + b"".join(bytes([c]) if c in _NAME_PLAIN else b"#%02X" % c for c in raw)
+    if isinstance(value, bool):
+        return b"true" if value else b"false"
+    if value is None:
+        return b"null"
+    if isinstance(value, int):
+        return b"%d" % value
+    if isinstance(value, float):
+        text = repr(value)
+        if "e" in text or "E" in text:
+            text = f"{value:.10f}".rstrip("0").rstrip(".") or "0"
+        return text.encode("ascii")
+    if isinstance(value, Hex):
+        return b"<" + bytes(value) + b">"
+    if isinstance(value, bytes):
+        return b"(" + value + b")"
+    if isinstance(value, list):
+        return b"[" + b" ".join(_write_value(v, numbers) for v in value) + b"]"
+    if isinstance(value, dict):
+        return b"<<" + b"".join(_write_value(Name(k), numbers) + b" " + _write_value(v, numbers)
+                                for k, v in value.items()) + b">>"
+    raise Unknown("its table of parts is damaged")
+
+
+def _references(value, found: list[int]) -> None:
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, Ref):
+            found.append(item[0])
+        elif isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
+def take_pages(path: str, wanted: list[int], out: str, deadline: float) -> tuple[list[int], int, int]:
+    """Write the pages named, in the order named, into a PDF of their own at out, with every part
+    they show: their drawings, pictures and lettering. The parts are copied as the file writes them,
+    never unpacked. Returns the pages taken, the file's page count and the new file's bytes."""
+    try:
+        pdf = Pdf(path, deadline, PAGES_SECONDS)
+    except OSError:
+        raise Unknown("it could not be opened")
+    try:
+        if pdf.size == 0:
+            raise Unknown("it is empty")
+        head = pdf.read(0, 1024)
+        if b"%PDF" not in head:
+            raise Unknown("it is not a PDF")
+        version = re.search(rb"%PDF-(\d\.\d)", head)
+        root, pages = pdf.page_list()
+        taken = [n for n in wanted if 1 <= n <= len(pages)]
+        if not taken:
+            raise Unknown(f"it has only {len(pages)} pages")
+
+        # The page groups and the catalog stay behind: each page taken is written whole on its own.
+        numbers: dict[int, int | None] = {}
+        parts: dict[int, tuple[object, bytes | None]] = {}
+        order: list[int] = []
+        first_part = 3 + len(taken)
+        new_pages: list[dict] = []
+        pending: list[int] = []
+        for n in taken:
+            node, above = pages[n - 1]
+            page = {"Type": Name("Page"), "Parent": Own(2)}
+            for name in PAGE_KEEPS:
+                if name in node:
+                    page[name] = node[name]
+                elif name in above:
+                    page[name] = above[name]
+            if "MediaBox" not in page:
+                page["MediaBox"] = [0, 0, 612, 792]
+            new_pages.append(page)
+            for name in PAGE_KEEPS:
+                if name in page:
+                    _references(page[name], pending)
+        catalog: dict = {"Type": Name("Catalog"), "Pages": Own(2)}
+        if "OCProperties" in root:
+            # Which layers show, so the pages read as the file shows them.
+            catalog["OCProperties"] = root["OCProperties"]
+            _references(root["OCProperties"], pending)
+        total = 0
+        while pending:
+            number = pending.pop()
+            if number in numbers:
+                continue
+            got = pdf.part(number, MAX_TAKEN_BYTES - total)
+            value = got[0] if got else None
+            if got is None or (isinstance(value, dict) and value.get("Type") in ("Page", "Pages", "Catalog")):
+                numbers[number] = None
+                continue
+            stream = got[1]
+            if isinstance(value, dict):
+                value = {k: v for k, v in value.items() if k != "PieceInfo"}
+                if stream is not None:
+                    value["Length"] = len(stream)
+                    total += len(stream)
+            numbers[number] = first_part + len(order)
+            order.append(number)
+            parts[number] = (value, stream)
+            _references(value, pending)
+
+        # Pages refer to their copies; the page objects take the numbers right after the page group.
+        page_numbers = list(range(3, 3 + len(taken)))
+        written = 0
+        offsets: list[int] = []
+        os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
+        part_path = out + ".part"
+        opened = False
+        try:
+            with open(part_path, "wb") as handle:
+                opened = True
+
+                def put(data: bytes) -> None:
+                    nonlocal written
+                    handle.write(data)
+                    written += len(data)
+
+                put(b"%PDF-" + (version.group(1) if version else b"1.7") + b"\n%\xe2\xe3\xcf\xd3\n")
+
+                def put_object(number: int, value, stream: bytes | None) -> None:
+                    pdf.tick()
+                    offsets.append(written)
+                    put(b"%d 0 obj\n" % number + _write_value(value, numbers))
+                    if stream is not None:
+                        put(b"\nstream\n")
+                        put(stream)
+                        put(b"\nendstream")
+                    put(b"\nendobj\n")
+
+                put_object(1, catalog, None)
+                kids = [Own(n) for n in page_numbers]
+                put_object(2, {"Type": Name("Pages"), "Kids": kids, "Count": len(taken)}, None)
+                for number, page in zip(page_numbers, new_pages):
+                    put_object(number, page, None)
+                for number in order:
+                    value, stream = parts[number]
+                    put_object(numbers[number], value, stream)
+                xref_at = written
+                size = 1 + len(offsets)
+                put(b"xref\n0 %d\n0000000000 65535 f \n" % size)
+                put(b"".join(b"%010d 00000 n \n" % at for at in offsets))
+                put(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (size, xref_at))
+            # The limit is on the file a reader is handed, so the parts' own words and the table
+            # count against it too, not the streams alone.
+            if written > MAX_TAKEN_BYTES:
+                raise Unknown(TAKEN_TOO_LARGE)
+            os.replace(part_path, out)
+        except BaseException:
+            # Only the unfinished file this run opened is taken away: a refusal before it leaves
+            # every file as it was.
+            if opened:
+                _drop(part_path)
+            raise
+        return taken, len(pages), written
+    finally:
+        pdf.close()
+
+
+def pages(path: str, wanted: list[int], out: str) -> int:
+    try:
+        taken, count, size = take_pages(path, wanted, out, time.monotonic() + PAGES_SECONDS)
+    except Unknown as why:
+        print(f"took out no pages from '{path}' | {why}")
+        return 0
+    except PermissionError:
+        raise
+    except OSError as error:
+        if not os.path.isfile(path):
+            print(f"took out no pages from '{path}' | there is no such file")
+        else:
+            print(f"took out no pages from '{path}' | {error.strerror or error}")
+        return 0
+    except Exception:
+        print(f"took out no pages from '{path}' | its table of parts is damaged")
+        return 0
+    print(f"took out pages {', '.join(map(str, taken))} of {count} from '{path}' into '{out}' | bytes {size}")
+    return 0
+
+
+def _same_file(source: str, target: str) -> bool:
+    """Whether writing target would write over source: the same file where both are there, the
+    same path otherwise."""
+    try:
+        if os.path.exists(source) and os.path.exists(target):
+            return os.path.samefile(source, target)
+    except OSError:
+        pass
+    return os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target))
+
+
+def _drop(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def look(paths: list[str], out: str | None) -> int:
     lines: list[str] = []
     totals = {"drawing": [0, 0], "document": [0, 0]}
@@ -667,9 +1000,11 @@ def look(paths: list[str], out: str | None) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] != "look":
+    if not argv or argv[0] not in ("look", "pages"):
         print("Plumlayer was asked for a look it does not have.")
         return 1
+    if argv[0] == "pages":
+        return main_pages(argv[1:])
     rest = argv[1:]
     out = None
     if "--out" in rest:
@@ -689,6 +1024,30 @@ def main(argv: list[str]) -> int:
         return 1
     except OSError as error:
         print(f"Plumlayer could not finish the look: {error.strerror or error}.")
+        return 1
+
+
+def main_pages(rest: list[str]) -> int:
+    if "--out" not in rest or rest.index("--out") + 1 >= len(rest):
+        print("Plumlayer was asked to take pages out with no file to write them to.")
+        return 1
+    at = rest.index("--out")
+    out = rest[at + 1]
+    rest = rest[:at] + rest[at + 2:]
+    if len(rest) < 2 or not all(re.fullmatch(r"[1-9]\d{0,5}", n) for n in rest[1:]):
+        print("Plumlayer was asked to take pages out with no file or no page numbers.")
+        return 1
+    wanted = [int(n) for n in rest[1:]]
+    if len(wanted) > MAX_PAGES_TAKEN:
+        print(f"Plumlayer takes out at most {MAX_PAGES_TAKEN} pages at a time.")
+        return 1
+    if any(_same_file(rest[0], target) for target in (out, out + ".part")):
+        print("Plumlayer was asked to write the pages over the file they come from.")
+        return 1
+    try:
+        return pages(rest[0], wanted, out)
+    except PermissionError as refused:
+        print(str(refused) or "Plumlayer could not write that file.")
         return 1
 
 

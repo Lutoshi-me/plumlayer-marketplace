@@ -235,36 +235,7 @@ the next target.
      more than one does: leave it empty, raise no Question for it, and name it left blank with why
      on the summary's `Overview fields` line. A project that holds a phase keeps it, whoever set
      it.
-   - Total Area, when `get_project`'s `sizeSf` is null and step 2's `grossArea` search found no
-     row on subject `project`: only where a cover sheet, a code summary or an area table states
-     the building's gross area as one printed figure. Where the cover does not state it, read the
-     one sheet whose title names a code summary, code analysis or area table, found with
-     `search(projectId, predicate: "hasTitle", text: "<words>")`, with `get_page_text` alone; it
-     takes no render. Record it in its own `record_batch(projectId, entries)` call of one entry,
-     apart from step 6's batch: subject `project`, predicate `grossArea`, value the figure and its
-     unit as printed (e.g. `"42,500 GSF"`), `sourceInstrument` the file's name, and `evidence` one
-     sheet citation in step 6's shape, its `snippet` the words as printed. The returned `count`
-     must be 1; any other count stops the run, as a mismatch in step 6 does. Never add figures
-     up, never take a floor's, the site's or a net area, and never write `sizeSf`. The set states
-     no gross area, or two pages state different figures: leave it empty.
-   - Units, when `get_project`'s `units` is null and step 2's `unitCount` search found no row on
-     subject `project`: only where a cover sheet, a code summary or a unit matrix states the
-     building's count of dwelling units as one printed figure. Where the cover does not state it,
-     read the one sheet whose title names a unit matrix, a unit mix, a code summary or a code
-     analysis, found with `search(projectId, predicate: "hasTitle", text: "<words>")`, whether or
-     not Total Area read a sheet, with `get_page_text` alone; it takes no render. Where no sheet so
-     titled states it, make one `search_set_text(projectId, query: "total units", kind: "drawing",
-     limit: 5)` and one with `"unit mix"`, read the first two pages they name with `get_page_text`
-     in `lines` form, its `region` the hit's box widened to the table it sits in, and take the
-     count only where one printed figure is the building's total of dwelling units. Record it in
-     its own `record_batch(projectId, entries)` call of one entry, apart from step 6's batch and
-     from Total Area's: subject `project`, predicate `unitCount`, value the count as a bare whole number
-     (e.g. `"84"`), `sourceInstrument` the file's name, and `evidence` one sheet citation in step
-     6's shape, its `snippet` the words as printed. The returned `count` must be 1; any other count
-     stops the run, as a mismatch in step 6 does. Never add up a schedule's rows or count units off
-     the plans, never take a count of keys, beds, rooms or parking spaces, and never write
-     `units`. The set states no count of units, or two pages state different counts: leave it
-     empty.
+   - Total Area and Units are filled in item 3, once item 2 has read the drawing index.
    - Market is never filled. The company keeps no list of markets to pick from.
    - Status is never filled.
    - The owner, the owner's representative, the architect and each engineer the sheet names, the
@@ -337,7 +308,82 @@ the next target.
 2. **Drawing-index page (1 render).** Find it via `search(projectId, predicate: "hasTitle", text:
    "index")`, `"drawing list"`, or `"sheet list"`. If none of these match, skip the render and note
    the absence in your summary, never synthesize an index page that isn't there.
-3. **Key plans (up to 4 renders).** For each series in this order, **A**, then **S**, then **M/P/E**
+3. **Units and Total Area from the drawings' tables (at most 4 page reads in all, no render).**
+   Fill each only where it is still empty: Units when `get_project`'s `units` is null and step 2's
+   `unitCount` search found no row on subject `project`, Total Area when `sizeSf` is null and
+   step 2's `grossArea` search found no row on subject `project`. Read the pages below for a
+   field that is still empty, and for both where step 9 will write the description (it is empty,
+   or your dispatch says `Rewrite the description: yes`), since the description carries the
+   total of units, their range and the total area; a field that already holds a value keeps it.
+
+   This item reads at most four pages in all, its fallbacks below included. Read the index's
+   sheets first; read each fallback's pages only out of what is left of the four, Units' fallbacks
+   before Total Area's, and never a fifth page. A page read once counts once and is read for both
+   fields: a code summary read for the units is used for the area too, with no second read. Once
+   the four are read, a field that is still empty and that no page read so far fills stays empty,
+   named left blank with why on the summary's `Overview fields` line.
+
+   Off the index page item 2 read, take the sheets whose titles the index lists as holding the
+   building's units or its areas. For the units, a title that names a unit matrix, a unit mix, a
+   unit distribution or units of one kind, such as "Unit Summary" or "Accessible Units"; for the
+   areas, a title that names an area table, area plans or area calculations, such as "Area
+   Calculations". Take at most two sheets for the units and two for the areas, the first ones in the
+   index's order. Find each sheet's file and page by its
+   sheet number in step 2's sheet inventory, and read it with `get_page_text` in `lines` form.
+   Where the answer's `textSource` is `none` or it carries `notReadReason`, call it once more,
+   which has the page's image read, and that second call is part of the same page read. A page
+   that still holds no table is read and counts as read; it takes no render.
+
+   A total is taken only where it covers the whole project, and in this item the building is the
+   whole project. On a set whose cover, index or sheet titles name more than one building, the
+   building's total is a printed total for all of them together; a page that prints one
+   building's total, or each building's, gives no total and its figures are never added up, and
+   where no page read prints a total for all of them, a field that is still empty stays empty.
+
+   - Units: take the building's total of dwelling units where one of those pages prints it as one
+     figure, such as a unit matrix's total row, and note the range of unit kinds the same table
+     lists, from the smallest to the largest, for step 9. Where item 2 found no index, the index
+     names no such sheet, or neither page prints the total, and one of the four is left, read the
+     one sheet whose title names a unit mix, a code
+     summary or a code analysis, found with `search(projectId, predicate: "hasTitle", text:
+     "<words>")`, with `get_page_text` alone, and take the total only where the cover or that sheet
+     prints it as one figure. Where no sheet so titled states it, make one
+     `search_set_text(projectId, query: "total units", kind: "drawing", limit: 5)` and one with
+     `"unit mix"`, read the first two pages they name with `get_page_text` in `lines` form, its
+     `region` the hit's box widened to the table it sits in, and take the count only where one
+     printed figure is the building's total of dwelling units. Those pages come out of what is
+     left of the four: where one is left, read the first page they name alone, and where none is
+     left, make neither search. Record it in its own
+     `record_batch(projectId, entries)` call of one entry, apart from step 6's batch and from
+     Total Area's: subject `project`, predicate `unitCount`, value the count as a bare whole number
+     (e.g. `"84"`), `sourceInstrument` the file's name, and `evidence` one sheet citation in step
+     6's shape, its `snippet` the words as printed. The returned `count` must be 1; any other count
+     stops the run, as a mismatch in step 6 does. Never add up a schedule's rows, the counts of
+     two parts of the building or the counts of each unit type, never count units off the plans,
+     never take a count of keys, beds, rooms or parking spaces, and never write `units`. The set
+     states no count of units, or two pages state different totals: leave it empty.
+   - Total Area: take the whole building's enclosed gross area where one of the area pages prints
+     it as one total figure. Where a table prints several totals for different measures, such as
+     the floor plate, the enclosed area and a city's own measure, the enclosed gross area is the
+     one to take. Where an area table prints the total, record that figure, and compare no code
+     summary's area with it. Only where no area table read prints the total, take it where the
+     cover prints it, or else from the one sheet whose title names a code summary or code
+     analysis, found with `search(projectId, predicate: "hasTitle", text: "<words>")`: use the
+     read the Units fallback made of that sheet where it made one, and otherwise, where one of the
+     four is left, read it with `get_page_text` alone.
+     Record it in its own `record_batch(projectId, entries)` call of one entry,
+     apart from step 6's batch: subject `project`, predicate `grossArea`, value the figure and its
+     unit as printed (e.g. `"42,500 GSF"`), `sourceInstrument` the file's name, and `evidence` one
+     sheet citation in step 6's shape, its `snippet` the words as printed. The returned `count`
+     must be 1; any other count stops the run, as a mismatch in step 6 does. Never add figures
+     up, never take a floor's, the site's or a net area, and never write `sizeSf`. The set states
+     no gross area, or two area tables print different totals for the same measure: leave it
+     empty.
+
+   Name Units and Total Area on the summary's `Overview fields` line as item 1 says, and every
+   page this item read, its fallbacks' included, on its `table pages read:` line, never more than
+   four.
+4. **Key plans (up to 4 renders).** For each series in this order, **A**, then **S**, then **M/P/E**
    (one representative render for whichever of M, P, E exists first, in that order, it counts as one
    slot, not three), then **C**, render the lowest-numbered sheet you judge, from its title and
    position in the inventory, to actually be a plan (not a detail, schedule, or elevation) in that
@@ -821,14 +867,15 @@ never fill a part from what a job of this kind usually has.
    unit type. Where the job has separate buildings, name each the way the drawings name it and
    say what each holds, with each building's area only where a page prints it.
 
-   For the total gross area, where step 5 recorded or found a Total Area, use that figure. Where step 5 left Total Area blank because two pages give different figures,
-   leave the area out of the description too. Otherwise take one figure a page prints for the
-   whole building's enclosed gross area, from the area tables on the drawings whatever the sheet
-   is titled, or from the code summary where the drawings have no area table. Never add figures
-   up, and never take a floor's, the site's or a net area. Where a table prints several totals
-   for different measures, such as the floor plate, the enclosed area and a city's own measure,
-   the enclosed gross area is the one to take. An area table's figure and the code summary's
-   figure are different measures, never a disagreement: the area table's stands. Write it as "about" the figure rounded to the
+   For the units, give a total and the range of unit kinds only where the Units field holds a
+   count once step 5 is done, recorded this run or already there: the total is that count, and
+   the range comes from a unit table step 5 read that prints the same total. Where step 5 left
+   Units empty, give no unit total and no range, whatever a page prints, and never give a count
+   for each part of the building in place of a total.
+   For the total gross area, give a figure only where the Total Area field holds one once step 5
+   is done, recorded this run or already there, and use that figure. Where step 5 left Total
+   Area empty, leave the area out of the description too, whatever a page prints, and never give
+   one building's, a floor's, the site's or a net area in its place. Write it as "about" the figure rounded to the
    nearest thousand, such as "about 225,000 GSF"; below 10,000 SF, write the figure as printed.
 3. How it is built, in one or two short clauses: the structure (wood frame over a concrete
    podium, steel frame, precast plank on bearing walls) and the main cladding and roofing, at
@@ -1099,6 +1146,7 @@ on no package: <section code + what stopped this run placing it, one per line, o
 failed reads: <each read or write Plumlayer answered with an error + its error, or "none">
 questions raised: <the id of each Question raised, or "none">
 renders: <n> of 6, <"covered" or "the set is too large for six">
+table pages read: <n> of 4, every page item 3 read, its fallbacks' included, each by sheet number (or file and page where it has none) + "units", "areas" or "both", or "none" + why (both fields already held a value and the description was not to be written, or no index sheet, sheet title or search named a page)
 packet: <path>
 ```
 
@@ -1121,8 +1169,9 @@ created this run.
   working context immediately. A value is a plain statement for the estimator; what it was read
   from, and whether a sheet labels it or you inferred it, is in its evidence and citation, never a
   preamble in the value.
-- **Orientation, not comprehension.** Respect the ≤6 render budget, if the set is too large for it to
-  cover meaningfully, say so in your summary rather than silently exceeding it.
+- **Orientation, not comprehension.** Respect the ≤6 render budget and step 5 item 3's four page
+  reads; if the set is too large for them to cover meaningfully, say so in your summary rather
+  than silently exceeding them.
 - **The reconciliation gate is read, never run or recorded, by this pass.** Step 4 reads
   `reconcile_set` report-only; a gate that hasn't run for this set is named as not having run, never
   paraphrased into "no discrepancies."

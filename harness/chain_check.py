@@ -27,9 +27,12 @@ the session. These checks hold the text and the two helpers that make that work:
 72. pdf-look: the shipped `pdf_look.py` measures invented PDFs as the worker's reader does, each
     page size equal to the worker's measurement stored beside the fixtures, and reads every damaged,
     locked, empty, looping, nested, packed past its bound or too large file as unknown with its
-    reason, never a guess.
+    reason, never a guess; and the pages it takes out into a file of their own measure as the same
+    pages in place and show what they show in place, their content streams' bytes, the names under
+    their resources and their turn, with every refusal in one line: a damaged page list, a source
+    named as the copy or its unfinished file, and pages past 90 MB before they are read.
 73. helpers-fenced: `pdf_look.py`, run through `_guard.py` as `run.sh` runs it, reads a PDF outside
-    the runs folder and is refused a write outside it, and `files.py now` and `files.py lines`
+    the runs folder and is refused a write outside it, its pages taken out included, and `files.py now` and `files.py lines`
     write nothing.
 74. scope-pass-running: the scope run's lead judges each runner it has out on `started.txt` by the
     session that started it, never by a unit's unmatched line or a timer, so a live runner is never
@@ -369,6 +372,70 @@ UNKNOWN_REASONS = {
 }
 
 
+def _shown_pages(look, path: Path) -> list[dict]:
+    """What each page of a file shows, in the fixtures' shape: each content stream's bytes as the
+    file writes them, the names under its resources that lead to a part, and its turn."""
+    pdf = look.Pdf(str(path), time.monotonic() + 20)
+    try:
+        _root, pages = pdf.page_list()
+        shown = []
+        for node, above in pages:
+            contents = node.get("Contents")
+            refs = contents if isinstance(contents, list) else [contents] if contents is not None else []
+            streams = []
+            packing = []
+            for ref in refs:
+                entry = pdf.entries.get(ref[0]) if isinstance(ref, look.Ref) else None
+                if entry is None or entry[0] != "o":
+                    streams.append(None)
+                    packing.append(None)
+                    continue
+                _value, info, data_at = pdf.object_at(entry[1], ref[0])
+                length = pdf.resolve(info.get("Length")) if info is not None else None
+                streams.append(pdf.read(data_at, length) if isinstance(length, int) else None)
+                # How the stream says it is packed: the same bytes under another filter, or none,
+                # are another drawing.
+                packing.append(None if info is None else repr(
+                    (pdf.resolve(info.get("Filter")), pdf.resolve(info.get("DecodeParms")))))
+            resources = pdf.resolve(node["Resources"] if "Resources" in node else above.get("Resources"))
+            names = []
+            if isinstance(resources, dict):
+                for kind, group in resources.items():
+                    group = pdf.resolve(group)
+                    if isinstance(group, dict):
+                        names += [f"{kind}/{name}" for name, value in group.items()
+                                  if isinstance(pdf.resolve(value), dict)]
+            turn = pdf.resolve(node["Rotate"] if "Rotate" in node else above.get("Rotate"))
+            shown.append({"contents": streams, "resources": sorted(names), "rotate": turn,
+                          "packing": packing})
+        return shown
+    finally:
+        pdf.close()
+
+
+def _shown_errors(look, name: str, source: Path, out: Path, built: dict[int, dict], count: int) -> list[str]:
+    """Each page taken out shows what the same page shows in its file, and the file's pages show
+    what the fixture built them to."""
+    errors = []
+    try:
+        in_place = _shown_pages(look, source)
+        taken = _shown_pages(look, out)
+    except Exception as error:  # noqa: BLE001 - a copy this broken is the finding
+        return [f"the pages taken out of {name} could not be read back: {error!r}"]
+    if len(taken) != count:
+        return [f"the file taken out of {name} holds {len(taken)} pages, not {count}"]
+    for at in range(1, count + 1):
+        # The fixtures say what a page shows, not how each stream is packed; the packing is held
+        # only between a page taken out and the same page in place.
+        here = {key: value for key, value in in_place[at - 1].items() if key != "packing"}
+        if here != built[at]:
+            errors.append(f"page {at} of {name} reads in place as {here!r}, not as built {built[at]!r}")
+        if taken[at - 1] != in_place[at - 1]:
+            errors.append(f"page {at} taken out of {name} shows {taken[at - 1]!r}, the same page in place "
+                          f"{in_place[at - 1]!r}")
+    return errors
+
+
 def look_errors(plugin_path: Path, harness: Path) -> tuple[list[str], int]:
     errors: list[str] = []
     script = plugin_path / "scripts" / "pdf_look.py"
@@ -473,6 +540,125 @@ def look_errors(plugin_path: Path, harness: Path) -> tuple[list[str], int]:
             look.ALL_SECONDS = saved
         if "sorts as unknown | the look ran past 0 seconds before reaching it" not in printed:
             errors.append(f"pdf_look past its overall bound printed {printed!r}")
+        # Pages taken out into a file of their own measure as the same pages measured in place, and
+        # each shows what the same page of its file shows: its content streams' bytes, the names
+        # under its resources and its turn, each page's own. The fixtures for this give every page
+        # content no other page has, so a copy of the wrong page, or of a page with its content or
+        # resources left behind, differs.
+        shapes = pdf_fixtures.content_cases()
+        shown_paths = {}
+        for name, (data, _pages) in shapes.items():
+            shown_paths[name] = Path(tmp) / f"{name}-shown.pdf"
+            shown_paths[name].write_bytes(data)
+        for name in expected:
+            arms += 1
+            path = shown_paths[name]
+            out = Path(tmp) / f"{name}-pages.pdf"
+            code, printed = _main(look, ["pages", str(path), "1", "2", "--out", str(out)])
+            want = expected[name][:2]
+            taken = ", ".join(str(n) for n in range(1, len(want) + 1))
+            line = f"took out pages {taken} of {len(expected[name])} from '{path}' into '{out}' | bytes "
+            if code != 0 or not printed.startswith(line) or not out.is_file():
+                errors.append(f"pdf_look took no pages out of {name}: {printed!r}")
+                continue
+            if printed.strip() != line + str(out.stat().st_size):
+                errors.append(f"pdf_look named a size other than the file it wrote for {name}: {printed!r}")
+            _size, sizes, why = look.measure(str(out), time.monotonic() + 20)
+            got = None if sizes is None else [[round(w, 3), round(h, 3)] for w, h in sizes]
+            if got != want:
+                errors.append(f"the pages taken out of {name} measure {got or why!r}, not {want}")
+            errors += _shown_errors(look, name, path, out, shapes[name][1], len(want))
+            if Path(str(out) + ".part").exists():
+                errors.append(f"pdf_look left its unfinished file beside the pages of {name}")
+        # A content stream whose `\r\n` after the word `stream` is split by the reader's window.
+        arms += 1
+        path = shown_paths["stream-at-edge"]
+        out = Path(tmp) / "stream-at-edge-pages.pdf"
+        code, printed = _main(look, ["pages", str(path), "1", "2", "--out", str(out)])
+        if code != 0 or not printed.startswith(f"took out pages 1, 2 of 2 from '{path}' into '{out}' | bytes "):
+            errors.append(f"pdf_look took no pages out of stream-at-edge: {printed!r}")
+        else:
+            errors += _shown_errors(look, "stream-at-edge", path, out, shapes["stream-at-edge"][1], 2)
+        # A source named as the copy's unfinished file is refused before anything is written, and
+        # is still there whole.
+        arms += 1
+        source = Path(tmp) / "same.pdf.part"
+        source.write_bytes(shapes["tie"][0])
+        code, printed = _main(look, ["pages", str(source), "1", "--out", str(Path(tmp) / "same.pdf")])
+        if (code != 1 or printed.strip() != "Plumlayer was asked to write the pages over the file they come from."
+                or not source.is_file() or source.read_bytes() != shapes["tie"][0]
+                or (Path(tmp) / "same.pdf").exists()):
+            errors.append(f"pdf_look did not refuse a source named as its unfinished file, leaving it whole: {printed!r}")
+        # The source reached by a second name is the same file.
+        arms += 1
+        alias = Path(tmp) / "alias.pdf"
+        try:
+            os.link(shown_paths["tie"], alias)
+        except OSError:
+            alias = None
+        if alias is not None:
+            code, printed = _main(look, ["pages", str(shown_paths["tie"]), "1", "--out", str(alias)])
+            if (code != 1 or printed.strip() != "Plumlayer was asked to write the pages over the file they come from."
+                    or shown_paths["tie"].read_bytes() != shapes["tie"][0]):
+                errors.append(f"pdf_look did not refuse to write over its source by a second name: {printed!r}")
+        # An unfinished file this run did not make is left as it was by a refusal.
+        arms += 1
+        stale = Path(tmp) / "stale.pdf.part"
+        stale.write_bytes(b"left by someone else")
+        code, printed = _main(look, ["pages", str(paths["unknown-locked"]), "1", "--out", str(Path(tmp) / "stale.pdf")])
+        if code != 0 or "| it is locked" not in printed or not stale.is_file() or stale.read_bytes() != b"left by someone else":
+            errors.append(f"pdf_look's refusal took away or changed a file it did not make: {printed!r}")
+        # Pages past the limit are refused before their parts are read in.
+        arms += 1
+        saved_limit = look.MAX_TAKEN_BYTES
+        saved_read = look.Pdf.read
+        stream_lengths = {len(d) for page in shapes["tie"][1].values() for d in page["contents"]}
+        asked: list[int] = []
+
+        def read(self, offset, length):
+            asked.append(length)
+            return saved_read(self, offset, length)
+
+        look.MAX_TAKEN_BYTES = 1
+        look.Pdf.read = read
+        try:
+            out = Path(tmp) / "limit-pages.pdf"
+            code, printed = _main(look, ["pages", str(shown_paths["tie"]), "1", "2", "--out", str(out)])
+        finally:
+            look.MAX_TAKEN_BYTES = saved_limit
+            look.Pdf.read = saved_read
+        too_large = "the pages hold more than 90 MB"
+        if (code != 0 or printed.strip() != f"took out no pages from '{shown_paths['tie']}' | {too_large}"
+                or out.exists() or Path(str(out) + ".part").exists() or stream_lengths & set(asked)):
+            errors.append(f"pdf_look did not refuse pages past its limit before reading them: {printed!r}")
+        if look.MAX_TAKEN_BYTES != 90 * 1024 * 1024:
+            errors.append(f"pdf_look's limit on the pages is {look.MAX_TAKEN_BYTES} bytes, not 90 MB")
+        refusing = dict(paths, **{"group-without-pages": shown_paths["group-without-pages"]})
+        for name, argv, reason in (
+                ("unknown-locked", ["1"], "it is locked"),
+                ("unknown-empty", ["1"], "it is empty"),
+                ("unknown-not-a-pdf", ["1"], "it is not a PDF"),
+                ("tie", ["3"], "it has only 2 pages"),
+                # A damaged page list is never copied as pages.
+                ("unknown-count-differs", ["1"], "its page count does not match its page list"),
+                ("group-without-pages", ["2"], "its page list is damaged")):
+            arms += 1
+            out = Path(tmp) / f"{name}-refused.pdf"
+            code, printed = _main(look, ["pages", str(refusing[name]), *argv, "--out", str(out)])
+            if (code != 0 or printed.strip() != f"took out no pages from '{refusing[name]}' | {reason}" or out.exists()
+                    or Path(str(out) + ".part").exists()):
+                errors.append(f"pdf_look did not refuse the pages of {name} with {reason!r}: {printed!r}")
+        for argv, what in ((["pages", str(paths["tie"]), "1"], "pages with no --out"),
+                           (["pages", str(paths["tie"]), "--out", str(Path(tmp) / "x.pdf")], "no page numbers"),
+                           (["pages", str(paths["tie"]), "0", "--out", str(Path(tmp) / "x.pdf")], "page 0"),
+                           (["pages", str(paths["tie"]), "1", "2", "1", "2", "1", "--out", str(Path(tmp) / "x.pdf")],
+                            "more than four pages"),
+                           (["pages", str(paths["tie"]), "1", "--out", str(paths["tie"])], "the pages over their own file")):
+            arms += 1
+            before = paths["tie"].read_bytes()
+            code, printed = _main(look, argv)
+            if code != 1 or len(printed.strip().split("\n")) != 1 or paths["tie"].read_bytes() != before:
+                errors.append(f"pdf_look did not refuse {what} in one line")
     return errors, arms
 
 
@@ -508,6 +694,13 @@ def fence_errors(plugin_path: Path, harness: Path) -> list[str]:
         r = run("pdf_look.py", "look", str(drawing), "--out", str(outside / "look.txt"))
         if r.returncode == 0 or (outside / "look.txt").exists():
             errors.append("pdf_look through the guard wrote its --out outside the runs folder")
+        r = run("pdf_look.py", "pages", str(drawing), "1", "2", "--out", str(runs / "cover.pdf"))
+        if r.returncode != 0 or not r.stdout.startswith(b"took out pages 1, 2 of 3 ") or not (runs / "cover.pdf").is_file():
+            errors.append(f"pdf_look through the guard did not take pages out into the runs folder: {r.stdout[-200:]!r} {r.stderr[-200:]!r}")
+        r = run("pdf_look.py", "pages", str(drawing), "1", "2", "--out", str(outside / "cover.pdf"))
+        if r.returncode == 0 or (outside / "cover.pdf").exists() or (outside / "cover.pdf.part").exists():
+            errors.append("pdf_look through the guard wrote pages outside the runs folder")
+        (runs / "cover.pdf").unlink(missing_ok=True)
         listing = (sorted(p.name for p in outside.iterdir()), sorted(p.name for p in runs.iterdir()))
         r = run("files.py", "now")
         if r.returncode != 0 or not re.fullmatch(rb"now \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \d{8}-\d{6}\r?\n", r.stdout):
@@ -734,7 +927,15 @@ def check_pdf_look(plugin_path: Path, marketplace_root: Path, result_cls):
               "media boxes inherited and indirect, pages of 1100 and 1101 points, a tie, a crop box with no area) "
               "and 10 read as unknown with their reason (locked, damaged, empty, not a PDF, a stream with malformed decode parameters, a table pointing back "
               "at itself, a page list 40 deep, a part unpacking past 16 MB, more parts than the bound, a page count "
-              "that does not match), a file raising any other error read as unknown with the batch going on, the printed lines and --out, three refusals and the overall bound; bound: "
+              "that does not match), a file raising any other error read as unknown with the batch going on, the printed lines and --out, three refusals and the overall bound; "
+              "pages 1 and 2 taken out of each of the 11, built again with content of its own on every page, into a "
+              "file of their own measuring as in place and showing the same content streams, resource names and "
+              "turn as in place, and in place as built, a content stream whose line ending after `stream` is split "
+              "by the read window taken out whole, six files refused their pages with the reason (a page count "
+              "that does not match and a page group with no pages among them), a source named as the copy's "
+              "unfinished file and one reached by a second name refused and left whole, a refusal leaving an "
+              "unfinished file it did not make as it was, pages past the limit refused before their parts are "
+              "read, the limit 90 MB, five commands refused in one line; bound: "
               "invented files, measured against the private corpus by hand")
     if errors:
         detail += " | " + "; ".join(errors)
@@ -743,7 +944,8 @@ def check_pdf_look(plugin_path: Path, marketplace_root: Path, result_cls):
 
 def check_helpers_fenced(plugin_path: Path, marketplace_root: Path, result_cls):
     errors = fence_errors(plugin_path, marketplace_root / "harness")
-    detail = ("pdf_look.py through _guard.py read a PDF outside the runs folder and was refused its --out there; "
+    detail = ("pdf_look.py through _guard.py read a PDF outside the runs folder and was refused its --out there, "
+              "and took its pages out into the runs folder and was refused them outside it; "
               "files.py now and lines printed their one line and wrote nothing; files.py new made a runner file "
               "holding `begun`, refused one already there leaving it whole, and refused a file outside the runs folder")
     if errors:

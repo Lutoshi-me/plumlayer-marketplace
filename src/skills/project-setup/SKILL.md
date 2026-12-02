@@ -176,7 +176,8 @@ the owner buys the job, you fill it from that document in step 4, the closing re
 document and page, and the user corrects it on Overview if it is wrong. When the user says it
 unasked, step 4 fills it as said. Otherwise the field stays empty for the user to fill on
 Overview, and the closing report says nothing about procurement. The contract form (`contract_type`) is not asked; it is filled in step
-4 when the user says it or a document states it.
+4 when the user says it or a document states it, and otherwise the closing report says nothing
+about it either.
 
 Anything the user volunteers beyond this, an exclusion, a date, a strategy note, is still written
 per step 4, but nothing of the kind is asked for.
@@ -275,17 +276,32 @@ the group, once the drawings and the manual are found:
 
    It prints one line per file, with its page count and how Plumlayer sorts it once uploaded, and a
    total line. Read those lines and nothing else.
-3. Send one sheet checker over the drawings' cover and index, so no page lands in this
-   conversation. Write `<setup folder>/cover-pages.txt` with {{write-tool}}, two lines in the line
-   shape `drawing-upload` gives a local PDF, the file being the drawing file whose name says cover,
-   general or index, or else the first drawing file in name order:
+3. Take the drawings' cover and index pages out into a small file of their own, so they can be
+   read whatever the size of the drawing file. The drawing file is the one whose name says cover,
+   general or index, or else the first drawing file in name order. Run, single quoted:
+
+   ```sh
+   sh '<plugin root>/scripts/run.sh' pdf_look.py pages '<drawing file>' 1 2 --out '<setup folder>/cover.pdf'
+   ```
+
+   It prints one line. Where the line starts `took out pages`, the file to read is
+   `<setup folder>/cover.pdf` (Audience: agent, read by the sheet checker; the user hears of it
+   only through the lines item 4's dispatch returns), and the pages to read are only the ones the
+   line names before `of`, under the same numbers: pages 1 and 2 for `took out pages 1, 2 of 40`,
+   page 1 alone for `took out pages 1 of 1`. Where it starts any other way, the file to read is the
+   drawing file itself, pages 1 and 2, or page 1 alone where item 2's line gives that file one
+   page. Never put the pages anywhere but the setup folder.
+4. Send one sheet checker over the cover and index, so no page lands in this conversation. Write
+   `<setup folder>/cover-pages.txt` with {{write-tool}}, one line for each page item 3 names to
+   read, in the line shape `drawing-upload` gives a local PDF, `<local path>` the file item 3 names
+   to read. For pages 1 and 2:
 
    ```text
    local | <local path> | 1 | none | none | local cover | none
    local | <local path> | 2 | none | none | local cover | none
    ```
 
-   Then dispatch it:
+   Then dispatch it, with `lines 1-1` in place of `lines 1-2` where the file holds one line:
 
    ```text
    {{start:sheet-checker}}
@@ -650,7 +666,9 @@ rather than restating it from what an earlier step said:
   than one person or one with another email, a time with no time zone),
   listed here in the conversation with what was given. These
   are not on the site, since nothing was written for them; this list is the one place they are
-  named.
+  named. Procurement and the contract form are on this list only where the user said one or a
+  handed-over document states one and it could not be filled; a field nobody gave is not a fact
+  left off, so never list either as left blank, nothing given or not stated.
 - **The set:** the delivery that was read in, how many sheets were recognized, how many pages were
   read for a closer look, how many sheets carry a type and how many were left for a closer look, how
   many spec sections were found (or that no project manual came with it), and what the index check
