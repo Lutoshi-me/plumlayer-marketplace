@@ -904,10 +904,12 @@ def _part_pages(run_folder: Path, unit: str, spans: list[str]) -> tuple[str, lis
         words = entry.split(None, 1)
         if len(words) == 2:
             reasons.setdefault(words[0], words[1].strip())
-    read_spans = [span for span in spans if span in said]
+    # A span matches with or without its `(section ...)` ending, as the report check reads it.
+    said_keys = {report_script.span_key(text) for text in said} - {None}
+    read_spans = [span for span in spans if report_script.span_key(span) in said_keys]
     unread = [
         (span, reasons.get(span.split()[0], "its report does not name these pages as read"))
-        for span in spans if span not in said
+        for span in spans if report_script.span_key(span) not in said_keys
     ]
     return "reader", read_spans, unread
 

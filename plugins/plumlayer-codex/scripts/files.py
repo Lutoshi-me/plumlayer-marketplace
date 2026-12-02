@@ -38,6 +38,11 @@ unzip   unpacks a .zip file into <folder>, refusing any other file and an entry 
 packages  reads a saved package list and prints `packages <n>`, then one line per package with
         its id, name, tradeCode, codes and manualSections, and changes nothing.
 
+append and new check their file first, then take the lines on standard input; where none come,
+from a terminal, an empty input or a pipe no one writes to, they refuse and change nothing
+(`_stdin.py`: a pipe left open with nothing in it is waited on for at most two seconds), so
+neither stays open.
+
 Each prints one line, `copied <to>`, `appended <n> lines to <file>`, `empty <file>`,
 `new <file>`, `time <file>`, `now <time> <stamp>`, `lines <n> <file>`, `folder <folder>`, `moved <to>` or
 `unpacked <n> files into <folder>`, or one plain sentence and exits 1.
@@ -121,7 +126,11 @@ def append(target: str, *rest: str) -> int:
         with open(rest[1], encoding="utf-8", errors="replace", newline="") as handle:
             text = handle.read()
     else:
-        text = sys.stdin.read()
+        if os.path.isdir(target):
+            return fail(f"Plumlayer did not add to {target}: a folder is there.")
+        text = _piped_lines()
+        if text is None:
+            return fail(f"Plumlayer did not add to {target}: no lines came on standard input.")
     lines = text.splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
@@ -151,8 +160,23 @@ def empty(target: str) -> int:
     return 0
 
 
+def _piped_lines() -> str | None:
+    """The text piped in on standard input, or None where nothing is (`_stdin.py`)."""
+    from _stdin import NothingPiped, piped
+
+    try:
+        return piped().decode("utf-8", errors="replace")
+    except NothingPiped:
+        return None
+
+
 def new(target: str) -> int:
-    lines = sys.stdin.read().splitlines()
+    if os.path.exists(target):
+        return fail(f"Plumlayer did not make {target}: it is already there.")
+    text = _piped_lines()
+    if text is None:
+        return fail(f"Plumlayer did not make {target}: no lines came on standard input.")
+    lines = text.splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
     os.makedirs(os.path.dirname(os.path.abspath(target)) or ".", exist_ok=True)

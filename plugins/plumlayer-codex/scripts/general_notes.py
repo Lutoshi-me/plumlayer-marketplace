@@ -361,6 +361,13 @@ def printed(run: Path, unit: str) -> list[int]:
     return [note["number"] for note in gather(run)["notes"] if _prints(how, chooser, note)]
 
 
+def printed_said(run: Path, unit: str) -> dict[int, dict]:
+    """Each note this unit's call prints, by its number: its `sheet`, `page` and `standard`."""
+    how, _said, chooser = chosen(run, unit)
+    return {note["number"]: {"sheet": note["sheet"], "page": note["page"], "standard": note["standard"]}
+            for note in gather(run)["notes"] if _prints(how, chooser, note)}
+
+
 def lines_for(run: Path, unit: str) -> list[str]:
     how, said, chooser = chosen(run, unit)
     notes = gather(run)["notes"]

@@ -16,7 +16,10 @@ Usage:
     sh run.sh ledger.py heal '<run folder>/ledger.md'
 
 The lines come on stdin, one per line, through a quoted heredoc so an apostrophe or a dollar sign
-in a copied report line arrives as written. Blank lines are skipped. `heal` holds the ledger to its
+in a copied report line arrives as written. Blank lines are skipped. The ledger path is checked
+first, and where nothing comes on stdin the append is refused (`_stdin.py`: at once from a
+terminal, after at most two seconds on an open pipe with nothing in it), so it never stays open.
+`heal` holds the ledger to its
 shadow copy under the lock and appends nothing of its own but the heal's line below; a pass runner
 runs it before its first look at the ledger in every mode, so the closing lines of a unit that
 reached the shadow and not the ledger are in place before it decides what each unit needs.
@@ -122,6 +125,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pass_summary  # noqa: E402
 import plan_inventory  # noqa: E402
+from _stdin import NothingPiped, piped  # noqa: E402
 
 LEDGER_NAME = pass_summary.LEDGER_NAME
 SHADOW_NAME = "ledger.shadow"
@@ -517,7 +521,13 @@ def main(argv: list[str] | None = None) -> int:
         print(healed or f"ledger: {args.ledger} holds every line of the run's own copy")
         return 0
     try:
-        raw = sys.stdin.buffer.read().decode("utf-8")
+        _paths(args.ledger)
+        if not args.ledger.parent.is_dir():
+            raise LedgerError(f"there is no run folder at {args.ledger.parent}")
+        try:
+            raw = piped().decode("utf-8")
+        except NothingPiped:
+            raise LedgerError("nothing came on stdin; give the lines through a quoted heredoc, one per line") from None
         out = append_lines(args.ledger, lines_of(raw))
     except UnicodeDecodeError:
         print("ledger: the lines on stdin are not UTF-8 text; no line of the batch was written", file=sys.stderr)

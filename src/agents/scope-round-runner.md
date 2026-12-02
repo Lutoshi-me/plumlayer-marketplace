@@ -134,8 +134,8 @@ messages carry no stamp.
    first. An attempt that ended with no check confirming it carries one `deviation` note or more
    ending `, read <k>`. Where a unit's latest `dispatch` line has no `verified` line and no such
    note after it, its runner stopped before its check: where its report is on file and step 3's
-   report check holds it whole, verify off that report as step 3 says, which ends that attempt,
-   and a report the check holds not whole is no report here; where only the `.started` file is
+   report check can read it, verify off that report as step 3 says, which ends that attempt,
+   and a report the check cannot read is no report here; where only the `.started` file is
    there, append `note <window> <pass> <unit> deviation <sheet> interrupted: no report on file, read <k>`
    first, which spends nothing; and where neither is there, no reader started, so it is no
    attempt: dispatch its reader under that same line, appending no second `dispatch` line. A unit
@@ -171,10 +171,11 @@ messages carry no stamp.
    number of the read that wrote it, so the next report does not overwrite it; a report already renamed is left as it is, and nothing is ever renamed onto a
    file already there. Where `<unit id>.read-<k>.md` is already there, as when a runner stopped
    after the rename and before the dispatch and the pass was sent again, leave both files as they
-   are and go on. In windows 1, 2 and 3, also write the work the new read owes, with the
+   are and go on. In windows 1, 2 and 3, for read 2 and later, never for a first read, also write
+   the work the new read owes, with the
    subjects that stand under the unit's prefix now, the ones step 2's held count counted, taken off
    that same `verify_unit` answer (the `subjects` of its last check where you made one in this run),
-   one per line, or `none`:
+   one per line, or `none`, always in the quoted heredoc:
 
    ```bash
    sh '<scripts path>/run.sh' unit_report.py owed '<run folder>' <window> <unit id> --read <k> <<'EOF'
@@ -191,14 +192,14 @@ messages carry no stamp.
    {{wait-runner}} If a client
    setting appears to force a tool call every turn, name that in your deviations
    line rather than inventing a call to satisfy it. Step 3's report check says which report you
-   verify off: the reader's file where the check holds it whole, otherwise the returned message
-   where the check holds that whole, and otherwise the read ended with no report: append
+   verify off: the reader's file where the check can read it, otherwise the returned message
+   where the check can read that, and otherwise the read ended with no report: append
    `note <window> <pass> <unit> deviation <sheet> no report, read <k>` and read the unit again as
    the count above allows. Whatever it already recorded is on the record, and the next read
    creates or updates against the live list, so nothing is created twice.
 
-   {{stopped-reader}} Hold its report file to step 3's report check, and where the check does not hold it
-   whole, append `note <window> <pass> <unit> deviation <sheet> reader stopped answering, read <k>` and
+   {{stopped-reader}} Hold its report file to step 3's report check, and where the check cannot read
+   it, append `note <window> <pass> <unit> deviation <sheet> reader stopped answering, read <k>` and
    read the unit again as the count above allows, its `dispatch` line appended again first, or
    skip it where its reads are spent. The dispatch carries the project id, the window, the pass id, the unit
    id, what the pass reads for, the unit's pages (sheet number, `fileId`, 1-based `pageInPdf`), the
@@ -250,30 +251,19 @@ messages carry no stamp.
    beside the `verified` line as well: those blocks were read by nobody, so the window 2 plan reads
    that file's sheets whole too. Blocks the reader names as printed only on sheets left out are
    the user's own cut and take no note.
-3. **Verify per unit, in one turn, before the next unit starts.** First hold the report to its
-   shape, the reader's file first:
+3. **Verify per unit, in one turn, before the next unit starts.** First read the report, the
+   reader's file first:
 
    ```bash
    sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report '<run folder>/reports/<unit id>.md' --owed '<the Owed path of the dispatch, or none>' --run-folder '<run folder>' --unit <unit id>
    ```
 
    `<kind>` is `vocabulary` in window 1, `sheet` in window 2, and in window 3 `review`, `manual`
-   or `standard` by the unit's line, a manual part's check adding `--spans '<its Reads: line>'`,
-   which holds its pages to the plan, and `--run-folder` and `--unit` holding a window 1 or
-   window 2 report to its sheet's type in the run folder's plan and inventory;
-   recheck mode keeps its own check. Exit 0 prints `report whole`.
-   Exit 3 prints one line per mismatch, `report <value>` where `created:`, `questions raised:` or
-   `questions replied:` disagrees with its own list
-   and `owed <value>` where the `owed:` line does not answer the Owed file as its rule says, and
-   `spans <value>` or `section lines <value>` where a part's spans or section lines are not its
-   dispatch's, `general notes <value>` or `general notes compared <value>` where a standard lines
-   unit or a part does not name each general note the notes script printed for it once, or names
-   a write or a Question its own lists do not carry, and `scan <value>` where a sheet's `text read:` line is in none of its shapes, or
-   where a plan, diagram, schedule or legend whose text was not its own text layer is named
-   neither `read from the picture` nor `not read from the picture`: the report is whole, so
-   verify off it, and each of those lines is a mismatch of this read, named by its first word or words. Exit 2 prints why the file is no report (`missing`, or `not whole: no
-   <labels>`): then hold the reader's returned message to the same check, on stdin, in place of
-   the file, through a quoted heredoc so nothing in it is read by the shell:
+   or `standard` by the unit's line, a manual part's check adding `--spans '<its Reads: line>'`;
+   recheck mode keeps its own check. Tell a report that cannot be read from a mistake in your
+   call by what the check prints on its first line. The report cannot be read at all only where
+   that line is `missing` or starts `not whole:`: run the same check on the reader's returned
+   message, in a quoted heredoc so nothing in it is read by the shell, and verify off that:
 
    ```bash
    sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report - --owed '<the Owed path, or none>' --run-folder '<run folder>' --unit <unit id> <<'EOF'
@@ -281,13 +271,18 @@ messages carry no stamp.
    EOF
    ```
 
-   Where that check exits 0 or 3, verify off the returned message, and the closing append below
-   carries `note <window> <pass> <unit> deviation <sheet> report file <what the file check printed>,
-   checked off the returned report, read <k>`. Where it exits 2 too, the read ended with no report,
-   as step 2 says. You never write, complete, copy into or rename over a reader's report file, and
-   no part of a reader's returned message goes in any file but the ledger notes this step copies
-   and the lists the report script's `confirmed` command below keeps, which it writes itself: the
-   check reads the message on stdin.
+   The closing append below then carries `note <window> <pass> <unit> deviation <sheet> report
+   file <what the file check printed>, checked off the returned report, read <k>`. Where that
+   check too prints `missing` or `not whole:`, the read ended with no report, as step 2 says.
+   Where a check prints a usage line or a line starting `unit_report:` instead, your call was
+   wrong (an argument missing or out of its shape, or nothing in the heredoc): it says nothing of
+   the report, so put the call right and run it again, and never count it as no report. Exit 0 or
+   3 means the report can be read: make the record calls below off it either way. Each line exit
+   3 prints first, `<check> <value>`, is a mismatch of this read. Each `wording` line and each
+   `anomaly` line, on either exit, goes in the closing append as it says and fails nothing. You
+   never write, complete, copy into or rename over a reader's report file, and no part of a
+   returned message goes in any file but the ledger notes this step copies and the lists the
+   `confirmed` command below keeps.
 
    Then take that report and make one call: `verify_unit(projectId, subjectPrefix: "scopeItem:<unit-id>-", sheets: [<each
    of the unit's sheets>])`, at most 20 sheets in one call. For a sheet unit, give each sheet as
@@ -311,18 +306,32 @@ messages carry no stamp.
    - **Created, by count.** The entry count under the prefix goes on the `verified` line as
      `created`: an entry count, never copied from the reader's report and never an item count.
    - **Items, from the reader.** The reader's own `created:` figure, its count of scope items, goes
-     on the `verified` line as `items`, carried as reported. It has to equal the result's
-     `subjectCount` less the subjects that stood under the prefix before the reader started, the
-     count step 2 held. A difference is a mismatch: a reader that
-     numbered a new row under another prefix leaves it out of this count. The reader's
-     `created subjects:` line names as many subjects as its `created:` figure, each starting with
-     the unit's prefix. A report with no `created subjects:` line, a line that names another
-     number, and a line naming a subject outside the prefix are each a mismatch too, with one
-     `created subjects` deviation note per subject outside the prefix, written at the check that
-     first finds it, so the closing report names each one whatever a later read ends in. A later read whose reader finds those rows on the live list and updates them, creating
-     nothing new, passes its check against the count step 2 held: the record is right, and those
-     notes are what the estimator sees. A unit counts only the rows under its own prefix, and never
-     claims a row outside it, whoever wrote it.
+     on the `verified` line as `items`, carried as reported. Hold it to what the record gained:
+     the result's `subjectCount` less the subjects that stood under the prefix before the reader
+     started, the count step 2 held (0 on a unit's first read). One rule holds for every read, a
+     first read and a later one alike:
+     - A figure greater than what the record gained is a mismatch named `created`: a row the
+       reader counted may not have landed, or landed under another prefix. One case passes, on a
+       read after a unit's first: the `created subjects:` line names exactly as many subjects as
+       the figure and every one is among the answer's `subjects`, so the reader counted rows an
+       earlier read of the unit wrote and the record holds each. Carry the `subjectCount` as
+       `items` and append the wording note below.
+     - A figure equal to it passes.
+     - A figure smaller than it, where every subject on its `created subjects:` line is among the
+       answer's `subjects`, passes: carry the `subjectCount` as `items` and append
+       `note <window> <pass> <unit> deviation <sheet> wording created: <its figure>, the record
+       <the subjectCount less the held count>`. Where a subject on that line is not among them,
+       it is a mismatch, as the next bullet says.
+     - A package review gets no exception: any difference is a mismatch.
+
+     On that line, `<first> to <last>` names every row between the two; the report check fails
+     any range it cannot read as rows. A line naming a subject outside the prefix is a mismatch,
+     with one `created subjects` deviation note per subject outside the prefix, written at the
+     check that first finds it, so the closing report names each one whatever a later read ends
+     in. A later read whose reader finds those rows on the live list and updates them, creating
+     nothing new, reports `created: 0` and passes its check against the count step 2 held: the
+     record is right, and those notes are what the estimator sees. A unit counts only the rows
+     under its own prefix, and never claims a row outside it, whoever wrote it.
    - **Created subjects, by name.** Every subject on the reader's `created subjects:` line is among
      the answer's `subjects`. One that is not is a mismatch.
    - **Sent and landed, from the reader.** The reader's `sent:` and `landed:` figures cover every
@@ -376,7 +385,8 @@ messages carry no stamp.
      `codes none on the record on a <schedule or legend> sheet` where no code cites a schedule or
      legend sheet and the report names no kind whose codes are all already recorded or not
      readable, and no list as `none printed`: each line is a mismatch under the check name `codes`, its value the rest of the
-     line, and the unit is read again as step 2 counts its reads.
+     line, and the unit is read again as step 2 counts its reads. Each `wording` line after them
+     goes on as the report check's do.
    - Never a row list of the whole project, never `list_scope_items`, and never a walk of `search`
      calls where one `verify_unit` answers.
    - **A repeated lines unit has no sheet of its own.** Its `sheets` are the ones on its reader's
@@ -413,10 +423,16 @@ messages carry no stamp.
    entry>` and `... anomaly bound reached: <the entry>`. Each entry of a window 3 unit's
    `not written:` line goes on as `note <window> <pass> <unit> anomaly not written: <the entry>`,
    copied whole, whether the report came from its file or its returned message: the owed command
-   hands these to the unit's next read, and the closing report names them. Each answer
+   hands these to the unit's next read, and the closing report names them. Each `anomaly <line>`
+   line the report check printed goes on as `note <window> <pass> <unit> anomaly <line>`, copied
+   whole: an owed entry this read did not write, a page the report says was not read from its
+   picture, and a general note the read did not reach, each of which the closing report names to
+   the estimator. Each answer
    on the report's `owed:` line that ends `not needed, <why>` goes on as
    `note <window> <pass> <unit> anomaly not needed: <that owed line, copied whole>`, so the
-   closing report names it. Where step 3
+   closing report names it. Each `wording <check>: <value>` line a check printed goes on as
+   `note <window> <pass> <unit> deviation <sheet> wording <check>: <value>`: it ends with no read
+   number, so no later step counts it as a failed check. Where step 3
    verified off the returned message, its `report file ..., checked off the returned report` note
    goes in the same append, and before that append keep the lists your check confirmed, the
    returned message's `updated subjects:`, `questions raised ids:` and `questions replied ids:`
@@ -452,7 +468,10 @@ messages carry no stamp.
    `field updates` the subject and the predicate, for `questions linked` the subject and the
    Question's id, for `created` the subject count and the
    reader's figure, and for `report` or `owed` the rest of the line the report check printed. A `verified`
-   line reading mismatch takes no kinds, trades or names lines. Then, where step 2's count allows
+   line reading mismatch takes no kinds or names lines. Its trades lines it takes all the same:
+   wherever you made the `verify_unit` call for the read's prefix, write the unit's trades from
+   that answer as below, whether the read then passes or fails, since its rows stand on the
+   record either way. Then, where step 2's count allows
    another read, rename the report and write its owed file as step 2 says, append the unit's
    `dispatch` line again, dispatch its reader again as step 2 says, against the live list, and
    verify the new report with the same calls. Where the count allows none, the unit is skipped as
@@ -460,8 +479,11 @@ messages carry no stamp.
 
    The check of any read after a unit's first, whatever ended the reads before it, makes the same
    calls as a first read's and holds the new report to the same checks, its `created subjects:`
-   line among them. The new report's `created:` figure still has to equal the result's
-   `subjectCount` less the count step 2 held. That read's `verified` line carries:
+   line among them. The new report's `created:` figure is held to the result's `subjectCount` less
+   the count step 2 held by the one rule of the items bullet above: greater is a mismatch unless
+   the line names that many subjects and the record holds each, equal
+   passes, smaller with every created subject on the record passes with its wording note, and a
+   package review takes no difference. That read's `verified` line carries:
    - `created`, the check's `entryCount` off the record, the entry count under the prefix alone;
    - `items`, the check's `subjectCount`, every subject under the prefix, since two reads' rows
      are never added up from two reports;
@@ -506,9 +528,12 @@ messages carry no stamp.
    EOF
    ```
 
-   One `trade` line per trade, the count being the created subjects whose `belongsToTrade` is that
-   trade, read off the `verify_unit` result of the unit's latest check, which you already have;
-   this is what lets the pass summary script sum the trades without you adding them. Then the
+   One `trade` line per trade: count every subject standing under this unit's numbering in the
+   complete, paged `verify_unit` answer of the unit's latest check, which you already have, by
+   its `belongsToTrade`, the rows earlier reads of the unit wrote included. Never count only the
+   rows this read created: a later read that created nothing still writes every trade's count of
+   the rows standing under the unit. This is what lets the pass summary script sum the trades
+   without you adding them. Then the
    unit's `touched` lines, as the report script prints them:
 
    ```bash

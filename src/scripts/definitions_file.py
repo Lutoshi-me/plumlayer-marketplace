@@ -52,8 +52,10 @@ holding a place count other than the columns', a header holding a run in capital
 taken as an acronym (its refusal says to write it as a word or name it on the `acronyms` line) or
 a header that does not spell its column, a code given twice, a row
 with more cells than columns, a code with no cell to write (its refusal says to leave it out and
-name it as not readable), a box that is not four numbers or `-`, and a file of more than 20,000
-entries, the most one `record_batch_file` call takes.
+name it as not readable), a box that is not four numbers or `-`, a file of more than 20,000
+entries, the most one `record_batch_file` call takes, and a call with nothing on stdin, refused
+after its arguments are checked (`_stdin.py`: a pipe left open with nothing in it is waited on for
+at most two seconds), so it never stays open.
 
 Exit codes: 0 written; 1 a refusal, one line on stderr; 2 the call itself was malformed.
 
@@ -70,6 +72,7 @@ import sys
 from pathlib import Path
 
 import ledger
+from _stdin import NothingPiped, piped
 
 INSTRUMENT = "scope-vocabulary-reader"
 MAX_ENTRIES = 20_000
@@ -297,7 +300,10 @@ def main(argv: list[str] | None = None) -> int:
             raise DefinitionsError("a part is a whole number above 0")
         if not args.run_folder.is_dir():
             raise DefinitionsError(f"there is no run folder at {args.run_folder}")
-        data = sys.stdin.buffer.read()
+        try:
+            data = piped()
+        except NothingPiped:
+            raise DefinitionsError("nothing came on stdin; give the code list through a quoted heredoc") from None
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:

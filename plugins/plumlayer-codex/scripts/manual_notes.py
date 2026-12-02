@@ -215,11 +215,14 @@ def notes(run: Path, review: str) -> list[str]:
         # A planned span the verified report did not read, as the part's definition has it leave a
         # section whose manual changed, left the package or was removed, is not read, with the
         # reason the part named for it.
-        read = unit_report._report_items(found.get("spans read", []))
-        unread = [span for span, text in zip(spans, planned) if text not in read]
+        # A span matches with or without its `(section ...)` ending, as the report check reads it.
+        read = {unit_report.span_key(text) for text in unit_report._report_items(found.get("spans read", []))}
+        unread = [span for span, text in zip(spans, planned) if unit_report.span_key(text) not in read]
         not_read += [f"not read: {_pages(span)}, {_unread_reason(found, span['code'])}" for span in unread]
         body.append(f"part {unit['id']}: ok" + (", and it read none of the pages named not read above" if unread else ""))
-        for line in unit_report._report_items(found.get("section lines", [])):
+        # Each section line as the report check reads it: a line wrapped before one of its fields is
+        # joined to the line before it, so its `left:` and `silence:` reach the package review.
+        for line in unit_report._section_lines(found):
             body.append(f"  section line: {line}")
             fields = unit_report._SECTION_LINE_RE.match(line)
             if fields and fields.group(4).strip() != "none":

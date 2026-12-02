@@ -121,7 +121,10 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     | scanned parts not read              | `anomaly` notes carrying `not read from the picture:`           |
     |                                     | at its place, the whole note in PICTURE_RE's shape; and each    |
     |                                     | sheet whose latest whole report gives a scanned page and does   |
-    |                                     | not say it was read from the picture (`text_only_sheets`)       |
+    |                                     | not say it was read from the picture (`text_only_sheets`). A    |
+    |                                     | sheet is named once: a part's note is said inside its sheet's   |
+    |                                     | text-alone entry, and a skipped sheet says both inside its own  |
+    |                                     | entry and gets no second line                                   |
     | other unread pages, files, sections | `unread` notes of any clause                                    |
     | left out of the read plan           | `plan/window-1.json` `excluded` keys and `exclude` reasons      |
     | left by the delivery's plan         | `plan/window-1.json` `leftByPlan` keys                          |
@@ -163,6 +166,9 @@ Where each figure and sentence comes from (each unit counted once, off its lates
     |                                     | `not written:` and `not needed:` notes, each `not written:`     |
     |                                     | entry while it is outstanding (below), and every note of these  |
     |                                     | kinds in no shape here, in its own words                        |
+    | general notes left or not compared  | each standard lines unit's and manual part's report of its      |
+    |                                     | latest read verified ok, and that read's `anomaly` notes in     |
+    |                                     | GENERAL_NOTE_NOT_REACHED_RE's shape                             |
     | names for ids                       | `names/*.txt`, `plan/close/name-*.json`,                        |
     |                                     | `plan/close/questions-named-*.json`                             |
     | package changes                     | `reports/fold.md` through `fold_report.read_report`, the        |
@@ -263,6 +269,9 @@ NOT_WRITTEN_RE = re.compile(r"^not written: ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| 
 #   the runner, an `owed:` answer saying a failed claim of an earlier read is not needed, copied whole:
 #   (a `- ` or `* ` the reader's report listed the answer under comes along in the copy)
 NOT_NEEDED_RE = re.compile(r"^not needed: (?:[-*] )?check read [1-9][0-9]* failed: (.+), read [1-9][0-9]* \| not needed, (.+)$")
+#   the runner, a general note a standard lines unit or a manual part named nowhere after it was
+#   sent back once, as the report check printed it (unit_report.GENERAL_NOTE_NOT_REACHED):
+GENERAL_NOTE_NOT_REACHED_RE = re.compile(r"^general note not reached: ([^|]+?) p([1-9][0-9]*) \| standard: (.+)$")
 #   names_scan.py, the two overlap shapes it writes:
 OVERLAP_PAIR_RE = re.compile(r"^(.+) in (\S+) and (\S+)$")
 OVERLAP_SCAN_RE = re.compile(r"^scan read [0-9]+ new item names, every unit of [0-9]+ in [0-9]+ passes$")
@@ -368,6 +377,8 @@ REASONS = (
 )
 REVIEW_CHECKS = ("headings written by a first review", "role", "allowance", "terms", "bounds", "searches", "pages", "left")
 REASON_FALLBACK = "the check of what it wrote did not pass, and its notes do not say which part"
+# The words of a read that failed the picture check, which a skipped sheet's entry already carries.
+SCAN_FAILURE = dict(REASONS)["scan"]
 # The report check's own lines, which a runner may copy after the word `report`: the failure is the
 # part named after it, never the count check `report` names alone.
 REPORT_PARTS = ("code lists", "codes", "scan", "spans", "section lines", "general notes compared", "general notes", "owed",
@@ -438,6 +449,7 @@ BOOKKEEPING = (
                 r"there was none to compare in the check for the same work written twice$"),
      "its read counted {0} {1} and the run's list of its rows held no names, so I had none of its names to check for "
      "the same work written twice"),
+    (re.compile(r"(?:^| )wording ([a-z]+(?: [a-z]+)*): \S"), "a line of its report was not in the form asked for, and I could still read it"),
 )
 
 # What the index of every page each item appears on leaves uncited, kind by kind, in plain words.
@@ -1449,39 +1461,15 @@ def general_note_gaps(facts: Facts) -> list[tuple[tuple, str, str]]:
 SCANNED_TEXT_RE = re.compile(r"^(?:ocr|textlayerandocr)\b")
 # The sheet types whose lines read as whole sentences, which a reader reads from their text alone.
 WORDS_SHEET_TYPES = ("notes", "cover-index")
-# A sheet reader is told to name a page `read from the picture` on its `pages read:` line where it
-# read the page from a render. That statement is the picture read: a render named without it is
-# none, so whether a render failed, came back blank or was never looked at needs no reading of the
-# words around it. The words of its own clause can take the statement back: a word that denies
-# before it (`not read from the picture`, `failed to read from the picture`), read back to the
-# last `and` or `so`, since what comes before those speaks of something else (`no text layer so
-# read from the picture`); or a denial right after it (`read from the picture was not possible`).
-_PICTURE_SAID_RE = re.compile(r"\bread from (?:the|its) picture\b", re.IGNORECASE)
-_CLAUSE_START_RE = re.compile(r"\b(?:and|so|then|instead|therefore)\b", re.IGNORECASE)
-_DENIED_BEFORE_RE = re.compile(
-    r"\b(?:not|never|cannot|unable|none|nothing|neither|nor|without|fail\w*)\b|n't\b", re.IGNORECASE)
-# A denial within the three words after the statement, unless those words open a reason or a
-# place (`read from the picture since the text failed`), which speak of something else.
-_DENIED_AFTER_RE = re.compile(
-    r"^\s*(?!(?:since|because|as|after|when|where|while|to|for|with|at|on|in|of)\b)"
-    r"(?:\w+\s+){0,2}(?:not|never|impossible|unsuccessful|fail\w*|\w+n't)\b",
-    re.IGNORECASE,
-)
-_PIECE_SPLIT_RE = re.compile(r"[;,()\n]|\.(?![0-9])|\bbut\b|\bthough\b", re.IGNORECASE)
-
-
 def read_from_picture(pages_read: str) -> bool:
     """
     Whether a `pages read:` value states that the page was read from its picture: the reader's own
     words `read from the picture` or `read from its picture`, in any capitals, in a piece of the
-    line whose own clause does not take them back.
+    line whose own clause does not take them back. A render named without those words is no such
+    statement. The report check reads the statement by the same rule
+    (`unit_report.picture_statements_in`), so the two never disagree on a line.
     """
-    for piece in _PIECE_SPLIT_RE.split(pages_read):
-        for said in _PICTURE_SAID_RE.finditer(piece):
-            clause = _CLAUSE_START_RE.split(piece[:said.start()])[-1]
-            if not _DENIED_BEFORE_RE.search(clause) and not _DENIED_AFTER_RE.match(piece[said.end():]):
-                return True
-    return False
+    return unit_report.picture_statements_in(pages_read)[0]
 
 
 def latest_report_text(facts: Facts, window: str, unit: str, kind: str) -> str | None:
@@ -1535,10 +1523,28 @@ def general_note_looks(facts: Facts) -> tuple[list[str], list[str]]:
     """
     Off each standard lines unit's and manual part's own report, where its latest read verified ok
     and the report is on file and whole: each note it left off rows, and each note it did not
-    reach to compare, by the package, the note's sheet and its standard.
+    reach to compare, by the package, the note's sheet and its standard. A printed note the latest
+    read named nowhere after it was sent back once is said the same way, off the runner's
+    `anomaly general note not reached:` note of that read (GENERAL_NOTE_NOT_REACHED_RE): a manual
+    part's as not compared with the manual, a standard lines unit's as left off the package's rows.
+    That note is the report check's own finding, so it is said whatever the latest read ended in,
+    a read that failed another check and left its unit skipped among them.
     """
     left: list[str] = []
     not_reached: list[str] = []
+    for note in facts.led["notes"]:
+        found = GENERAL_NOTE_NOT_REACHED_RE.match(note["clause"]) if note["kind"] == "anomaly" else None
+        planned = facts.plan3["units"].get(note["unit"]) if found and note["window"] == "3" else None
+        latest = facts.led["latest"].get(("3", note["unit"])) if planned else None
+        if not planned or not latest or note["attempt"] != latest["attempt"]:
+            continue
+        sheet, standard = found.group(1).strip(), found.group(3).strip()
+        if planned["kind"] == "manual":
+            not_reached.append(f"{planned['package']}: the general note on {sheet} that names {standard} "
+                               f"was not compared with the manual")
+        elif planned["kind"] == "standard":
+            left.append(f"{planned['package']}: the general note on {sheet} that names {standard} was not "
+                        f"reached, so it is on none of the package's rows")
     for unit, planned in facts.plan3["units"].items():
         if planned["kind"] not in ("standard", "manual") or unit not in facts.ok["3"]:
             continue
@@ -1586,6 +1592,27 @@ def gaps(facts: Facts) -> list[dict]:
             seen.add(key)
             out.append({"name": name, "line": line, "unit": unit})
 
+    # A sheet is named once for its picture. The scanned sheets whose latest whole report says they
+    # were read from their text alone, and each part of a sheet a read's note names as not read from
+    # its picture, in the reader's words. A skipped sheet says both inside its own entry; a sheet
+    # read from its text alone says its parts inside that one entry; any other part is an entry,
+    # with its sheet and page, a part noted by a skipped package unit or recheck among them, since
+    # that unit's entry names no sheet.
+    text_alone = text_only_sheets(facts)
+    alone_skipped = {(window, unit) for window, unit, _sheet in text_alone if unit in facts.skipped[window]}
+
+    def skipped_sheet(window: str, unit: str) -> bool:
+        """Whether a unit is one sheet of windows 1 or 2, skipped: its own entry names the sheet."""
+        return window in ("1", "2") and unit in facts.skipped[window] and facts.unit_kind(window, unit) == "sheet"
+
+    picture_parts: dict[tuple[str, str], list[str]] = {}
+    for note in led["notes"]:
+        picture = PICTURE_RE.match(note["clause"]) if note["kind"] == "anomaly" else None
+        if picture:
+            said = facts.say(picture.group(3), facts.group_name(note["window"], note["unit"]))
+            parts = picture_parts.setdefault((note["window"], note["unit"]), [])
+            if said not in parts:
+                parts.append(said)
     # Each skipped unit, with the reason off its last read and what that read may have left off.
     for window in ("1", "2", "3"):
         for unit, clause in facts.skipped[window].items():
@@ -1616,6 +1643,10 @@ def gaps(facts: Facts) -> list[dict]:
                 line += f" The headings and the order of the items on {planned['package']} were not settled."
             if unit in facts.withdrawn[window]:
                 line += " You asked for it to be read again, and it could not be read again in this run."
+            if (window, unit) in alone_skipped and SCAN_FAILURE not in reason:
+                line += " It is a scan, and its last read was from its text alone, without its picture."
+            if skipped_sheet(window, unit) and picture_parts.get((window, unit)):
+                line += f" A read of it noted a part not read from its picture: {'; '.join(picture_parts[(window, unit)])}."
             add(("skipped", window, unit), name, line, (window, unit))
     # The general notes whose standards reached no row, said once for the run.
     for key, name, line in general_note_gaps(facts):
@@ -1675,20 +1706,29 @@ def gaps(facts: Facts) -> list[dict]:
         else:
             add(("unread", note["window"], note["unit"], clause), group,
                 f"{_cap(group)}: not read: {facts.say(clause, group)}.")
-    # Each scanned sheet, or part of one, not read from its picture.
+    # A skipped sheet said what its picture left unread in its own entry above, and gets no second
+    # line here, whatever check its last read failed.
+    text_only = [(window, unit, sheet) for window, unit, sheet in text_alone if unit not in facts.skipped[window]]
+    whole_sheet = {(window, unit) for window, unit, _sheet in text_only}
+    # Each part of a scanned sheet not read from its picture, on a sheet neither skipped nor read
+    # from its text alone.
     for note in led["notes"]:
         picture = PICTURE_RE.match(note["clause"]) if note["kind"] == "anomaly" else None
-        if picture:
-            group = facts.group_name(note["window"], note["unit"])
-            body = facts.say(note_body(note), group)
-            add(("picture", picture.group(1), picture.group(2), picture.group(3)), f"{picture.group(1)} (a scan)",
-                f"{body}. It is a scan, and I could not read that part from its picture, so some of what is drawn there may not be on an item.")
-    # Each scanned sheet its latest read's own report says was read from its text alone. A note
-    # above names one part of a sheet, so it never stands for the whole sheet read from its text.
-    for window, unit, sheet in text_only_sheets(facts):
+        if not picture:
+            continue
+        if (note["window"], note["unit"]) in whole_sheet or skipped_sheet(note["window"], note["unit"]):
+            continue
+        group = facts.group_name(note["window"], note["unit"])
+        body = facts.say(note_body(note), group)
+        add(("picture", picture.group(1), picture.group(2), picture.group(3)), f"{picture.group(1)} (a scan)",
+            f"{body}. It is a scan, and I could not read that part from its picture, so some of what is drawn there may not be on an item.")
+    # Each scanned sheet its latest read's own report says was read from its text alone.
+    for window, unit, sheet in text_only:
+        parts = picture_parts.get((window, unit), [])
+        noted = f" Its reader noted: {'; '.join(parts)}." if parts else ""
         add(("text only", window, unit), f"{sheet} (a scan)",
             f"{sheet}: it is a scan, and I read it from its text alone, without its picture, so anything drawn on it "
-            f"that is not printed as text, such as a plan's linework or a detail's parts, may not be on an item.")
+            f"that is not printed as text, such as a plan's linework or a detail's parts, may not be on an item.{noted}")
     # What the index left uncited, every kind it counts, off the last index line.
     index_lines = [line for line in led["phases"] if line.startswith("phase: index built")]
     if index_lines:
@@ -2220,6 +2260,9 @@ def build(facts: Facts, stopped: str | None, finished: str) -> tuple[list[str], 
                             not_written.append(said)
                 elif needed:
                     not_needed.append(f"{group}: {_claim_said(facts, note, needed.group(1))}; {facts.say(needed.group(2), group)}")
+                elif GENERAL_NOTE_NOT_REACHED_RE.match(clause):
+                    # Named with the package's general notes below (`general_note_looks`).
+                    pass
                 elif not anomaly_gap(note):
                     look.setdefault(group, []).append(facts.say(note_body(note), group))
             elif kind == "grain":

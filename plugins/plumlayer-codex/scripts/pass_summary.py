@@ -962,7 +962,9 @@ def _reviewer_label(line: str) -> str | None:
 def read_review(path: Path) -> dict:
     """
     The searches a review ran and the pages it opened, off its own report: the first whole number on
-    `searches:`, and one page per line under `pages opened:` up to the next label of the shape.
+    `searches:`, and one page per line under `pages opened:` up to the next label of the shape, a
+    list that reads none as the report check reads none (`none (no drawing pages)` among them)
+    opening no page.
     """
     if not path.is_file():
         raise SummaryError(f"no review report at {path}, so the pages it opened cannot be counted")
@@ -977,7 +979,7 @@ def read_review(path: Path) -> dict:
 
     searches: int | None = None
     searches_seen = False
-    pages = 0
+    opened: list[str] = []
     pages_seen = False
     inside = False
     for raw in text.splitlines():
@@ -986,15 +988,15 @@ def read_review(path: Path) -> dict:
             continue
         label = _reviewer_label(line)
         if label is None:
-            if inside and line != "none":
-                pages += 1
+            if inside:
+                opened.append(line)
             continue
         inside = label == "pages opened"
         rest = line[len(label) + 1:].strip()
         if inside:
             pages_seen = True
-            if rest and rest != "none":
-                pages += 1
+            if rest:
+                opened.append(rest)
         elif label == "searches" and not searches_seen:
             searches_seen = True
             number = re.search(r"\d+", rest)
@@ -1006,6 +1008,7 @@ def read_review(path: Path) -> dict:
         raise SummaryError(f"{path}: the `searches:` line carries no whole number")
     if not pages_seen:
         raise SummaryError(f"{path} carries no `pages opened:` line")
+    pages = len([item for item in unit_report_script._report_items(opened) if item.lower() != "none"])
     return {"pagesOpened": pages, "searches": searches}
 
 

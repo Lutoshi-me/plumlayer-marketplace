@@ -12938,7 +12938,7 @@ _MANUAL_READER_COPIED = (
 _RUNNER_MANUAL_PHRASES = (
     "`plumlayer:scope-manual-reader` for a line carrying `, manual part after `",
     "`plumlayer:scope-standard-lines` for one carrying `, standard lines after `",
-    "a manual part's check adding `--spans '<its Reads: line>'`, which holds its pages to the plan",
+    "a manual part's check adding `--spans '<its Reads: line>'`",
 )
 _SKILL_MANUAL_PHRASES = (
     "--sections '<run folder>/plan/spec-sections.json'",
@@ -17394,9 +17394,8 @@ _SCANNED_RUNNER_PHRASES = (
     "Owed path of the dispatch, or none>' --run-folder '<run folder>' --unit <unit id>",
     "unit_report.py check --kind <kind> --report - --owed '<the Owed path, or none>' --run-folder "
     "'<run folder>' --unit <unit id> <<'EOF'",
-    "and `scan <value>` where a sheet's `text read:` line is in none of its shapes, or where a plan, "
-    "diagram, schedule or legend whose text was not its own text layer is named neither `read from "
-    "the picture` nor `not read from the picture`",
+    # The check names its own strict lines, `scan` among them; the runner reads each as a mismatch.
+    "Each line exit 3 prints first, `<check> <value>`, is a mismatch of this read.",
 )
 _SCANNED_RETIRED = (
     "A page that would take more than three renders is reported on that line as needing more, "
@@ -17500,12 +17499,22 @@ def _scan_script_errors(plugin_path: Path, marketplace_root: Path) -> tuple[list
          {"text read": "textLayer", "pages read": "E-6.01 p12"}, False),
         ("a repeated lines unit", "vocabulary", "i1-RS1-1", labels_1,
          {"text read": "repeated lines", "pages read": "file-0001, 3 blocks"}, False),
+        # A plan that says it read repeated lines is held to its picture, and its `text read:`
+        # value is wording.
         ("a sheet that says it read repeated lines", "sheet", "i2-E2-1", labels_2,
          {"text read": "repeated lines", "pages read": "E-1.01 p5"}, True),
+        # A `text read:` value in no shape is wording the record stands in for: it passes with a
+        # `wording scan` finding.
         ("a text read in no shape", "sheet", "i2-E2-2", labels_2,
-         {"text read": "scanned, mostly", "pages read": "E-5.01 p9"}, True),
-        ("a plan whose only picture words are on pages read as not read", "sheet", "i2-E2-1", labels_2,
-         {"text read": "ocr", "pages read": "E-1.01 p5, not read from the picture"}, True),
+         {"text read": "scanned, mostly", "pages read": "E-5.01 p9"}, "wording"),
+        # The picture statement counts on any line, `pages read:` among them.
+        ("a plan whose picture statement is on its pages read line", "sheet", "i2-E2-1", labels_2,
+         {"text read": "ocr", "pages read": "E-1.01 p5, not read from the picture"}, False),
+        ("a plan whose picture statement is on its anomalies line", "sheet", "i2-E2-1", labels_2,
+         {"text read": "ocr", "pages read": "E-1.01 p5", "anomalies": "E-1.01 p5, read from the picture, tiled"},
+         False),
+        ("a plan that names its picture nowhere", "sheet", "i2-E2-1", labels_2,
+         {"text read": "ocr", "pages read": "E-1.01 p5", "anomalies": "none"}, True),
     )
     in_process += (
         ("a repeated lines unit the plan does not carry", "vocabulary", "i1-ZZ9-1", labels_1,
@@ -17517,12 +17526,13 @@ def _scan_script_errors(plugin_path: Path, marketplace_root: Path) -> tuple[list
         cases += 1
         found = report_mod.scan_sheet_type(folder if unit != "missing-folder" else folder / "absent", kind,
                                            "i1-RS1-1" if unit == "missing-folder" else unit)
-        broken, mismatches = report_mod.problems(_filled_report(kind, unit, labels, **values), kind,
-                                                 sheet_type=found)
+        read = report_mod.findings(_filled_report(kind, unit, labels, **values), kind, sheet_type=found)
+        broken, mismatches = read["broken"], read["strict"]
         scan = [line for line in mismatches if line.startswith("scan ")]
-        if broken or bool(scan) != fails:
-            errors.append(f"{label}: {broken or mismatches or 'passed'}, where it should "
-                          f"{'fail under scan' if fails else 'pass'}")
+        worded = [value for check, value in read["wording"] if check == "scan"]
+        if broken or bool(scan) != (fails is True) or (fails == "wording" and not worded):
+            want = {True: "fail under scan", False: "pass", "wording": "pass with a `wording scan` finding"}[fails]
+            errors.append(f"{label}: {broken or mismatches or worded or 'passed'}, where it should {want}")
 
     # One list of types: the script's, the readers', and each a type the plan script knows.
     listed = tuple(re.findall(r"`([^`]+)`", _SCANNED_TYPES_SENTENCE.split(", since")[0]))
@@ -17661,13 +17671,28 @@ _READ_AGAIN_PINS: tuple[tuple[str, str], ...] = (
     # A unit is checked against its own prefix alone.
     (READ_AGAIN_RUNNER, "A unit's first dispatch holds 0. A later read of a unit with no"),
     (READ_AGAIN_RUNNER, "`verify_unit` call against its prefix with `sheets: []`, since an earlier read of it can have"),
-    (READ_AGAIN_RUNNER, "A report with no `created subjects:` line, a line that names another number, "
-     "and a line naming a subject outside the prefix are each a mismatch too, with one "
+    # One rule for the `created:` figure on every read, a first one and a later one alike: above
+    # what the record gained a mismatch, equal a pass, below with every listed row on the record a
+    # wording note, and a package review held to equality. A subject outside the prefix stays a
+    # mismatch.
+    (READ_AGAIN_RUNNER, "One rule holds for every read, a first read and a later one alike:"),
+    (READ_AGAIN_RUNNER, "A figure greater than what the record gained is a mismatch named `created`: a "
+     "row the reader counted may not have landed, or landed under another prefix."),
+    (READ_AGAIN_RUNNER, "One case passes, on a read after a unit's first: the `created subjects:` line "
+     "names exactly as many subjects as the figure and every one is among the answer's `subjects`, so "
+     "the reader counted rows an earlier read of the unit wrote and the record holds each."),
+    (READ_AGAIN_RUNNER, "A figure equal to it passes."),
+    (READ_AGAIN_RUNNER, "A figure smaller than it, where every subject on its `created subjects:` line "
+     "is among the answer's `subjects`, passes: carry the `subjectCount` as `items`"),
+    (READ_AGAIN_RUNNER, "A package review gets no exception: any difference is a mismatch."),
+    (READ_AGAIN_RUNNER, "The new report's `created:` figure is held to the result's `subjectCount` less "
+     "the count step 2 held by the one rule of the items bullet above"),
+    (READ_AGAIN_RUNNER, "A line naming a subject outside the prefix is a mismatch, with one "
      "`created subjects` deviation note per subject outside the prefix, written at the check that "
      "first finds it, so the closing report names each one whatever a later read ends in."),
     (READ_AGAIN_RUNNER, "A later read whose reader finds those rows on the live list and updates "
-     "them, creating nothing new, passes its check against the count step 2 held: the record is "
-     "right, and those notes are what the estimator sees."),
+     "them, creating nothing new, reports `created: 0` and passes its check against the count step 2 "
+     "held: the record is right, and those notes are what the estimator sees."),
     (READ_AGAIN_RUNNER, "A unit counts only the rows under its own prefix, and never claims a row "
      "outside it, whoever wrote it."),
     (READ_AGAIN_RUNNER, "`items`, the check's `subjectCount`, every subject under the prefix, since "
@@ -17748,6 +17773,10 @@ _READ_AGAIN_RETIRED: tuple[tuple[str, str], ...] = (
      "id> read <n>`, `<n>` one more than the reads its unread note names"),
     (READ_AGAIN_RUNNER, "A unit with two spent reads is read again only where your dispatch's "
      "`Read again:` line names it with `read <n>`"),
+    # The first forgiving build's exception, which passed a figure above the record's gain whenever
+    # the rows a report did list were on the record, and the sentence it contradicted.
+    (READ_AGAIN_RUNNER, "as when a later read names an earlier read's rows, the record holds what the read wrote"),
+    (READ_AGAIN_RUNNER, "The new report's `created:` figure still has to equal the result's"),
 )
 # Each report shape names its created subjects on the line right after its counts, where the
 # runner reads the counts.
@@ -18759,8 +18788,8 @@ _FAILED_UNIT_PINS: tuple[tuple[str, str], ...] = (
     (_FAILED_UNIT_RUNNER, "its `touched` lines as the touched command above prints them, off every verified "
      "read's whole report or confirmed file"),
     # The confirmed command is the one exception to the rule that no returned message reaches a file.
-    (_FAILED_UNIT_RUNNER, "no part of a reader's returned message goes in any file but the ledger notes this "
-     "step copies and the lists the report script's `confirmed` command below keeps, which it writes itself"),
+    (_FAILED_UNIT_RUNNER, "no part of a returned message goes in any file but the ledger notes this "
+     "step copies and the lists the `confirmed` command below keeps"),
     (_FAILED_UNIT_RUNNER, "or put a reader's returned message in any file but the ledger notes step 3 copies "
      "and the lists the report script's `confirmed` command keeps."),
     # A failure to replace a file or to have the lock is run again, never answered by an edit.
@@ -18768,9 +18797,11 @@ _FAILED_UNIT_PINS: tuple[tuple[str, str], ...] = (
      "the lock could not be had, run the same command again after a short wait"),
     (_FAILED_UNIT_RUNNER, "up to three times, and never answer it by changing a line or a file; where it still "
      "fails, your final message is what the script printed, and you end."),
-    # A reply count is held to its ids.
-    (_FAILED_UNIT_RUNNER, "`report <value>` where `created:`, `questions raised:` or `questions replied:` "
-     "disagrees with its own list"),
+    # A reply count is held to its ids, as wording the runner notes in a shape no later step counts
+    # as a failed check.
+    (_FAILED_UNIT_RUNNER, "Each `wording <check>: <value>` line a check printed goes on as "
+     "`note <window> <pass> <unit> deviation <sheet> wording <check>: <value>`: it ends with no read "
+     "number, so no later step counts it as a failed check."),
     (_FAILED_UNIT_SKILL, "`questions replied:` above 0 with at least one id on its list and never fewer "
      "replies than ids, and 0 with none"),
     # Every not written entry of a read goes on its closing append.
@@ -19598,19 +19629,32 @@ def check_failed_unit(plugin_path: Path, marketplace_root: Path) -> Result:
         expect(f"an honest report with {label} is not held agreeing", not broken and not mismatches,
                broken + mismatches)
     # The reply count is held to its ids as far as the definitions make them agree: above 0 with at
-    # least one id, 0 with none, and never fewer replies than ids.
-    for label, kind, count, ids in (
-        ("a reply counted with no id listed", "sheet", "1", "none"),
-        ("an id listed with no reply counted", "review", "0", "question:proj-1:2"),
-        ("one reply counted over two Questions listed", "sheet", "1", "question:proj-1:2 question:proj-1:3"),
+    # least one id, 0 with none, and never fewer replies than ids. The runner checks on the record
+    # only the ids a report names, so a reply counted with no id listed is a mismatch named report on
+    # every kind; ids beyond the count are each checked, so on a reader's report they are a
+    # `wording report` finding that names them, and on a review a mismatch as before.
+    for label, kind, count, ids, strict in (
+        ("a reply counted with no id listed", "sheet", "1", "none", True),
+        ("a reply counted with no id listed on a review", "review", "1", "none", True),
+        ("an id listed with no reply counted", "review", "0", "question:proj-1:2", True),
+        ("an id listed with no reply counted on a sheet", "sheet", "0", "question:proj-1:2", False),
+        ("one reply counted over two Questions listed", "sheet", "1", "question:proj-1:2 question:proj-1:3", False),
     ):
-        broken, mismatches = report_mod.problems(_filled_report(kind, "rev-099999-1", report_mod.LABELS[kind], **{
+        read = report_mod.findings(_filled_report(kind, "rev-099999-1", report_mod.LABELS[kind], **{
             "created": f"0   updated: 0   questions raised: 0   questions replied: {count}",
             "questions replied ids": ids,
         }), kind)
-        expect(f"{label} is not a mismatch named report",
-               not broken and any(m.startswith(f"report questions replied {count} ") for m in mismatches),
-               broken + mismatches)
+        broken, mismatches = read["broken"], read["strict"]
+        if strict:
+            expect(f"{label} is not a mismatch named report",
+                   not broken and any(m.startswith(f"report questions replied {count} ") for m in mismatches),
+                   broken + mismatches)
+        else:
+            expect(f"{label} is not a `wording report` finding that names the ids and fails nothing",
+                   not broken and not mismatches and any(
+                       check == "report" and value.startswith(f"questions replied {count} ")
+                       and "question:proj-1:2" in value for check, value in read["wording"]),
+                   broken + mismatches + read["wording"])
     # One strict decoding for a report file and for a returned message on stdin: bytes that are not
     # UTF-8 get the same refusal either way.
     not_utf8 = _filled_report("review", "rev-099999-1", review_labels).encode("utf-8").replace(
@@ -19831,22 +19875,29 @@ def check_failed_unit(plugin_path: Path, marketplace_root: Path) -> Result:
         "updated subjects": "scopeItem:A1-1-4", "page citations": "scopeItem:A1-1-4 file-0001 7",
         "owed": f"{page_claim} | written scopeItem:A1-1-4",
     })
-    for label, text, kind, owed_file, wanted in (
+    # An entry left unanswered fails the read, and so does an answer the report's own lists do not
+    # back: the runner checks on the record only what those lists name, so the write would go
+    # unchecked and the next read's owed file would drop it.
+    for label, text, kind, owed_file, wanted, worded in (
         ("a sheet's second read repairing an update its first read claimed on a row another unit made, the "
-         "row on its `updated subjects:`", repaired_sheet, "sheet", sheet_owed, []),
+         "row on its `updated subjects:`", repaired_sheet, "sheet", sheet_owed, [], False),
         ("the same answer with the row off the second read's `updated subjects:`",
          repaired_sheet.replace("updated subjects: scopeItem:A1-1-3", "updated subjects: none"), "sheet", sheet_owed,
-         ["owed"]),
+         ["owed"], False),
         ("a failed page citation left unanswered", vocabulary_report.replace(
-            f"owed: {page_claim} | written scopeItem:A1-1-4", "owed: none"), "vocabulary", page_owed, ["owed"]),
+            f"owed: {page_claim} | written scopeItem:A1-1-4", "owed: none"), "vocabulary", page_owed, ["owed"], False),
         ("a failed page citation answered written on the row its `page citations:` line names",
-         vocabulary_report, "vocabulary", page_owed, []),
+         vocabulary_report, "vocabulary", page_owed, [], False),
     ):
-        broken, mismatches = report_mod.problems(text, kind, owed_file, owed_given=True)
+        read = report_mod.findings(text, kind, owed_file, owed_given=True)
+        broken, mismatches = read["broken"], read["strict"]
         named = sorted({m.split(" ", 1)[0] for m in mismatches})
-        expect(f"{label} is not checked as {wanted or 'agreeing'}",
-               not broken and named == wanted and any(e["claim"] for e in owed_file["entries"]),
-               f"{broken + mismatches}, entries {owed_file['entries']}")
+        owed_worded = [value for check, value in read["wording"] if check == "owed"]
+        want = (wanted or ["agreeing"]) + (["a `wording owed` finding"] if worded else [])
+        expect(f"{label} is not checked as {want}",
+               not broken and named == wanted and bool(owed_worded) == worded
+               and any(e["claim"] for e in owed_file["entries"]),
+               f"{broken + mismatches + owed_worded}, entries {owed_file['entries']}")
 
     # Only the five claimed writes require an answer. A review read after a failed `headings` check
     # and a sheet read after a failed `created subjects` check, the owed file written off the
@@ -19907,22 +19958,25 @@ def check_failed_unit(plugin_path: Path, marketplace_root: Path) -> Result:
             expect(f"a sheet read after a failed `{check_name}` check, that line {how}, is not held agreeing",
                    not broken and not mismatches, broken + mismatches)
     # A line of the owed file that is neither kind, as `no report from read <j>` is, copied onto
-    # `owed:` with or without an answer, refuses no report; a line the file does not carry still does.
+    # `owed:` with or without an answer, refuses no report; a line the file does not carry is a
+    # `wording owed` finding, which fails nothing (a review still fails on it).
     lost_path = root / "owed-no-report.md"
     lost_path.write_text("owed: P1-1 read 2\nheld: none\nno report from read 1\n", encoding="utf-8")
     lost_file = report_mod.read_owed_file(lost_path)
     lost_text = _filled_report("sheet", "P1-1", report_mod.LABELS["sheet"])
-    for how, owed_line, agrees in (
-        ("copied with an answer", "no report from read 1 | the sheet read again", True),
-        ("copied bare", "no report from read 1", True),
-        ("left off", "none", True),
-        ("replaced by a line the file does not carry", "no report from read 7 | the sheet read again", False),
+    for how, owed_line, worded in (
+        ("copied with an answer", "no report from read 1 | the sheet read again", False),
+        ("copied bare", "no report from read 1", False),
+        ("left off", "none", False),
+        ("replaced by a line the file does not carry", "no report from read 7 | the sheet read again", True),
     ):
-        broken, mismatches = report_mod.problems(lost_text.replace("owed: none", f"owed: {owed_line}"), "sheet",
-                                                 lost_file, owed_given=True)
+        read = report_mod.findings(lost_text.replace("owed: none", f"owed: {owed_line}"), "sheet",
+                                   lost_file, owed_given=True)
+        broken, mismatches = read["broken"], read["strict"]
+        owed_worded = [value for check, value in read["wording"] if check == "owed"]
         expect(f"a sheet read after a read that left no report, that line {how}, is "
-               f"{'not held agreeing' if agrees else 'held agreeing'}",
-               not broken and (not mismatches) == agrees, broken + mismatches)
+               f"{'not held agreeing with a `wording owed` finding' if worded else 'not held agreeing'}",
+               not broken and not mismatches and bool(owed_worded) == worded, broken + mismatches + owed_worded)
 
     # A `written` answer to a failed field update or Question link is held to the same write: the
     # predicate the failed check names on the row's `field updates:` line, the row on the
@@ -21446,6 +21500,8 @@ def _closing_counts_fixture(at: Path, labels: dict[str, tuple[str, ...]]) -> Non
         "dispatch 2 A2 A2-10 sheets X-1.10 purpose the sheet",
         f"verified 2 A2 A2-10 created 1 items 1 updated 0 questions 0 replied 0 {_CC_BAD}",
         "note 2 A2 A2-10 deviation X-1.10 report code lists invented kind printed 3 recorded 3 (a note), read 2",
+        # It is also a scan read from its text alone, one part of it noted: both are said in its one entry.
+        "note 2 A2 A2-10 anomaly X-1.10 p10 not read from the picture: the title block, a faint scan, run only",
         "note 2 A2 A2-10 unread X-1.10 read 2 times, not read again",
         # X-1.11: its last read ended with no report, so it has no mismatch line on that read.
         "dispatch 2 A2 A2-11 sheets X-1.11 purpose the sheet",
@@ -21494,6 +21550,9 @@ def _closing_counts_fixture(at: Path, labels: dict[str, tuple[str, ...]]) -> Non
                       f"note 3 {pass_id} {unit} deviation {note}, read {k}"]
         lines.append(f"note 3 {pass_id} {unit} unread {note.split(' report')[0].split(' role')[0].split(' spans')[0]} "
                      f"read 2 times, not read again")
+        if unit == "rev-081000-1c-1":
+            # A skipped package unit's entry names no sheet, so a part it noted stays its own entry.
+            lines.append(f"note 3 {pass_id} {unit} anomaly X-1.01 p1 not read from the picture: the door schedule, a faint scan, run only")
         if unit == "rev-081000-1s-1":
             lines += ["dispatch 3 W3-1 rev-081000-1 sheets none purpose review the package",
                       f"verified 3 W3-1 rev-081000-1 created 1 items 1 updated 0 questions 0 replied 0 {_CC_OK}"]
@@ -21555,6 +21614,8 @@ def _closing_counts_fixture(at: Path, labels: dict[str, tuple[str, ...]]) -> Non
         # A page whose text read is none, and a notes sheet read from its text.
         "A2-8.md": {"pages read": "X-1.08 p8, no renders", "text read": "none"},
         "A2-9.md": {"pages read": "X-1.09 p9, no renders", "text read": "ocr"},
+        # A skipped sheet, its last read failing another check, read from its text alone.
+        "A2-10.md": {"pages read": "X-1.10 p10, no renders", "text read": "ocr"},
         # X-1.14's first and last reports, each naming its own set on `trades:`.
         "A2-14.read-1.md": {"pages read": "X-1.14 p13", "text read": "textLayer", "trades": "09 21 16 4, 26 00 00 1"},
         "A2-14.md": {"pages read": "X-1.14 p13", "text read": "textLayer", "trades": "09 21 16 2"},
@@ -21631,9 +21692,11 @@ def check_closing_counts(plugin_path: Path, marketplace_root: Path) -> Result:
     # what is known, and one with a sentence saying what may be missing prints that alone.
     expect("not confirmed", "an entry still says nothing is missing", "Nothing is missing" not in text, could)
     expect("not confirmed", "a read failing only its report's check does not say what is known",
-           all(entry(f"{s}: ").endswith(f"{tail}. What it wrote is on the scope list, and the read was not confirmed. "
-                                        "Check this sheet yourself.")
-               for s, tail in (("X-1.14", "did not match its own lists"), ("X-1.10", "could not be compared with the record"))),
+           entry("X-1.14: ").endswith("did not match its own lists. What it wrote is on the scope list, and the read "
+                                      "was not confirmed. Check this sheet yourself.")
+           # X-1.10 says what its picture left unread after it, in the same entry.
+           and ("could not be compared with the record. What it wrote is on the scope list, and the read was not "
+                "confirmed. Check this sheet yourself. It is a scan, and its last read was from its text alone") in entry("X-1.10: "),
            [entry("X-1.14: "), entry("X-1.10: ")])
     standard = entry("The Invented doors standard lines: ")
     expect("not confirmed", "the standard lines entry does not print its may-be-missing sentence alone",
@@ -21650,8 +21713,25 @@ def check_closing_counts(plugin_path: Path, marketplace_root: Path) -> Result:
     scans = sorted(e.split(":", 1)[0] for e in entries if "it is a scan, and I read it from its text alone" in e)
     expect("scan", "the sheets read from their text alone are not exactly X-1.02, X-1.03, X-1.04, X-1.06 and X-1.07",
            scans == ["X-1.02", "X-1.03", "X-1.04", "X-1.06", "X-1.07"], scans)
-    expect("scan", "the corner of X-1.07 not read from its picture is not named on its own as well",
-           any(e.startswith("X-1.07 p7") and "I could not read that part from its picture" in e for e in entries), entries)
+    # A sheet is named once for its picture: the corner X-1.07's reader noted is said inside the
+    # sheet's one entry, in the reader's words, and never as a second entry.
+    seven = [e for e in entries if e.startswith("X-1.07")]
+    expect("scan", "X-1.07, read from its text alone with one corner noted, is not named exactly once with the corner in it",
+           len(seven) == 1 and "I read it from its text alone" in seven[0]
+           and "Its reader noted: the north corner, a faint scan." in seven[0], seven)
+    # A skipped sheet says what its picture left unread inside its own entry, and has no other.
+    ten = [e for e in entries if e.startswith("X-1.10")]
+    expect("scan", "X-1.10, skipped and read from its text alone with one part noted, is not named exactly once with both in it",
+           len(ten) == 1 and "It is a scan, and its last read was from its text alone, without its picture." in ten[0]
+           and "A read of it noted a part not read from its picture: the title block, a faint scan." in ten[0], ten)
+    # X-1.12's last read failed the picture check, which its reason already says.
+    # A part a skipped package unit noted keeps its own entry, with its sheet and page.
+    expect("scan", "a part noted by a skipped manual part is not named once with its sheet and page",
+           sum(1 for e in entries if "X-1.01 p1" in e and "the door schedule, a faint scan" in e
+               and "I could not read that part from its picture" in e) == 1, entries)
+    twelve_all = [e for e in entries if e.startswith("X-1.12")]
+    expect("scan", "X-1.12, skipped on the picture check, is not named exactly once, or says its text alone twice",
+           len(twelve_all) == 1 and "its last read was from its text alone" not in twelve_all[0], twelve_all)
 
     # R4: each skipped entry is named as one line of `lead_pass.py skipped` names it, alone.
     listed = [_cc_listed_name(line) for line in lead.skipped_lines(at) if ": " in line]
@@ -23082,9 +23162,9 @@ def slim_section_line_cases(plugin_path: Path) -> dict[str, list[str]]:
     }
     out = {}
     for label, lines in cases.items():
-        broken, mismatches = report_mod.problems(_slim_manual_report("i1-rev-092116-1c-1", spans, lines), "manual",
-                                                 spans=report_mod.dispatched_spans("; ".join(spans)))
-        out[label] = broken + mismatches
+        read = report_mod.findings(_slim_manual_report("i1-rev-092116-1c-1", spans, lines), "manual",
+                                   spans=report_mod.dispatched_spans("; ".join(spans)))
+        out[label] = read["broken"] + read["strict"] + [f"wording {check}: {value}" for check, value in read["wording"]]
     removed = _slim_manual_report("i1-rev-092116-1c-1", [spans[0]], [line(spans[0])],
                                   **{"sections not checked": "092216 manual changed"})
     out["a changed section left off"] = sum(report_mod.problems(removed, "manual", spans=spans), [])
@@ -23182,9 +23262,12 @@ def check_slim_review(plugin_path: Path, marketplace_root: Path) -> Result:
         cases = slim_section_line_cases(plugin_path)
         if cases["exact"] or cases["a changed section left off"]:
             errors.append(f"an honest part's section lines are refused: {cases['exact'] + cases['a changed section left off']}")
-        for label in ("one missing", "one twice", "one malformed"):
+        for label in ("one missing", "one malformed"):
             if not any(m.startswith("section lines") for m in cases[label]):
                 errors.append(f"section lines {label}: not a mismatch: {cases[label]}")
+        # A section line written twice is wording: the read's spans and lines are all there.
+        if cases["one twice"] != [f"wording section lines: 092116 p11-p20 of file-m1, named twice"]:
+            errors.append(f"section lines one twice: not one `wording section lines` finding: {cases['one twice']}")
     except Exception as e:
         errors.append(f"the section lines arm raised: {type(e).__name__}: {e}")
     try:
@@ -25607,6 +25690,35 @@ def _codes_command_arm(scripts: Path, root: Path) -> list[str]:
         ("a sheet with no type", "i1-A6-2", "code lists: none\nsubjects:\n", 0, ["codes not held: the sheet has no type"]),
         ("a row the scan cut", "i1-A6-1", "code lists: doorType printed 5 recorded 5\nsubjects: truncated\n", 0,
          ["codes not held: the sheet's row of subjects was cut"]),
+        # An entry the check cannot read a kind and a printed count from, and one kind on two
+        # entries that differ, leave codes no check holds to the record: each is a mismatch.
+        ("an entry in no shape", "i1-A6-1", "code lists: door types, twelve of them\nsubjects:\n", 3,
+         ["codes door types, twelve of them, from which no kind and printed count can be read, so its codes are not "
+          "counted",
+          "codes none on the record on a schedule sheet"]),
+        ("a kind on two entries", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 3\ndoorType printed 2 recorded 2\nsubjects:\ndoorType:A\n"
+         "doorType:B\ndoorType:C\n", 3, ["codes doorType named on two entries that differ, so its codes are not counted"]),
+        # The same entry given twice is counted once, with a wording line.
+        ("the same entry given twice", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 3\ndoorType printed 3 recorded 3\nsubjects:\ndoorType:A\n"
+         "doorType:B\ndoorType:C\n", 0, ["codes whole", "wording code lists: doorType printed 3 recorded 3, given twice"]),
+        # Words in parentheses that hold none of an entry's own figures are set aside and named, and
+        # the entry is counted; parentheses holding a count of codes not readable are no aside.
+        ("an entry with words in parentheses", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 3 (two tables)\nsubjects:\ndoorType:A\ndoorType:B\ndoorType:C\n", 0,
+         ["codes whole", "wording code lists: set aside (two tables)"]),
+        ("an entry with its not readable codes in parentheses", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 2 (1 not readable: C)\nsubjects:\ndoorType:A\ndoorType:B\n", 3,
+         ["codes doorType printed 3 recorded 2 (1 not readable: C), from which no kind and printed count can be "
+          "read, so its codes are not counted"]),
+        # A code holding a space is one code, never read as the code before its space.
+        ("a code holding a space", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 3\nsubjects:\ndoorType:A 1\ndoorType:A\ndoorType:C\n", 0,
+         ["codes whole"]),
+        ("codes holding a space, two on one line", "i1-A6-1",
+         "code lists: doorType printed 3 recorded 3\nsubjects:\ndoorType:A 1, doorType:A\ndoorType:C\n", 0,
+         ["codes whole"]),
     )
     for label, unit, stdin, want_code, want_lines in cases:
         code, out, err = _codes_run(script, ["codes", str(folder), unit], stdin)
@@ -25615,10 +25727,6 @@ def _codes_command_arm(scripts: Path, root: Path) -> list[str]:
     for label, unit, stdin in (
         ("a unit the plan does not carry", "i1-Z9-1", "code lists: none\nsubjects:\n"),
         ("stdin with no subjects line", "i1-A6-1", "code lists: none\n"),
-        ("an entry in no shape", "i1-A6-1", "code lists: door types, twelve of them\nsubjects:\n"),
-        ("a kind on two entries", "i1-A6-1",
-         "code lists: doorType printed 3 recorded 3\ndoorType printed 2 recorded 2\nsubjects:\ndoorType:A\n"
-         "doorType:B\ndoorType:C\n"),
     ):
         code, out, err = _codes_run(script, ["codes", str(folder), unit], stdin)
         if code != 1 or not err.startswith("unit_report: "):
@@ -25644,14 +25752,54 @@ def _codes_report_arm(report_mod) -> list[str]:
         broken, mismatches = report_mod.problems(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
         if broken or mismatches:
             errors.append(f"a `code lists:` line in its shape is refused: {value!r}: {broken + mismatches}")
+    # Out of shape, the line is a mismatch: codes the check cannot count are codes no check holds
+    # to the record.
     for value in ("door types, twelve", "doorType printed 12", "doorType printed 12 recorded 12, and some more", "",
                   "doorType printed 3 recorded 1, 2 not readable: G",
                   "doorType printed 3 recorded 1, 2 not readable: C, C",
                   "doorType printed 3 recorded 1, 1 not readable: C, 1 not readable: C",
-                  "doorType printed 3 recorded 3\ndoorType printed 2 recorded 2"):
-        broken, mismatches = report_mod.problems(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
-        if broken or not mismatches or not all(m.startswith("code lists ") for m in mismatches):
-            errors.append(f"a `code lists:` line in no shape is not a `code lists` mismatch: {value!r}: {broken + mismatches}")
+                  "doorType printed 3 recorded 3\ndoorType printed 2 recorded 2",
+                  "doorType printed 3 recorded 2 (1 not readable: C)",
+                  "doorType printed 3 recorded 1 (2 already recorded on A-602)",
+                  "none, except doorType printed 3 recorded 3",
+                  "doorType printed 1 recorded 1 (printed: 3)",
+                  "doorType printed 1 recorded 1 (3 printed)",
+                  "doorType printed 3 recorded 1 (recorded=3)",
+                  "doorType printed 1 recorded 1 (except doorType:B)",
+                  "plumbing symbols none printed (except doorType:A)",
+                  "doorType printed 1 recorded 1, columns not read: Finish (printed: 3)",
+                  "doorType printed 3 recorded 3, 1 not readable: B (3 printed)",
+                  "none (except doorType:A)",
+                  "none (columns not read: Finish)",
+                  "doorType printed 1 recorded 1, columns not read: Finish (doorType:(1))",
+                  "none (but doorType printed 3)",
+                  "plumbing symbols none printed, but doorType printed 3"):
+        read = report_mod.findings(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
+        if read["broken"] or not read["strict"] or not all(m.startswith("code lists ") for m in read["strict"]):
+            errors.append(f"a `code lists:` line in no shape is not a `code lists` mismatch: {value!r}: "
+                          f"{read['broken'] + read['strict'] + read['wording']}")
+    # Wording only: words in parentheses holding none of an entry's figures, and one entry twice.
+    for value, want in (("doorType printed 3 recorded 3 (two tables)", "set aside (two tables)"),
+                        ("doorType printed 3 recorded 3\ndoorType printed 3 recorded 3",
+                         "doorType printed 3 recorded 3, given twice")):
+        read = report_mod.findings(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
+        if read["broken"] or read["strict"] or read["wording"] != [("code lists", want)]:
+            errors.append(f"a `code lists:` line worded loosely is not one `wording code lists` finding: {value!r}: "
+                          f"{read['broken'] + read['strict'] + read['wording']}")
+    # `none` with words after it that hold no entry names no list.
+    for value in ("none, no schedule on this sheet", "none (notes only)",
+                  "none (no codes recorded this read; read 1's definitions stand)"):
+        read = report_mod.findings(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
+        if read["broken"] or read["strict"] or [w for w in read["wording"] if w[0] == "code lists" and "set aside" not in w[1]]:
+            errors.append(f"a `code lists:` line reading none in other words is refused: {value!r}: "
+                          f"{read['broken'] + read['strict'] + read['wording']}")
+    # A code printed with a number in parentheses is read as the code it is, in any ending.
+    for value in ("lightingFixtureType printed 2 recorded 1, 1 not readable: L(1)",
+                  "lightingFixtureType printed 2 recorded 2, columns not read: Lamp (1)"):
+        read = report_mod.findings(_filled_report("vocabulary", "i1-A6-1", labels, **{"code lists": value}), "vocabulary")
+        if read["broken"] or read["strict"]:
+            errors.append(f"a `code lists:` entry naming a code that holds a number in parentheses is refused: {value!r}: "
+                          f"{read['broken'] + read['strict'] + read['wording']}")
     return errors
 
 
@@ -27635,16 +27783,23 @@ def check_general_notes(plugin_path: Path, marketplace_root: Path) -> Result:
     standard_cases = [
         ("an honest standard lines report", honest, honest_values, 0, None),
         ("a printed note left off", honest[:1], honest_values, 3, "general notes note 3 printed for this unit is named 0 times"),
-        ("a printed note named twice", honest + honest[:1], honest_values, 3, "general notes note 1 printed for this unit is named 2 times"),
+        # A printed note named twice, and a note named that was not printed for the unit, are
+        # wording, each a line after `report whole` that the runner notes and that fails nothing.
+        ("a printed note named twice", honest + honest[:1], honest_values, 0, "wording general notes: note 1 named 2 times"),
         ("a note not printed for the unit named", honest + [
-            "note 2 S-001 p1 | standard: ACI 301-20 | cited: none | already on: none | left: none"], honest_values, 3,
-         "general notes note 2 is named and was not printed for this unit"),
+            "note 2 S-001 p1 | standard: ACI 301-20 | cited: none | already on: none | left: none"], honest_values, 0,
+         "wording general notes: note 2 is named and was not printed for this unit"),
+        # A cited row the report's `updated subjects:` line leaves out is a row the runner never
+        # checks on the record, so it fails the read.
         ("a cited row not on updated subjects", honest, {**honest_values, "updated subjects": "none"}, 3,
          "general notes note 1 cited scopeItem:P1-1-1, which is not on updated subjects"),
         ("a note left with nothing on anomalies, since the closing report reads it", honest,
          {**honest_values, "anomalies": "S-001 p1: see note 3 on the sheet, run only"}, 0, None),
-        ("an entry out of shape", honest + ["S-001 p1 cited on three rows"], honest_values, 3,
-         "general notes not in its shape: S-001 p1 cited on three rows"),
+        ("an entry out of shape", honest + ["S-001 p1 cited on three rows"], honest_values, 0,
+         "wording general notes: not in its shape: S-001 p1 cited on three rows"),
+        # An entry out of shape names no note, so a printed note named only by one is named 0 times.
+        ("a printed note named in no shape", honest[:1] + ["note 3 left for the review", honest[2]], honest_values, 3,
+         "general notes note 3 printed for this unit is named 0 times"),
     ]
     for case, entries, values, want_code, want_line in standard_cases:
         arms += 1
@@ -27665,8 +27820,12 @@ def check_general_notes(plugin_path: Path, marketplace_root: Path) -> Result:
          "general notes compared note 3 names Question question:q-1, which is not on questions raised ids"),
         ("a note not reached with nothing on anomalies, since the closing report reads it",
          [compared[0], compared[1].rsplit(" | ", 1)[0] + " | not reached", compared[2]], {}, 0, None),
+        # An outcome in no shape names no note: the note it was for is named 0 times.
         ("an outcome in no shape", [compared[0], compared[1].rsplit(" | ", 1)[0] + " | differs", compared[2]], compared_values, 3,
-         "general notes compared not in its shape: " + compared[1].rsplit(" | ", 1)[0] + " | differs"),
+         "general notes compared note 3 printed for this unit is named 0 times"),
+        ("an outcome in no shape, its wording line", [compared[0], compared[1].rsplit(" | ", 1)[0] + " | differs", compared[2]],
+         compared_values, 3,
+         "wording general notes compared: not in its shape: " + compared[1].rsplit(" | ", 1)[0] + " | differs"),
         ("a printed note left off", [compared[0], compared[2]], {}, 3, "general notes compared note 3 printed for this unit is named 0 times"),
     ]
     for case, entries, values, want_code, want_line in manual_cases:
@@ -27676,6 +27835,21 @@ def check_general_notes(plugin_path: Path, marketplace_root: Path) -> Result:
         code, out = check("manual", "rev-055000-1c-1", text)
         if code != want_code or (want_line is not None and want_line not in out.splitlines()):
             errors.append(f"{case}: exit {code} {out!r}, not {want_code} {want_line!r}")
+    # A printed note named nowhere a second time, after its first read was sent back for it, passes
+    # the read, so the unit is not read a third time for it, and the check prints the note in the
+    # shaped line the runner puts on the ledger and the closing report reads.
+    arms += 1
+    sent_back = root / "owed-sent-back.md"
+    sent_back.write_text("owed: rev-055000-1c-1 read 2\nheld: none\ncheck read 1 failed: An invented package "
+                         "general notes compared note 3 printed for this unit is named 0 times, read 1\n", encoding="utf-8")
+    path = root / "rev-055000-1c-1.sent-back.md"
+    path.write_text(_filled_report("manual", "rev-055000-1c-1", report_mod.LABELS["manual"], **{
+        "general notes compared": "\n".join([compared[0], compared[2]])}), encoding="utf-8")
+    code, out, _err = _run_script_main(report_mod, [
+        "check", "--kind", "manual", "--report", str(path), "--owed", str(sent_back), "--run-folder", str(run),
+        "--unit", "rev-055000-1c-1"])
+    if code != 0 or "anomaly general note not reached: S-002 p2 | standard: AWS D1.1" not in out.splitlines():
+        errors.append(f"a printed note named nowhere after it was sent back: exit {code} {out!r}, not 0 with its not reached line")
     arms += 1
     code, out = check("manual", "rev-011113-1c-1", _filled_report("manual", "rev-011113-1c-1", report_mod.LABELS["manual"]))
     if code != 0:
@@ -30404,9 +30578,14 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         errors.append(f"an honest first review stopped at its allowance is refused: {out}")
     # Each way a review stops early, or says it stopped where it did not, is a mismatch.
     for label, values, want in (
+        # `none` followed by words in parentheses reads as none, as every report's lists read, so
+        # the review fails on the terms it left unsearched with no limit reached.
         ("stopped by choice", {"bounds reached": "none (review kept short, only 3 of 50 searches run)",
                                "searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3",
-                               "left": "none"}, "bounds entry"),
+                               "left": "none"}, "terms 17 of 20 not searched"),
+        ("stopped by choice, said in an entry", {"bounds reached": "review kept short, only 3 of 50 searches run",
+                                                 "searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3",
+                                                 "left": "none"}, "bounds entry"),
         ("stopped with no limit named", {"bounds reached": "none", "left": "none", "searches": "3 run, 0 returned nothing",
                                          "terms": "20 listed, searched 1-3"}, "terms 17 of 20 not searched"),
         ("a limit named and not used", {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3"},
@@ -30414,6 +30593,10 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
         ("prose on the searches line", {"searches": "8 run, 1 returned nothing (reduced pass)"}, "searches line"),
         ("an allowance of its own", {"allowance": "drawing searches 50, drawing pages 15"}, "allowance drawing searches 50"),
         ("headings settled after stopping", {"headings written": "Invented heading"}, "headings written by a first review"),
+        # A list opening `none` reads as none only where nothing after the word holds an entry, so
+        # a heading named after `none, except` is a heading written.
+        ("headings settled after stopping, named after `none, except`",
+         {"headings written": "none, except scopeItem:A1-1-2 Invented heading"}, "headings written by a first review"),
         ("left with no limit", {"bounds reached": "none", "terms": "20 listed, searched 1-20", "searches": "20 run, 0 returned nothing"},
          "left steps 8, 9 with no allowance limit"),
         ("no role line", {"role": None}, "role no `role:` line"),
@@ -30636,6 +30819,722 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     return errors
 
 
+# --------------------------------------------------------------------------- #
+# Check: forgiving report
+# --------------------------------------------------------------------------- #
+#
+# A run failed 124 reads, and skipped 36 units, over how a reader worded its report while the record
+# held what the read wrote: a label given on two lines, entries joined by `; `, words in parentheses
+# on a code list, `none` said in other words, a range of created rows, a sent line with a note after
+# its number, a manual part's `carried:` line left out, a span written without its section ending.
+# So the report check reads all of those. A loose line passes as a `wording` line, which the runner
+# notes in a shape no later step counts as a failed check, only where the record call made for that
+# read settles the fact; where the line is the runner's only source for what to ask the record, or
+# the only place a fact lives, it fails the read (`report-check-repair` holds each of those), and a
+# package review keeps every check strict. Every helper that reads stdin gives up after a wait of
+# two seconds when nothing is piped, and the restore step reads a manual part's and a
+# standard lines unit's plan line as their own kinds. Honest bound: invented reports and run
+# folders, not a live run's readers.
+
+# The runner's own words for it: the record asked off any report the check can read, a strict line a
+# mismatch, a wording line a note that fails nothing, and the owed file written for a later read only.
+_FORGIVING_RUNNER = "agents/scope-round-runner.md"
+_FORGIVING_PINS = (
+    "Exit 0 or 3 means the report can be read: make the record calls below off it either way.",
+    "Each line exit 3 prints first, `<check> <value>`, is a mismatch of this read.",
+    "Each `wording` line and each `anomaly` line, on either exit, goes in the closing append as it "
+    "says and fails nothing.",
+    "Each `wording <check>: <value>` line a check printed goes on as `note <window> <pass> <unit> "
+    "deviation <sheet> wording <check>: <value>`",
+    "Each `anomaly <line>` line the report check printed goes on as `note <window> <pass> <unit> "
+    "anomaly <line>`, copied whole",
+    "In windows 1, 2 and 3, for read 2 and later, never for a first read, also write the work the new "
+    "read owes",
+    # A report that cannot be read is told from a mistake in the call.
+    "The report cannot be read at all only where that line is `missing` or starts `not whole:`",
+    "Where a check prints a usage line or a line starting `unit_report:` instead, your call was wrong",
+    "never count it as no report.",
+    # Trades lines for every read whose record call was made, passed or failed.
+    "A `verified` line reading mismatch takes no kinds or names lines. Its trades lines it takes all "
+    "the same:",
+    "whether the read then passes or fails, since its rows stand on the record either way.",
+    "count every subject standing under this unit's numbering in the complete, paged `verify_unit` "
+    "answer of the unit's latest check",
+    "the rows earlier reads of the unit wrote included.",
+)
+# The long list of mismatch names, the report the check called not whole for a shape it could read,
+# the first forgiving build's sentence naming only the not written repair, and the trades count
+# taken off the rows one read created.
+_FORGIVING_RETIRED = (
+    "Exit 3 prints one line per mismatch, `report <value>` where",
+    "where the check holds it whole",
+    "the check holds not whole",
+    "Each `wording` and `anomaly not written` line, on either exit,",
+    "line reading mismatch takes no kinds, trades or names lines",
+    "the count being the created subjects whose `belongsToTrade` is that trade",
+)
+
+
+# A step handed an open pipe with nothing on it waits `_stdin.WAIT_SECONDS`, two seconds, then
+# refuses. The bound leaves room for starting Python; a wait of five seconds fails it.
+_STDIN_BOUND_SECONDS = 4.5
+
+
+def _forgiving_text_errors(text: str) -> list[str]:
+    text = _collapsed(text)
+    return ([f"the runner does not read {phrase!r}" for phrase in _FORGIVING_PINS if phrase not in text]
+            + [f"the runner still reads {phrase!r}" for phrase in _FORGIVING_RETIRED if phrase in text])
+
+
+def _forgiving_sheet(report_mod, **values: str) -> str:
+    return _filled_report("sheet", "P1-1", report_mod.LABELS["sheet"], **values)
+
+
+def check_forgiving_report(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "forgiving-report"
+    scripts = plugin_path / "scripts"
+    errors: list[str] = []
+    cases = 0
+    try:
+        report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+        ledger_mod = _load_script_module(scripts / "ledger.py", "ledger")
+        close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the scripts: {e}")
+    root = Path(__file__).parent / ".test-results" / "forgiving-report"
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+
+    def expect(label: str, ok: bool, got: object) -> None:
+        nonlocal cases
+        cases += 1
+        if not ok:
+            errors.append(f"{label}: {got}")
+
+    # The runner's text, each pin taken out and each retired phrase put back refused.
+    runner_path = plugin_path / _FORGIVING_RUNNER
+    if not runner_path.is_file():
+        return Result(name, False, detail=f"not found: {runner_path}")
+    runner_text = runner_path.read_text(encoding="utf-8")
+    errors += _forgiving_text_errors(runner_text)
+    refused = 0
+    if not errors:
+        for phrase in _FORGIVING_PINS:
+            refused += bool(_forgiving_text_errors(_collapsed(runner_text).replace(phrase, "")))
+        for phrase in _FORGIVING_RETIRED:
+            refused += bool(_forgiving_text_errors(runner_text + "\n" + phrase + "\n"))
+        if refused != len(_FORGIVING_PINS) + len(_FORGIVING_RETIRED):
+            errors.append(f"only {refused} of {len(_FORGIVING_PINS) + len(_FORGIVING_RETIRED)} runner mutations refused")
+
+    # The reading: each of these reads as the reader meant it, and passes with nothing strict.
+    sections = report_mod.sections(
+        "updated subjects: scopeItem:P1-1-1\nanomalies: one; note 2 on the sheet\nupdated subjects: scopeItem:P1-1-2\n",
+        ("updated subjects", "anomalies"))
+    expect("a label given on two lines does not keep both lines' text",
+           sections.get("updated subjects") == ["scopeItem:P1-1-1", "scopeItem:P1-1-2"], sections)
+    expect("entries joined by `; ` before a `note <n>` are not read as two entries",
+           sections.get("anomalies") == ["one", "note 2 on the sheet"], sections)
+    forgiving = (
+        ("`none` in other words on a list", {"questions raised ids": "none, nothing was raised"}),
+        ("`none` with words in parentheses", {"anomalies": "none (the sheet read clean)"}),
+        ("a range of created rows", {
+            "created": "3   updated: 0   questions raised: 0   questions replied: 0",
+            "created subjects": "scopeItem:P1-1-1 to scopeItem:P1-1-3"}),
+        ("a range of created rows with through", {
+            "created": "3   updated: 0   questions raised: 0   questions replied: 0",
+            "created subjects": "scopeItem:P1-1-1 through scopeItem:P1-1-3"}),
+    )
+    for label, values in forgiving:
+        read = report_mod.findings(_forgiving_sheet(report_mod, **values), "sheet")
+        expect(f"{label} is not read as the reader meant it", not read["broken"] and not read["strict"]
+               and not read["wording"], read)
+    # Read, with what was out of its shape as a `wording` finding.
+    worded = (
+        ("a count its list disagrees with", {
+            "created": "2   updated: 0   questions raised: 0   questions replied: 0",
+            "created subjects": "scopeItem:P1-1-1"}, "report"),
+        ("a sent line with words after its number", {"sent": "12 (two batches)   landed: 12   conflicts: none"}, "sent"),
+    )
+    for label, values, check in worded:
+        read = report_mod.findings(_forgiving_sheet(report_mod, **values), "sheet")
+        expect(f"{label} is not a `wording {check}` finding that fails nothing",
+               not read["broken"] and not read["strict"] and any(c == check for c, _v in read["wording"]), read)
+    # A manual part: `carried:` may be left out, and a span matches with or without its section ending.
+    spans = ["092116 p11-p20 of file-m1", "092216 p21-p25 of file-m1 (section p21-p30)"]
+    plain = ["092116 p11-p20 of file-m1", "092216 p21-p25 of file-m1"]
+    no_carried = "".join(line + "\n" for line in _slim_manual_report("i1-rev-092116-1c-1", plain).splitlines()
+                         if not line.startswith("carried:"))
+    for how in ("joined by `; `", "on lines of their own, after `reads`"):
+        given = "; ".join(spans) if how.startswith("joined") else "reads " + "\n".join(spans)
+        read = report_mod.findings(no_carried, "manual", spans=report_mod.dispatched_spans(given))
+        expect(f"a manual part's spans {how}, its own written without the section ending and no `carried:` "
+               f"line, is not read", not read["broken"] and not read["strict"]
+               and [c for c, _v in read["wording"]] == ["carried"], read)
+    # Strict: what only the report can say.
+    read = report_mod.findings(_slim_manual_report("i1-rev-092116-1c-1", plain[:1]), "manual",
+                               spans=report_mod.dispatched_spans("; ".join(spans)))
+    expect("a planned span read nowhere is not a mismatch named spans",
+           not read["broken"] and any(m.startswith("spans ") for m in read["strict"]), read)
+    owed_path = root / "owed.md"
+    entry = "A-1.01 p5 | invented wall type | no row | no room"
+    owed_path.write_text(f"owed: i1-rev-092116-1c-1 read 2\nheld: none\nnot written by read 1: {entry}\n", encoding="utf-8")
+    owed_file = report_mod.read_owed_file(owed_path)
+    for label, owed_line, strict, repaired in (
+        ("an owed entry left unnamed", "none", True, False),
+        ("an owed entry named with no answer", f"not written by read 1: {entry} |", True, False),
+        ("an owed entry answered `not written, <why>` with no `not written:` entry",
+         f"not written by read 1: {entry} | not written, the section did not show it", False, True),
+        # An answer in none of the outcomes says nothing the runner can hold to the record.
+        ("an owed entry answered in other words", f"not written by read 1: {entry} | left for the review", True, False),
+    ):
+        # A manual part, where `not written, <why>` needs the entry on its own `not written:` line.
+        read = report_mod.findings(_slim_manual_report("i1-rev-092116-1c-1", plain, owed=owed_line), "manual",
+                                   owed_file, owed_given=True)
+        expect(f"{label} is not {'a mismatch named owed' if strict else 'read'}"
+               f"{' with the entry repaired' if repaired else ''}",
+               not read["broken"] and bool(read["strict"]) == strict
+               and all(m.startswith("owed ") for m in read["strict"])
+               and (read["not_written"] == [entry] if repaired else not read["not_written"]),
+               read)
+    # A package review keeps every check strict: a count its list disagrees with fails it.
+    review = _filled_report("review", "rev-099999-1", report_mod.LABELS["review"], **{
+        "created": "2   updated: 0   questions raised: 0   questions replied: 0",
+        "created subjects": "scopeItem:rev-099999-1-1"})
+    read = report_mod.findings(review, "review")
+    expect("a review whose count disagrees with its list is not a mismatch named report",
+           any(m.startswith("report ") for m in read["strict"]) and not read["wording"], read)
+
+    # The command: `report whole`, then each wording line and each repaired entry, exit 0.
+    report_path = root / "i1-rev-092116-1c-1.md"
+    report_path.write_text(_slim_manual_report("i1-rev-092116-1c-1", plain, **{
+        "created": "2   updated: 0   questions raised: 0   questions replied: 0",
+        "created subjects": "scopeItem:i1-rev-092116-1c-1-1",
+        "owed": f"not written by read 1: {entry} | not written, the section did not show it"}), encoding="utf-8")
+    code, out, err = _run_script_main(report_mod, ["check", "--kind", "manual", "--report", str(report_path),
+                                                   "--owed", str(owed_path)])
+    lines = out.splitlines()
+    expect("the check of a readable report with wording does not print `report whole`, its wording line and "
+           "its repaired entry, exit 0",
+           code == 0 and lines[:1] == ["report whole"]
+           and any(l.startswith("wording report: ") for l in lines)
+           and f"anomaly not written: {entry}" in lines, (code, out, err))
+    # The note it makes ends with no read number: the owed builder, the closing report's failure
+    # reasons and its count of failed checks pass it by, and the detail part names it.
+    long_entry = "x" * 150 + ", read 1"
+    expect("a wording line copied from an entry ending in a read number still ends in one",
+           not re.search(r", read [1-9][0-9]*$", report_mod.wording_line("owed", long_entry[-60:])),
+           report_mod.wording_line("owed", long_entry[-60:]))
+    at = root / "run"
+    (at / "reports").mkdir(parents=True)
+    (at / "ledger.md").write_text("".join(f"{l}\n" for l in (
+        "dispatch 2 P1 P1-1 sheets A-1.01 purpose an invented plan sheet",
+        "verified 2 P1 P1-1 created 1 items 1 updated 0 questions 0 replied 0 sent 1 landed 1 conflicts 0 result mismatch",
+        "note 2 P1 P1-1 deviation A-1.01 wording report: created 2 and created subjects 1",
+        "note 2 P1 P1-1 deviation A-1.01 created subjects scopeItem:Q9-1-1, read 1",
+        "dispatch 2 P1 P1-1 sheets A-1.01 purpose an invented plan sheet",
+    )), encoding="utf-8")
+    owed_text = report_mod.write_owed(at, "2", "P1-1", 2, "scopeItem:P1-1-1\n").read_text(encoding="utf-8")
+    expect("the owed builder does not count the failed check and pass the wording note by",
+           "created subjects scopeItem:Q9-1-1" in owed_text and "wording" not in owed_text, owed_text)
+    clause = "A-1.01 wording report: created 2 and created subjects 1"
+    named = [words.format(*m.groups()) for pattern, words in close_mod.BOOKKEEPING for m in [pattern.search(clause)] if m]
+    expect("the closing report's detail part does not name a wording note in its own words",
+           named == ["a line of its report was not in the form asked for, and I could still read it"]
+           and not close_mod._READ_END_RE.search(clause), named)
+
+    # Nothing piped: every step that reads stdin checks its arguments, then gives up at once in one
+    # line, from a closed stdin and from a pipe held open with nothing written to it.
+    (at / "plan").mkdir()
+    steps = (
+        ("unit_report.py", ["check", "--kind", "sheet", "--report", "-", "--owed", "none"]),
+        ("unit_report.py", ["owed", str(at), "2", "P1-1", "--read", "2"]),
+        ("unit_report.py", ["confirmed", str(at), "2", "P1-1", "--read", "1"]),
+        ("ledger.py", ["append", str(at / "ledger.md")]),
+        ("files.py", ["new", str(at / "runner.txt")]),
+        ("files.py", ["append", str(at / "kinds.txt")]),
+        ("definitions_file.py", [str(at), "P1-1", "doorType"]),
+    )
+    for script, args in steps:
+        for how in ("closed", "open"):
+            started = time.monotonic()
+            process = subprocess.Popen([sys.executable, str(scripts / script), *args],
+                                       stdin=subprocess.DEVNULL if how == "closed" else subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                out_b, err_b = process.communicate(timeout=20) if how == "closed" else _communicate_open(process)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                out_b, err_b = b"", b"still waiting after 20 seconds"
+            took = time.monotonic() - started
+            # files.py says its refusals on stdout, every other script on stderr.
+            said = (out_b + err_b).decode("utf-8", "replace").strip().splitlines()
+            # The wait is two seconds; the bound leaves room for starting Python on a loaded
+            # computer, and a wait of five seconds fails it.
+            expect(f"{script} {args[0]} with nothing piped ({how}) did not give up in one line within "
+                   f"{_STDIN_BOUND_SECONDS} seconds",
+                   process.returncode == 1 and len(said) == 1 and took < _STDIN_BOUND_SECONDS,
+                   (process.returncode, round(took, 1), said))
+    ledger_after = (at / "ledger.md").read_text(encoding="utf-8")
+    expect("a refused append wrote to the ledger", "wording report" in ledger_after
+           and ledger_after.count("\n") == 5, ledger_after.count("\n"))
+    # A first read owes nothing: `owed` answers `none` and reads no stdin.
+    first = root / "first"
+    (first / "reports").mkdir(parents=True)
+    (first / "ledger.md").write_text("dispatch 2 P1 P1-1 sheets A-1.01 purpose an invented plan sheet\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, str(scripts / "unit_report.py"), "owed", str(first), "2", "P1-1", "--read", "1"],
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+    expect("`owed` for a first read does not print `none` and write nothing",
+           done.returncode == 0 and done.stdout.decode().strip() == "none" and not (first / "owed").exists(),
+           (done.returncode, done.stdout, done.stderr))
+    # `trades` takes `<unit> none` as it takes `none`.
+    expect("`<unit> none` on a trades call is not read as no trades",
+           report_mod._trade_lines("P1-1", "P1-1 none\n") == [] == report_mod._trade_lines("P1-1", "none\n"),
+           report_mod._trade_lines("P1-1", "none\n"))
+
+    # The restore step reads each window 3 plan line as its own kind.
+    plan = root / "restore" / "read-plan.md"
+    plan.parent.mkdir(parents=True)
+    plan.write_text(
+        "# Read plan: window 3\n\n### W3-1. Invented framing\n\n"
+        "1. rev-099999-1c-1: Invented framing, trade 0920, package pkg-1, manual part after none, reads 092216 p1-p4 of file-m1\n"
+        "2. rev-099999-1s-1: Invented framing, trade 0920, package pkg-1, standard lines after rev-099999-1c-1\n"
+        "3. rev-099999-1: Invented framing, trade 0920, package pkg-1\n", encoding="utf-8")
+    kinds = {unit: report_mod._plan_unit(plan, unit)["kind"]
+             for unit in ("rev-099999-1c-1", "rev-099999-1s-1", "rev-099999-1")}
+    expect("the restore step does not read a manual part, a standard lines unit and a review as their kinds",
+           kinds == {"rev-099999-1c-1": "manual", "rev-099999-1s-1": "standard", "rev-099999-1": "review"}, kinds)
+
+    detail = (f"{len(_FORGIVING_PINS)} runner phrases held and {len(_FORGIVING_RETIRED)} retired ones absent, {refused} mutations refused; {cases} cases: a label on two lines, `; `-joined entries, `none` in other words, a range of "
+              f"created rows, a sent line with words after its number, a part's missing `carried:` and spans "
+              f"with or without their section ending read as meant; a count off its list and a sent line out "
+              f"of shape read with a `wording` line; a planned span read nowhere and an owed entry unnamed or "
+              f"unanswered failing; `not written, <why>` repaired; a review still strict; the wording note "
+              f"passed by the owed builder and named by the closing report; seven stdin steps giving up within "
+              f"{_STDIN_BOUND_SECONDS} seconds with nothing piped, closed or open, a first read's owed `none` and "
+              f"`<unit> none` trades; the "
+              f"restore step reading each plan line's kind; bound: invented reports and run folders")
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+# --------------------------------------------------------------------------- #
+# Check: report check repair
+# --------------------------------------------------------------------------- #
+#
+# The forgiving build let a read pass on a loosely worded line even where that line was the runner's
+# only source for what to ask the record, or the only place a fact lives, so an unverified write
+# could pass. A loose line passes as a wording note only where the record call made for that read
+# settles the fact. Each case below runs the shipped scripts on invented input and fails when its
+# repair is undone: the owed answers (T1), the Question figures (T3), a range the check does not
+# expand (T6), `none` with an entry after it (T7), a page said not to be read from its picture in
+# any words, handed to the closing report in its shape (T8), the later readers' none and section
+# lines (T9), and the stdin wait (T11). The created figure (T2), the code lists (T4), the general
+# notes (T5) and the runner's trades lines (T10) are held in read-again, code-lists,
+# general-notes-standards and forgiving-report. Honest bound: invented reports and run folders,
+# not a live run's readers.
+
+_REPAIR_UNIT = "rev-099999-1c-1"
+_REPAIR_CLAIMS = (
+    "check read 1 failed: An invented package updated scopeItem:x-1, read 1",
+    "check read 1 failed: An invented package field updates scopeItem:x-2 description, read 1",
+    "check read 1 failed: An invented package questions linked scopeItem:x-3 question:proj-1:5, read 1",
+)
+_REPAIR_ENTRY = "not written by read 1: section 099999 p3 | invented wall type | no row | no room"
+
+
+def _repair_owed_report(labels: tuple[str, ...], answers: dict[str, str] | None = None,
+                        extra: tuple[str, ...] = (), **values: str) -> str:
+    """A manual part's second read answering each owed entry honestly, with `answers` and `values` in place."""
+    given = {
+        _REPAIR_CLAIMS[0]: "written scopeItem:x-1", _REPAIR_CLAIMS[1]: "written scopeItem:x-2",
+        _REPAIR_CLAIMS[2]: "written scopeItem:x-3", _REPAIR_ENTRY: f"written scopeItem:{_REPAIR_UNIT}-1",
+        **(answers or {}),
+    }
+    owed = [f"{line} | {answer}" for line, answer in given.items()] + list(extra)
+    filled = {
+        "created": "1   updated: 3   questions raised: 0   questions replied: 0",
+        "created subjects": f"scopeItem:{_REPAIR_UNIT}-1",
+        "updated subjects": "scopeItem:x-1 scopeItem:x-2 scopeItem:x-3",
+        "field updates": "scopeItem:x-2 description section 099999 file-m1 p3",
+        "questions linked": "question:proj-1:5 scopeItem:x-3",
+        "owed": "\n".join(owed),
+        **values,
+    }
+    return _filled_report("manual", _REPAIR_UNIT, labels, **filled)
+
+
+def _repair_owed_errors(report_mod, root: Path) -> tuple[list[str], int]:
+    """T1: every answer that could settle an owed entry without a write the report's lists name fails."""
+    errors: list[str] = []
+    path = root / "owed-repair.md"
+    path.write_text(f"owed: {_REPAIR_UNIT} read 2\nheld: none\n" + "".join(f"{l}\n" for l in (*_REPAIR_CLAIMS, _REPAIR_ENTRY)),
+                    encoding="utf-8")
+    owed = report_mod.read_owed_file(path)
+
+    def owed_report(answers: dict[str, str] | None = None, extra: tuple[str, ...] = (), **values: str) -> str:
+        return _repair_owed_report(report_mod.LABELS["manual"], answers, extra, **values)
+
+    claim, field, linked = _REPAIR_CLAIMS
+    cases = (
+        # (label, report, expected: "ok", "strict" or "wording")
+        ("each owed entry answered with the write the report's lists name", owed_report(), "ok"),
+        ("`written` naming another row than the failed check names",
+         owed_report({claim: "written scopeItem:x-2"}), "strict"),
+        ("`written` on a row the report's list for that write leaves out",
+         owed_report(**{"updated subjects": "scopeItem:x-2 scopeItem:x-3",
+                                "created": "1   updated: 2   questions raised: 0   questions replied: 0"}), "strict"),
+        ("a failed field update answered written with another predicate written",
+         owed_report(**{"field updates": "scopeItem:x-2 name section 099999 file-m1 p3"}), "strict"),
+        ("a failed field update answered written with no field update line for the row",
+         owed_report(**{"field updates": "none"}), "strict"),
+        ("a failed Question link answered written with the row linked to another Question",
+         owed_report(**{"questions linked": "question:proj-1:6 scopeItem:x-3"}), "strict"),
+        ("a failed claim answered in none of its outcomes", owed_report({claim: "put right"}), "strict"),
+        ("an owed entry answered in none of its outcomes",
+         owed_report({_REPAIR_ENTRY: "left for the review"}), "strict"),
+        ("an owed entry answered written on a row the read neither created nor wrote a field on",
+         owed_report({_REPAIR_ENTRY: "written scopeItem:x-1"}), "strict"),
+        ("an owed entry given two answers that differ",
+         owed_report(extra=(f"{_REPAIR_ENTRY} | written scopeItem:x-2",)), "strict"),
+        ("a window 3 unit answering `read, nothing to write`",
+         owed_report({_REPAIR_ENTRY: "read, nothing to write"}), "strict"),
+        ("an owed entry given the same answer twice",
+         owed_report(extra=(f"{claim} | written scopeItem:x-1",)), "wording"),
+        ("a line answering nothing the owed file holds",
+         owed_report(extra=("not written by read 7: section 099999 p9 | invented trim | no row | no room "
+                                    "| not written, no room",)), "wording"),
+    )
+    for label, text, want in cases:
+        read = report_mod.findings(text, "manual", owed, owed_given=True)
+        strict = read["strict"]
+        worded = [value for check, value in read["wording"] if check == "owed"]
+        got = "broken" if read["broken"] else "strict" if strict else "wording" if worded else "ok"
+        if got != want or (strict and not all(m.startswith("owed ") for m in strict)):
+            errors.append(f"T1 {label}: read as {got}, not {want}: {read['broken'] + strict + worded}")
+    # An `owed:` line where the read was handed no owed file is wording.
+    read = report_mod.findings(owed_report(), "manual", None, owed_given=True)
+    if read["broken"] or read["strict"] or not any(check == "owed" for check, _v in read["wording"]):
+        errors.append(f"T1 an `owed:` line with no owed file handed: not one `wording owed` finding: {read}")
+    return errors, len(cases) + 1
+
+
+def _repair_figures_errors(report_mod) -> tuple[list[str], int]:
+    """T3, T6 and T7: Question figures, ranges and `none`, on a window 2 sheet's report."""
+    errors: list[str] = []
+    labels = report_mod.LABELS["sheet"]
+
+    def counts(raised: int, replied: int) -> str:
+        return f"0   updated: 0   questions raised: {raised}   questions replied: {replied}"
+
+    figure_cases = (
+        ("a raised figure above its ids", {"created": counts(2, 0), "questions raised ids": "question:proj-1:2"},
+         "strict", "report questions raised 2 and questions raised ids 1"),
+        ("more raised ids than the figure", {"created": counts(1, 0),
+                                             "questions raised ids": "question:proj-1:2 question:proj-1:3"},
+         "wording", "question:proj-1:3"),
+        ("raised ids with a figure of 0", {"created": counts(0, 0), "questions raised ids": "question:proj-1:2"},
+         "wording", "question:proj-1:2"),
+        ("a reply figure with no id", {"created": counts(0, 1), "questions replied ids": "none"},
+         "strict", "report questions replied 1 and questions replied ids 0"),
+        ("a reply id with a figure of 0", {"created": counts(0, 0), "questions replied ids": "question:proj-1:4"},
+         "wording", "question:proj-1:4"),
+        ("two replies on one Question", {"created": counts(0, 2), "questions replied ids": "question:proj-1:4"},
+         "ok", ""),
+    )
+    three = "3   updated: 0   questions raised: 0   questions replied: 0"
+    dash = chr(0x2013)
+    range_cases = (
+        ("a range written last row first", "scopeItem:P1-1-3 to scopeItem:P1-1-1", "strict", "written last row first"),
+        ("a range over the most rows one range is read as", "scopeItem:P1-1-1 to scopeItem:P1-1-5000", "strict",
+         "more than 2000 rows"),
+        ("a range whose ends are not rows of one numbering", "scopeItem:P1-1-1 to P1-1-3", "strict",
+         "not rows of one numbering"),
+        ("a range written with a dash whose ends are not rows of one numbering",
+         f"scopeItem:P1-1-1 {dash} scopeItem:P2-1-3", "strict", "so its rows are not read"),
+        ("a range written with a hyphen whose ends are not rows of one numbering",
+         "scopeItem:P1-1-1 - scopeItem:P2-1-3", "strict", "so its rows are not read"),
+        ("a range written with dots", "scopeItem:P1-1-1 ... scopeItem:P1-1-3", "strict", "so its rows are not read"),
+        ("a range read as its rows", "scopeItem:P1-1-1 to scopeItem:P1-1-3", "ok", ""),
+        ("a range written with a dash read as its rows", f"scopeItem:P1-1-1 {dash} scopeItem:P1-1-3", "ok", ""),
+        ("a range written with a hyphen read as its rows", "scopeItem:P1-1-1 - scopeItem:P1-1-3", "ok", ""),
+        ("`none, except` naming a row", "none, except scopeItem:P1-1-1", "ok", ""),
+    )
+    cases = [(f"T3 {label}", values, want, needle) for label, values, want, needle in figure_cases]
+    for label, value, want, needle in range_cases:
+        created = "1   updated: 0   questions raised: 0   questions replied: 0" if "except" in value else three
+        cases.append((f"{'T7' if 'except' in value else 'T6'} {label}",
+                      {"created": created, "created subjects": value}, want, needle))
+    for label, values, want, needle in cases:
+        read = report_mod.findings(_filled_report("sheet", "P1-1", labels, **values), "sheet")
+        texts = read["strict"] + [value for _check, value in read["wording"]]
+        got = "broken" if read["broken"] else "strict" if read["strict"] else "wording" if read["wording"] else "ok"
+        if got != want or (needle and not any(needle in t for t in texts)):
+            errors.append(f"{label}: read as {got}, not {want} naming {needle!r}: {read['broken'] + texts}")
+    # A range the check does not expand is never read as its two ends, and one it expands names
+    # every row between them, a hyphen between two subjects among them.
+    for mark in (dash, "-", "..."):
+        left = report_mod.subject_ranges([f"scopeItem:P1-1-1 {mark} scopeItem:P2-1-3"])
+        if left[0] or not left[1]:
+            errors.append(f"T6 a range the check does not expand is read as rows: {mark!r} {left}")
+    for mark in (dash, "-", "to"):
+        rows = report_mod.subject_ranges([f"scopeItem:P1-1-1 {mark} scopeItem:P1-1-3"])
+        if rows != (["scopeItem:P1-1-1", "scopeItem:P1-1-2", "scopeItem:P1-1-3"], []):
+            errors.append(f"T6 a range of one numbering is not read as its three rows: {mark!r} {rows}")
+    # A subject's own hyphens start no range, and neither does a hyphen before a row's name.
+    for line in ("scopeItem:P1-1-1, scopeItem:P1-1-3", "scopeItem:P1-1-1 - 2 hour frames, scopeItem:P1-1-3 - 3 pairs of hinges"):
+        plain = report_mod.subject_ranges([line])
+        if plain != (["scopeItem:P1-1-1", "scopeItem:P1-1-3"], []):
+            errors.append(f"T6 two subjects that are no range are not read as two rows: {line!r} {plain}")
+    # `none` is none only where nothing after the word holds an entry.
+    for lines, want in (
+        (["none"], True), (["none (no drawing pages)"], True), (["none, nothing was raised"], True),
+        (["none, except scopeItem:A1-1-2 Invented heading"], False), (["none, but question:proj-1:2"], False),
+        (["none (3 of them on another sheet)"], False), (["none, but see the note"], False),
+    ):
+        if report_mod._is_none(lines) != want:
+            errors.append(f"T7 {lines[0]!r} is {'not ' if want else ''}read as none")
+    return errors, len(cases) + 8
+
+
+# Four ways a reader says a page was not read from its picture, each away from close_report.py's
+# PICTURE_RE shape, and the one already in it.
+_PICTURE_SAYINGS = (
+    ("its anomalies line, in shape but for `, run only`",
+     {"anomalies": "E-1.01 p5 not read from the picture: the lower half"}),
+    ("its pages read line", {"pages read": "E-1.01 p5, not read from the picture"}),
+    ("its anomalies line in other words",
+     {"anomalies": "the plan could not be read from its picture, the render was cut off"}),
+    ("its text read line", {"text read": "ocr, never read from the picture"}),
+)
+
+
+def _repair_picture_errors(report_mod, close_mod, root: Path, fixtures: Path) -> tuple[list[str], list[str], int]:
+    """T8: a page said not to be read from its picture, in any words, reaches the closing report's shape."""
+    errors: list[str] = []
+    folder = fixtures / _SCAN_FIXTURES
+    labels = report_mod.LABELS["sheet"]
+    printed: list[str] = []
+    cases = 0
+
+    def check(values: dict[str, str]) -> tuple[int, list[str]]:
+        path = root / "picture.md"
+        path.write_text(_filled_report("sheet", "i2-E2-1", labels, **{"text read": "ocr", "pages read": "E-1.01 p5",
+                                                                       **values}), encoding="utf-8")
+        code, out, _err = _run_script_main(report_mod, ["check", "--kind", "sheet", "--report", str(path), "--owed",
+                                                        "none", "--run-folder", str(folder), "--unit", "i2-E2-1"])
+        return code, out.splitlines()
+
+    for label, values in _PICTURE_SAYINGS:
+        cases += 1
+        code, lines = check(values)
+        picture = [line[len("anomaly "):] for line in lines if line.startswith("anomaly ")]
+        if code != 0 or len(picture) != 1 or not close_mod.PICTURE_RE.match(picture[0]) \
+                or not picture[0].startswith("E-1.01 p5 not read from the picture: "):
+            errors.append(f"T8 a page said not read from its picture on {label}: exit {code} {lines}, not one "
+                          f"anomaly line in the closing report's shape")
+        else:
+            printed.append(picture[0])
+    # Already in shape on `anomalies:`: the closing report reads it as written, and nothing is added.
+    cases += 1
+    code, lines = check({"anomalies": "E-1.01 p5 not read from the picture: the lower half, run only"})
+    if code != 0 or lines != ["report whole"]:
+        errors.append(f"T8 a page named in the closing report's shape is named again: exit {code} {lines}")
+    # The check judges the statement by the closing report's own rule: a picture read said beside a
+    # word of failure is a picture read, and names no page as not read from its picture.
+    for said in ("E-1.01 p5, read from the picture since the ocr failed",
+                 "E-1.01 p5, the text layer could not be used, so read from the picture"):
+        cases += 1
+        code, lines = check({"pages read": said})
+        if code != 0 or any(line.startswith("anomaly ") for line in lines):
+            errors.append(f"T8 a picture read said beside a failure is named as not read: {said!r}: exit {code} {lines}")
+        if report_mod.picture_statements_in(said) != (True, False) or not close_mod.read_from_picture(said):
+            errors.append(f"T8 the check and the closing report do not both read a picture read in {said!r}")
+    # `no textLayer available` names no source: a plan read some other way names its picture.
+    cases += 1
+    code, lines = check({"text read": "no textLayer available"})
+    if code != 3 or not any(line.startswith("scan ") for line in lines):
+        errors.append(f"T8 `no textLayer available` on a plan naming no picture is read as its text layer: exit {code} {lines}")
+    cases += 1
+    code, lines = check({"text read": "textLayer"})
+    if code != 0:
+        errors.append(f"T8 a plan on its own text layer is refused: exit {code} {lines}")
+    return errors, printed, cases
+
+
+def _repair_closing_errors(report_mod, close_mod, root: Path, pictures: list[str]) -> list[str]:
+    """T5 and T8: `close_report.py write` over an invented run folder names each page and each note."""
+    errors: list[str] = []
+    at = _gn_run(report_mod, root / "close")
+    (at / "read-plan.md").write_text("\n".join([
+        "# Read plan: window 3", "",
+        "1. rev-051200-1s-1: Invented steel, trade 05 12 00, package pkg-steel, standard lines after none",
+        "2. rev-055000-1c-1: Invented metals, trade 05 50 00, package pkg-metals, manual part after none, reads 055000 p1-p5 of file-m1",
+        "3. rev-079200-1c-1: Invented sealants, trade 07 92 00, package pkg-seal, manual part after none, reads 079200 p6-p8 of file-m1",
+    ]) + "\n", encoding="utf-8")
+    lines = [f"note 2 P1 P1-1 anomaly {line}" for line in pictures]
+    for unit, said in (("rev-051200-1s-1", "general note not reached: S-004 p4 | standard: AISC 360-16"),
+                       ("rev-055000-1c-1", "general note not reached: S-002 p2 | standard: AWS D1.1")):
+        lines += [f"dispatch 3 W3-M1 {unit} sheets none purpose write", f"verified 3 W3-M1 {unit} {_GN_OK}",
+                  f"note 3 W3-M1 {unit} anomaly {said}"]
+    # A part whose second read left a printed note out again and failed another check: the unit is
+    # skipped, and the note it did not reach is still said.
+    bad = _GN_OK.replace("result ok", "result mismatch")
+    for k in (1, 2):
+        lines += ["dispatch 3 W3-M1 rev-079200-1c-1 sheets none purpose write", f"verified 3 W3-M1 rev-079200-1c-1 {bad}",
+                  f"note 3 W3-M1 rev-079200-1c-1 deviation Invented sealants report created 2 and created subjects 1, read {k}"]
+    lines += ["note 3 W3-M1 rev-079200-1c-1 anomaly general note not reached: S-006 p6 | standard: ASTM C920",
+              "note 3 W3-M1 rev-079200-1c-1 unread Invented sealants read 2 times, not read again"]
+    with (at / "ledger.md").open("a", encoding="utf-8") as ledger:
+        ledger.write("".join(f"{line}\n" for line in lines))
+    try:
+        code, _out, err = _run_script_main(close_mod, ["write", str(at)])
+        report = (at / "closing-report.md").read_text(encoding="utf-8") if (at / "closing-report.md").is_file() else ""
+    except Exception as e:
+        code, err, report = 1, f"{type(e).__name__}: {e}", ""
+    flat = _collapsed(report)
+    scan = "It is a scan, and I could not read that part from its picture"
+    if flat.count(scan) != len(pictures) or len(pictures) != len(_PICTURE_SAYINGS):
+        errors.append(f"T8 the closing report names {flat.count(scan)} pages not read from their picture, not "
+                      f"{len(_PICTURE_SAYINGS)} (exit {code} {err!r})")
+    for sentence in (
+        "Invented steel: the general note on S-004 that names AISC 360-16 was not reached, so it is on none of "
+        "the package's rows",
+        "Invented metals: the general note on S-002 that names AWS D1.1 was not compared with the manual",
+        "Invented sealants: the general note on S-006 that names ASTM C920 was not compared with the manual",
+    ):
+        if flat.count(sentence) != 1:
+            errors.append(f"T5 the closing report does not say once: {sentence!r} (exit {code} {err!r})")
+    return errors
+
+
+def _repair_later_readers_errors(plugin_path: Path, root: Path) -> tuple[list[str], int]:
+    """T9: the pass summary reads `pages opened:` by the none rule, manual_notes joins wrapped section lines."""
+    errors: list[str] = []
+    scripts = plugin_path / "scripts"
+    summary_mod = _load_script_module(scripts / "pass_summary.py", "pass_summary")
+    for value, want in (("none (no drawing pages)", 0), ("none", 0), ("none, except A-101 file-a 3 read", 1),
+                        ("A-101 file-a 3 read\nA-102 file-a 4 read", 2)):
+        path = root / "review.md"
+        path.write_text(_filled_report("review", "rev-099999-1", summary_mod.unit_report_script.LABELS["review"], **{"pages opened": value}),
+                        encoding="utf-8")
+        got = summary_mod.read_review(path)["pagesOpened"]
+        if got != want:
+            errors.append(f"T9 the pass summary counts `pages opened: {value!r}` as {got} pages, not {want}")
+    # A section line wrapped before its `left:` field reaches the package review whole.
+    plan_mod = _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    notes_mod = _load_script_module(scripts / "manual_notes.py", "manual_notes")
+    sections = [{"csi": "092116", "title": "Invented section 1", "division": "09", "fileId": "file-m1",
+                 "pageStart": 11, "pageEnd": 20}]
+    where = _slim_folder(root, "wrapped", [{"id": "pkg-dw", "tradeCode": "09 21 16", "name": "Invented drywall",
+                                            "manualSections": ["092116"]}], sections)
+    code, _out, err = _run_script_main(plan_mod, ["plan", "--window", "3", "--packages", str(where / "plan" / "packages.json"),
+                                                  "--sections", str(where / "plan" / "spec-sections.json"),
+                                                  "--out", str(where / "read-plan.md")])
+    if code != 0:
+        return errors + [f"T9 the plan refused: {err}"], 5
+    chain = json.loads((where / "plan" / "window-3.json").read_text(encoding="utf-8"))["chains"][0]
+    part = next(u for u in chain["units"] if u["kind"] == "manual")
+    span = "092116 p{fromPage}-p{toPage} of {fileId}".format(**part["sections"][0])
+    _slim_append(where, f"dispatch 3 i1-W3-M1 {part['id']} sheets none purpose read the Invented drywall manual pages",
+                 f"verified 3 i1-W3-M1 {part['id']} {_SLIM_OK} result ok")
+    (where / "reports" / f"{part['id']}.md").write_text(_slim_manual_report(part["id"], [span], [
+        f"{span} | puts: invented board types | rows: none",
+        "| left: invented deflection limit, since the row was not yet written | silence: none"]), encoding="utf-8")
+    code, out, err = _run_script_main(notes_mod, ["--run", str(where), "--review", chain["review"]])
+    if code != 0 or not any(line.startswith(f"left: {part['id']} |") and "invented deflection limit" in line
+                            for line in out.splitlines()):
+        errors.append(f"T9 manual_notes does not hand the review a wrapped section line's `left:` field: exit {code} "
+                      f"{err!r} {out.splitlines()[:6]}")
+    return errors, 5
+
+
+def _repair_stdin_errors(scripts: Path, root: Path) -> tuple[list[str], int]:
+    """T11: input that starts late, and input larger than a pipe holds, are read whole."""
+    errors: list[str] = []
+    (root / "stdin").mkdir(parents=True, exist_ok=True)
+    big = "".join(f"invented line {n} {'x' * 90}\n" for n in range(12000))
+    # The second late start is past the half second the wait once was, and inside its two seconds.
+    for label, delay, text in (("starting after 300 ms", 0.3, "invented line one\ninvented line two\n"),
+                               ("starting after 1.2 seconds", 1.2, "invented line three\n"),
+                               (f"of {len(big.encode())} bytes, more than a pipe holds", 0.0, big)):
+        target = root / "stdin" / f"input-{delay}.txt"
+        process = subprocess.Popen([sys.executable, str(scripts / "files.py"), "new", str(target)],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            time.sleep(delay)
+            out_b, err_b = process.communicate(text.encode("utf-8"), timeout=30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            out_b, err_b = process.communicate()
+        written = target.read_text(encoding="utf-8") if target.is_file() else None
+        if process.returncode != 0 or written is None or written.rstrip("\n") != text.rstrip("\n"):
+            errors.append(f"T11 input {label} is not read whole: exit {process.returncode} "
+                          f"{(out_b + err_b).decode('utf-8', 'replace').strip()[:200]!r}, "
+                          f"{'nothing' if written is None else len(written)} characters written of {len(text)}")
+    return errors, 3
+
+
+def check_report_check_repair(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "report-check-repair"
+    scripts = plugin_path / "scripts"
+    errors: list[str] = []
+    try:
+        report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+        close_mod = _load_script_module(scripts / "close_report.py", "close_report")
+    except Exception as e:
+        return Result(name, False, detail=f"cannot import the scripts: {e}")
+    root = Path(__file__).parent / ".test-results" / "report-check-repair"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    cases = 0
+    arms = (
+        ("T1", lambda: _repair_owed_errors(report_mod, root)),
+        ("T3 T6 T7", lambda: _repair_figures_errors(report_mod)),
+        ("T9", lambda: _repair_later_readers_errors(plugin_path, root)),
+        ("T11", lambda: _repair_stdin_errors(scripts, root)),
+    )
+    for arm, run in arms:
+        try:
+            found, n = run()
+            errors += found
+            cases += n
+        except Exception as e:
+            errors.append(f"{arm} raised: {type(e).__name__}: {e}")
+    try:
+        found, pictures, n = _repair_picture_errors(report_mod, close_mod, root, marketplace_root / "harness" / "fixtures")
+        errors += found
+        cases += n
+        errors += _repair_closing_errors(report_mod, close_mod, root, pictures)
+        cases += 1
+    except Exception as e:
+        errors.append(f"T8 raised: {type(e).__name__}: {e}")
+    detail = (f"{cases} cases over invented reports and run folders: each owed answer the report's lists do not "
+              f"back failing and a repeated or stray answer a wording note (T1); a Question or reply figure no id "
+              f"backs failing and extra ids named in a wording note (T3); a range the check does not expand failing "
+              f"(T6); `none` with an entry after it read as entries (T7); a page said not read from its picture in "
+              f"four other wordings printed in the closing report's shape and named there, with two general notes "
+              f"not reached (T8, T5); the pass summary's none and manual_notes' wrapped section line (T9); input "
+              f"starting after 300 ms and after 1.2 seconds, and input larger than a pipe holds, read whole (T11); "
+              f"bound: invented input, not a live run's readers")
+    if errors:
+        detail += " | " + "; ".join(errors)
+    return Result(name, passed=not errors, detail=detail)
+
+
+def _communicate_open(process: subprocess.Popen) -> tuple[bytes, bytes]:
+    """Wait for a step whose stdin pipe is held open with nothing written, closing it only after."""
+    deadline = time.monotonic() + 20
+    while process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if process.poll() is None:
+        raise subprocess.TimeoutExpired(process.args, 20)
+    process.stdin.close()
+    return process.stdout.read(), process.stderr.read()
+
+
 def check_second_review(plugin_path: Path, marketplace_root: Path) -> Result:
     name = "second-review"
     errors: list[str] = []
@@ -30730,6 +31629,8 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_slim_review_repair_2(plugin_path, marketplace_root),
         check_slim_review_repair_3(plugin_path, marketplace_root),
         check_second_review(plugin_path, marketplace_root),
+        check_forgiving_report(plugin_path, marketplace_root),
+        check_report_check_repair(plugin_path, marketplace_root),
         check_code_lists(plugin_path, marketplace_root),
         check_nothing_to_install(plugin_path, marketplace_root),
         check_full_tool_names(plugin_path, marketplace_root),

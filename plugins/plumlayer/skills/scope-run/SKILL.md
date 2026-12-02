@@ -797,9 +797,12 @@ record files, never recorded as project entries:
   find every kind a reader named without holding any of them itself. Audience: machine.
 - `trades/`: one file per pass, the trades each unit's own verification read, written a unit at a
   time by the report script's `trades` command, which replaces the unit's earlier lines with its
-  latest set: one line per trade as `<unit id> trade <catalog id> <count>`, that count being the
-  unit's created subjects on that trade, and one line per trade it touched as `<unit id> touched
-  <catalog id>`. The pass summary script sums this file, so no runner adds the trades up itself.
+  latest set: one line per trade as `<unit id> trade <catalog id> <count>`, that count being every
+  subject standing under the unit's numbering on that trade in the complete `verify_unit` answer,
+  the rows earlier reads wrote included and never only the rows the latest read created, written
+  for a read whose check failed as for one that passed; and one line per trade it touched as
+  `<unit id> touched <catalog id>`. The pass summary script sums this file, so no runner adds the
+  trades up itself.
   Beside it, `<pass id>.written` names each unit whose set was written and the read it was written
   for, `<unit id> read <k>` one unit per line, so a unit with no trades is told from one whose
   trades were never written, and the latest read's set from an earlier read's. A unit's `touched`

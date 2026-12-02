@@ -26,14 +26,21 @@ Seven modes:
           `sent:` and `landed:`, and on a window 3 unit a whole number on `searches:`. A report short of any of
           this is not whole, and so is one whose bytes are not UTF-8, read the same strict way off
           a file and off stdin.
-        - The two counts every report shape makes equal to a list are held to it: `created` to
-          the subjects on `created subjects:` and `questions raised` to the ids on `questions
-          raised ids:`. `questions replied:` counts replies while its list names the Questions
-          replied to, so it is held to at least one id where it is above 0, to `none` where it is
-          0, and is never below the ids listed. A count that disagrees is a mismatch named
-          `report`. `updated` is held to no list: `updated:` counts rows its list leaves off (a
-          heading-only row, a retired row) and leaves off rows a list names (a citation the door
-          answered duplicate). The runner finds each subject and id a report names on the record.
+        - The counts every report shape makes equal to a list are compared with it. The runner
+          checks on the record only the subjects and ids a report names, and holds the `created:`
+          figure to the rows the record gained, so a `created` figure that differs from `created
+          subjects:` is a wording finding. A `questions raised` figure above the ids on `questions
+          raised ids:`, and a `questions replied` figure above 0 with no id on `questions replied
+          ids:`, claim a Question or a reply no id names: each is a mismatch named `report`. Ids
+          beyond the figure are each checked, so more ids than the figure, or ids with a figure of
+          0, is a wording finding naming them. `questions replied:` counts replies while its list
+          names the Questions replied to, so a replies figure above its ids is no finding. On
+          `created subjects:`, `<first> to <last>` (or `through`, `thru`) names every row between
+          two rows of one numbering; a range the check does not read as rows (written last row
+          first, more than MAX_RANGE rows, or two ends it cannot count between) is a mismatch
+          named `created subjects`, never read as its two ends. `updated` is held to no list:
+          `updated:` counts rows its list leaves off (a heading-only row, a retired row) and leaves
+          off rows a list names (a citation the door answered duplicate).
         - With `--owed <path>`, the `owed:` line is held to that file, the one `owed` wrote for
           this read: every `not written by read <j>: <entry>` line of it is named on `owed:`, copied
           whole, then ` | ` and one of `written <subject>`, `read, nothing to write` (a sheet or a
@@ -60,32 +67,49 @@ Seven modes:
           check of that kind holds this read to it again. Each `owed:` line, and the
           `not written:` line it is held to, is read with each control character as a space, as
           the ledger and so the owed file hold an entry. With `--owed none`, a first read, `owed:`
-          reads `none`. A failure, an entry left unnamed among them, is a mismatch named `owed`.
+          reads `none`. An answer is the only place a read says what became of an owed write, so
+          a failure is a mismatch named `owed`: an entry left unnamed, an answer with no outcome,
+          a `written` answer the rules above do not bear out, `read, nothing to write` on a window
+          3 unit, and two answers to one entry that differ. A line that answers no entry of the
+          file, an `owed:` line on a read handed no owed file, and the same answer given twice are
+          wording findings.
 
         - On a window 1 unit, each entry of `code lists:` is in one of its shapes:
           `<kind> printed <n> recorded <n>`, ending with any of `, columns not read: <headers>`,
           `, <k> already recorded on <sheet>` and `, <k> not readable: <codes>`, `<k>` the number
-          of codes it names; `<what the list is> none printed`; or the whole line `none`. An entry
-          in no shape, and a kind named on more than one entry, are mismatches named `code lists`.
+          of codes it names; `<what the list is> none printed`; or the whole line `none`. Words in
+          parentheses are set aside, a wording finding, where they hold none of an entry's own
+          endings (a figure printed or recorded, a count of codes, `already recorded on`, `not
+          readable`, `columns not read`); words that hold one stay, and their entry is read with
+          them. The codes check counts a kind only off an entry it reads a kind and a printed
+          count from, so an entry it cannot read them from, and a kind named on two entries that differ, are
+          mismatches named `code lists`. The same entry given twice is a wording finding.
 
         - On a window 2 sheet and a window 1 unit, `text read:` names the page's `textSource`:
           `textLayer`, `ocr`, `textLayerAndOcr` or `none`, or on a window 1 unit reading a file's
-          repeated lines `repeated lines`. Any other value is a mismatch named `scan`. With
-          `--run-folder` and `--unit`, the unit's sheet type comes off `plan/window-<n>.json`
-          (the unit's `unitKey`) and `inventory.json`, as `codes` takes it. Where that type is one
-          of PICTURE_SHEET_TYPES (a plan, a diagram, a schedule or a legend) and `text read:` is not
-          `textLayer`, the report names the page `read from the picture` on `pages read:` or
-          `not read from the picture` on `pages unread:`, and a report naming neither is a mismatch
-          named `scan`, so the unit is read again. A repeated lines unit, a unit the plan does not
-          carry, a sheet the inventory does not carry or carries with no type, and a run folder with
-          no plan or inventory to read, are not held to it.
+          repeated lines `repeated lines`; a source word with words before it saying it was not
+          there (`no textLayer available`) is not that source. Other words on the line are a
+          wording finding named `scan`. With `--run-folder` and `--unit`, the unit's sheet type
+          comes off `plan/window-<n>.json` (the unit's `unitKey`) and `inventory.json`, as `codes`
+          takes it. Where that type is one of PICTURE_SHEET_TYPES (a plan, a diagram, a schedule or
+          a legend) and the source is not `textLayer`, the report says on any line but `owed:`
+          that the page was read from the picture, or in words that take that statement back
+          (`not`, `could not`, `never`, `failed to`, as `picture_statements_in` reads them, the
+          one rule close_report.py's `read_from_picture` uses too) that
+          it was not, and a report saying neither is a mismatch named `scan`, so the unit is read
+          again. A repeated lines unit, a unit the plan does not carry, a sheet the inventory does
+          not carry or carries with no type, and a run folder with no plan or inventory to read,
+          are not held to it. Wherever a sheet reader's report says a page was not read from its
+          picture and its `anomalies:` line does not carry that in close_report.py's PICTURE_RE
+          shape, the check prints that line for the runner to append, so the closing report lists
+          and counts the sheet as not read from its picture.
 
-        - With `--spans`, a manual part's `Reads:` line as its dispatch named it, `spans read:` is
-          held to those spans in that order, each once, a span left off only where its section
-          is on `sections not checked:` as `manual removed`, `manual changed` or `not on the
-          package`, and `section lines:` to one line per span read, in that order, each
-          `<span> | puts: ... | rows: ... | left: ... | silence: ...`. A failure is a mismatch
-          named `spans` or `section lines`.
+        - With `--spans`, a manual part's `Reads:` line as its dispatch named it, every span of it
+          is on `spans read:`, a span left off only where its section is on `sections not
+          checked:` as `manual removed`, `manual changed` or `not on the package`, and each span
+          read has a section line `<span> | puts: ... | rows: ... | left: ... | silence: ...`
+          (a line wrapped before one of its fields is joined to the line before it). A failure is
+          a mismatch named `spans` or `section lines`.
 
         - On a standard lines unit, each entry of `general notes:` reads `note <n> <sheet> p<page> |
           standard: ... | cited: ... | already on: ... | left: ...`, and every subject after
@@ -94,19 +118,49 @@ Seven modes:
           it ended>`, one of `agree`, `agree, edition only`, `agree, named by one`, `Question
           <id>`, `reply <id>`, `closed Question <id>`, `not reached`, `not compared, Division 01`
           or `not compared, no section for its work in this part`, a Question's id on `questions
-          raised ids:` and a reply's on `questions replied ids:`. The closing report reads a note
-          left or not reached off these entries. A sheet reader's `standards:` entries are not
-          held here: one out of shape fails no read, and `general_notes.py` names it not read for
-          the closing report. With `--run-folder` and `--unit`,
-          the notes `general_notes.py` prints for the unit are each named exactly once and no
-          other note is named; a run folder with no window 3 plan, or one that does not carry the
-          unit, holds none. A failure is a mismatch named `general notes` or `general notes
-          compared`.
+          raised ids:` and a reply's on `questions replied ids:`, each a mismatch where missing,
+          since the runner checks on the record only what those lists name. The closing report
+          reads a note left or not reached off these entries. A sheet reader's `standards:`
+          entries are not held here: one out of shape fails no read, and `general_notes.py` names
+          it not read for the closing report. With `--run-folder` and `--unit`, each note
+          `general_notes.py` prints for the unit is named by an entry in its shape, an entry out
+          of its shape naming no note whatever number it opens with; a run folder with no window
+          3 plan, or one that does not carry the unit, holds none. A printed note named nowhere is
+          a mismatch named `general notes` or `general notes compared`, once: where the owed file
+          shows it was sent back already, the read passes and the check prints the note as
+          `anomaly general note not reached: <sheet> p<page> | standard: <standard>` for the
+          runner to append, which the closing report names as it names a note not reached. An
+          entry out of its shape, a note named twice and a note named that was not printed are
+          wording findings.
 
-        Exit 0: the report is whole and agrees with itself; it prints `report whole`. Exit 2: the
-        report is not whole; it prints one line, `missing` or `not whole: no <labels>` or `not
-        whole: <what>`, ready for the runner's note. Exit 3: the report is whole and some of it
-        disagrees; it prints one line per mismatch, `<check> <value>`, ready for a `deviation` note.
+        Where the report alone can say a fact, or a line is the runner's only source for what to
+        ask the record, a disagreement fails the read, as listed above. Where the record call made
+        for the read settles the fact, a line written out of the form asked for is a wording
+        finding: a label given on more than one line keeps all its text; entries joined with `; `
+        on one line are split; `none` followed by words with no subject, id, code, number, `except`
+        or `but` in them is none (`_is_none`), and any other `none` line is read as its entries;
+        `sent:` gives its first whole number; a manual part's `carried:` line may be left out; a
+        span matches with or without its `(section ...)` ending, and a span beyond the dispatch's,
+        named twice or out of order is a wording finding. An owed answer `not written, <why>`
+        whose entry is not on `not written:` is repaired: the entry is printed for the runner to
+        note as this read's not written entry. A package review fails its read on every finding,
+        wording included.
+
+        Exit 0: the report can be read and nothing that fails the read was found; it prints
+        `report whole`. Exit 2: the report cannot be read; it prints one line on stdout, `missing`
+        or `not whole: <what>`, ready for the runner's note. Exit 3: the report can be read and
+        something fails the read; it prints one line per mismatch, `<check> <value>`, ready for a
+        `deviation` note. On exit 0 and 3, after those lines, it prints one `wording <check>:
+        <value>` line per wording finding, which the runner writes as `note <window> <pass> <unit>
+        deviation <sheet> wording <check>: <value>`, a note ending with no read number that no
+        later step counts as a failure, and one `anomaly <line>` line per line the runner appends
+        as an anomaly note: `anomaly not written: <entry>` per repaired owed entry, a page not read
+        from its picture, and a general note not reached. A mistake in the call (a missing
+        argument, an argument out of its shape, nothing on stdin with `--report -`) prints no line
+        on stdout: argparse prints its usage on stderr and exits 2, and a named failure prints
+        `unit_report: <why>` on stderr and exits 1. With `--report -` the call's arguments are
+        checked first, and a call with nothing on stdin is refused, waiting at most `_stdin.py`'s
+        WAIT_SECONDS on an open pipe with nothing in it.
 
     sh run.sh unit_report.py owed '<run folder>' <window> <unit id> --read <k>
 
@@ -126,7 +180,8 @@ Seven modes:
         verified ok took off every entry before it and noted again what it did not write, and a
         read that did not discharged nothing. Its failed checks and lost reports are those of the
         reads after it that did not verify ok. An entry two reads noted is written once, under the
-        earlier.
+        earlier. A first read owes nothing: for read 1 of a unit with no earlier dispatch it prints
+        `none`, reads no stdin and writes nothing, as the runner hands a first read `Owed: none`.
 
     sh run.sh unit_report.py restore '<run folder>' 3 <unit id>
 
@@ -151,7 +206,7 @@ Seven modes:
 
         Writes one unit's trades as one set: `<run folder>/trades/<pass id>.txt`, `<pass id>` the
         pass the unit's latest `verified` line names, then holds exactly the lines on stdin for the
-        unit, in the file's two shapes, or none where stdin reads `none`. The unit's earlier lines
+        unit, in the file's two shapes, or none where stdin reads `none` or `<unit id> none`. The unit's earlier lines
         are taken out and the new ones stand where the first of them stood, or at the end; every
         other unit's line stays as it was. The file is replaced whole. Then the unit's line on
         `<run folder>/trades/<pass id>.written` becomes `<unit id> read <k>`, one unit per line,
@@ -160,7 +215,11 @@ Seven modes:
         never written, and a set written for an earlier read from the latest read's; no other
         script reads it, and the trades file's shapes are unchanged. Run twice with the same lines,
         it changes nothing. It refuses a line of another unit, a line in neither shape, a catalog
-        id given two counts, and a unit with no `verified` line naming the pass.
+        id given two counts, and a unit with no `verified` line naming the pass. A `verified` line
+        reading mismatch is taken as one reading ok is: a `trade` count is every subject standing
+        under the unit's numbering on that trade, the rows of earlier reads and of a failed read
+        included, so the runner writes the set off the read's `verify_unit` answer whatever the
+        read's result.
 
     sh run.sh unit_report.py touched '<run folder>' <window> <unit id> --kind <sheet|vocabulary|review|manual>
 
@@ -203,20 +262,27 @@ Seven modes:
 
         Holds a window 1 unit's `code lists:` line to the codes on the record citing its sheet. The
         sheet's type comes off `plan/window-1.json` (the unit's `unitKey`) and `inventory.json`.
+        A subject runs from one `<kind>:` to the next comma or the next `<kind>:`, so a code holding
+        a space counts as one code. The `code lists:` line is read as the report check reads it.
         The subjects are counted by kind, the part before the first `:`, leaving out rows,
         Questions, the sheet's own reading and kind declarations (NOT_CODE_KINDS). It prints
         `codes <kind> printed <n> on the record <c>` for each kind whose count `c` is below the
         codes its entry says the page prints less those already recorded on another sheet and
         those not readable, and `codes none on the record on a <schedule or legend> sheet` where
         the sheet is a schedule or a legend, no code cites it, no entry reads `none printed`, and
-        no kind's printed codes are all already recorded or not readable. Exit 0 prints `codes whole`,
-        or `codes not held: <why>` for a repeated lines unit, a sheet with no type, or a row of
-        subjects the scan cut; exit 3 prints the mismatches, one per line, ready for a `deviation`
-        note under the check `codes`.
+        no kind's printed codes are all already recorded or not readable. An entry it reads no kind
+        and printed count from, and a kind named on two entries that differ, leave codes uncounted:
+        each prints `codes <entry or kind>, ...` too. Exit 0 prints `codes whole`, or `codes not
+        held: <why>` for a repeated lines unit, a sheet with no type, or a row of subjects the scan
+        cut; exit 3 prints the mismatches, one per line, ready for a `deviation` note under the
+        check `codes`. After them it prints the line's wording findings as the report check prints
+        them (words set aside in parentheses, the same entry given twice), which fail nothing.
 
 Exit codes for `owed`, `restore`, `trades`, `touched`, `confirmed` and `codes`: 0 done; 1 a named
-failure, one line on stderr; 2 argparse rejected the invocation; and for `codes`, 3 a kind short
-on the record.
+failure, one line on stderr; 2 argparse rejected the invocation; and for `codes`, 3 a mismatch.
+Each mode that reads stdin checks its arguments first and refuses, in one line, a call with
+nothing on stdin (`_stdin.py`): it waits at most WAIT_SECONDS on an open pipe with nothing in it,
+so no step stays open on a pipe nothing writes to.
 
 Grounding role: reads files and copies lines. It reads no record, and no line it writes says a page
 was read or a search was run.
@@ -307,8 +373,6 @@ PICTURE_SHEET_TYPES = (
     "floor-plan", "enlarged-plan", "site-plan", "plan", "overall-plan", "RCP", "edge-of-slab",
     "diagram", "schematic", "schedule", "legend",
 )
-_PICTURE_READ_RE = re.compile(r"(?<!not )read from the picture")
-_PICTURE_UNREAD = "not read from the picture"
 REPEATED_NOT_HELD = "a repeated lines unit"
 
 _CREATED_LINE_RE = re.compile(
@@ -417,7 +481,8 @@ def _label_of(line: str, labels: tuple[str, ...]) -> str | None:
 def sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
     """
     Each label's text: what follows the label on its line, then each line under it up to the next
-    label, blank lines dropped. A label written twice keeps its first.
+    label, blank lines dropped. A label written again on a later line adds its text, and entries
+    joined on one line by `; ` are read one per line, as `_sections` says.
 
     A reader's report is read off the text `chosen_text` takes, the same reading the check held it
     to, so a report another model wrote in markdown is read as the same report and a report whole as
@@ -489,7 +554,24 @@ def loose_text(text: str, labels: tuple[str, ...]) -> str:
     return "\n".join(out) + "\n"
 
 
+# Where one line carries several entries of a list joined by `; `, each entry after the first opens
+# the way an entry of its list opens: a manual span (and so a section line), a general note, or an
+# owed entry. A `; ` before anything else is part of the entry.
+_JOINED_ENTRY_RE = re.compile(
+    r"; (?=note [1-9][0-9]* |\S+ p[1-9][0-9]*-p[1-9][0-9]* of |not written by read [1-9]|check read [1-9][0-9]* failed:)"
+)
+
+
+def _entries_of_line(line: str) -> list[str]:
+    return [part.strip() for part in _JOINED_ENTRY_RE.split(line) if part.strip()]
+
+
 def _sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
+    """
+    Each label's lines. A label written again on a later line adds its text to the label's lines,
+    so a list written under its label twice keeps both parts, and a line carrying several entries
+    joined by `; ` is read as one line per entry.
+    """
     found: dict[str, list[str]] = {}
     current: list[str] | None = None
     for raw in text.splitlines():
@@ -499,18 +581,41 @@ def _sections(text: str, labels: tuple[str, ...]) -> dict[str, list[str]]:
         label = _label_of(line, labels)
         if label is None:
             if current is not None:
-                current.append(line)
+                current.extend(_entries_of_line(line))
             continue
         rest = line[len(label) + 1:].strip()
-        if label in found:
-            current = None
-            continue
-        current = found[label] = [rest] if rest else []
+        current = found.setdefault(label, [])
+        if rest:
+            current.extend(_entries_of_line(rest))
     return found
 
 
+# A list that names nothing: `none`, alone or followed by words in parentheses or after a comma,
+# a semicolon, a stop, a colon or a dash, and `notes: none` as the notes script prints it, where
+# nothing after the word holds what an entry holds (`_ENTRY_AFTER_NONE_RE`). `none of ...` and any
+# other `none` followed by a word is an entry.
+_NONE_RE = re.compile(r"^(?:notes:\s*)?none(?:\s*[(,;.:\-]|\s*$)", re.IGNORECASE)
+# What, after a leading `none`, makes the list a list of entries all the same: a subject, a
+# Question or reply id, a code (`<kind>:<code>`), a number, or `except` or `but`. So `none, except
+# scopeItem:P1-1-2` names that row, and a `none` on the first line hides no entry under it.
+_ENTRY_AFTER_NONE_RE = re.compile(
+    r"scope[A-Za-z]*:\S|question:\S|clm-\S|\b[A-Za-z][A-Za-z0-9]*:[^\s:]|[0-9]|\b(?:except|but)\b", re.IGNORECASE
+)
+
+
 def _is_none(lines: list[str]) -> bool:
-    return [line.strip().strip('"').lower() for line in lines] in ([], ["none"])
+    """
+    Whether a list names nothing: empty, or `none` as `_NONE_RE` reads it with nothing after the
+    word that an entry holds. Every other list is read as its entries.
+    """
+    text = " ".join(_LIST_MARKER_RE.sub("", line.strip(), count=1).strip().strip('"`').strip() for line in lines).strip()
+    if not text:
+        return True
+    shaped = _NONE_RE.match(text)
+    if shaped is None:
+        return False
+    after = text[text.lower().index("none") + len("none"):]
+    return _ENTRY_AFTER_NONE_RE.search(after) is None
 
 
 def _distinct(pattern: re.Pattern, lines: list[str]) -> list[str]:
@@ -684,9 +789,17 @@ def parse_owed(text: str) -> dict:
     return {"entries": entries, "held": held, "others": others}
 
 
+_READS_OPENING_RE = re.compile(r"^reads:?\s+", re.IGNORECASE)
+
+
 def dispatched_spans(reads: str) -> list[str]:
-    """The spans a manual part's `Reads:` line names, `; ` between them, each as written there."""
-    spans = [span.strip() for span in reads.split("; ") if span.strip()]
+    """
+    The spans a manual part's `Reads:` line names, each as written there: `; ` or a line break
+    between them, a leading `Reads:` or `reads` and a list marker before a span read past.
+    """
+    text = _READS_OPENING_RE.sub("", reads.strip())
+    spans = [_LIST_MARKER_RE.sub("", span.strip(), count=1).strip() for span in re.split(r";|\r?\n", text)]
+    spans = [span for span in spans if span]
     for span in spans:
         if _SPAN_TEXT_RE.match(span) is None:
             raise ReportError(f"the dispatched span {span!r} is not `<code> p<a>-p<b> of <fileId>`")
@@ -694,51 +807,94 @@ def dispatched_spans(reads: str) -> list[str]:
 
 
 def _report_items(lines: list[str]) -> list[str]:
-    """A list label's entries, one per line, a list marker read past and `none` reading nothing."""
+    """A list label's entries, one per line, a list marker read past and `none` (`_is_none`) reading nothing."""
+    if _is_none(lines):
+        return []
     items = [_LIST_MARKER_RE.sub("", line.strip(), count=1).strip() for line in lines]
-    items = [item for item in items if item]
-    return [] if items in ([], ["none"]) else items
+    return [item for item in items if item]
 
 
-def span_mismatches(found: dict[str, list[str]], spans: list[str]) -> list[str]:
+_SPAN_OPENING_RE = re.compile(r"^\S+ p[1-9][0-9]*-p[1-9][0-9]* of \S+")
+
+
+def span_key(text: str) -> tuple[str, int, int, str] | None:
     """
-    A manual part's `spans read:` and `section lines:` held to the spans its dispatch named: every
-    span read in the dispatch's order, each once, a span left off only where its section is on
-    `sections not checked:` with one of UNREAD_SPAN_REASONS, and one section line per span read,
-    in the same order, opening with that span and carrying its four fields. A failure is a mismatch
-    named `spans` or `section lines`.
+    A span as its section code, first and last page and file, its `(section p<a>-p<b>)` ending read
+    past, so a span matches with or without that ending; None where the text is no span.
     """
+    match = _SPAN_TEXT_RE.match(text.strip().rstrip(".").strip())
+    return (match.group(1), int(match.group(2)), int(match.group(3)), match.group(4)) if match else None
+
+
+def _section_lines(found: dict[str, list[str]]) -> list[str]:
+    """`section lines:` entries, a line that does not open with a span joined to the line before it."""
     out: list[str] = []
+    for line in _report_items(found.get("section lines", [])):
+        if out and _SPAN_OPENING_RE.match(line) is None:
+            out[-1] = f"{out[-1]} {line}"
+        else:
+            out.append(line)
+    return out
+
+
+def span_findings(found: dict[str, list[str]], spans: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """
+    A manual part's `spans read:` and `section lines:` held to the spans its dispatch named, each
+    span matched by its code, pages and file with or without its section ending. Strict, each a
+    mismatch named `spans` or `section lines`: a dispatched span read nowhere, its section not on
+    `sections not checked:` with one of UNREAD_SPAN_REASONS; and a span read with no section line,
+    or whose section line lacks one of its four fields. Wording, each `(check, value)`: a span read
+    beyond the dispatch's, a span named twice, the dispatch's order not kept, and a section line of
+    no span read or named twice.
+    """
+    strict: list[str] = []
+    wording: list[tuple[str, str]] = []
     unread = set()
     for line in _report_items(found.get("sections not checked", [])):
         code = line.split()[0] if line.split() else ""
         if any(reason in line for reason in UNREAD_SPAN_REASONS):
             unread.add(code)
-    read = _report_items(found.get("spans read", []))
-    wanted = [span for span in spans if span.split()[0] not in unread]
-    if read != wanted:
-        missing = [span for span in wanted if span not in read]
-        extra = [span for span in read if span not in wanted]
-        said = (f"without {'; '.join(missing)}" if missing else "") + (
-            f"{'; ' if missing and extra else ''}beyond {'; '.join(extra)}" if extra else "")
-        out.append(f"spans {said or 'read out of the dispatched order'}")
-    lines = _report_items(found.get("section lines", []))
-    parsed = [_SECTION_LINE_RE.match(line) for line in lines]
-    for line, match in zip(lines, parsed):
+    dispatched = {span_key(span): span for span in spans}
+    wanted = [span_key(span) for span in spans if span.split()[0] not in unread]
+    read_items = _report_items(found.get("spans read", []))
+    read = [span_key(item) for item in read_items]
+    for item, key in zip(read_items, read):
+        if key is None:
+            wording.append(("spans", f"{item[:120]}, which does not name a section, its pages and its file"))
+        elif key not in dispatched:
+            wording.append(("spans", f"beyond the dispatch, {item[:120]}"))
+    missing = [dispatched[key] for key in wanted if key not in read]
+    if missing:
+        strict.append(f"spans without {'; '.join(missing)}")
+    kept = [key for key in read if key in wanted]
+    if len(set(kept)) != len(kept):
+        wording.append(("spans", "a span named twice"))
+    elif kept != [key for key in wanted if key in kept]:
+        wording.append(("spans", "read out of the dispatched order"))
+
+    lines = _section_lines(found)
+    named: list[tuple[str, int, int, str]] = []
+    for line in lines:
+        match = _SECTION_LINE_RE.match(line)
+        key = span_key(match.group(1)) if match else span_key(" ".join(line.split()[:4]))
         if match is None:
-            out.append(f"section lines {line[:120]}, which is not `<span> | puts: | rows: | left: | silence:`")
-    named = [match.group(1).strip() for match in parsed if match is not None]
-    for span in wanted:
-        if named.count(span) == 0:
-            out.append(f"section lines {span}, with no section line")
-        elif named.count(span) > 1:
-            out.append(f"section lines {span}, named twice")
-    for span in named:
-        if span not in wanted:
-            out.append(f"section lines {span}, which is no span this read read")
-    if not [m for m in out if m.startswith("section lines")] and named != [s for s in wanted if s in named]:
-        out.append("section lines out of the order of `spans read:`")
-    return out
+            strict.append(f"section lines {line[:120]}, which is not `<span> | puts: | rows: | left: | silence:`")
+        if key is not None:
+            named.append(key)
+    for key in dict.fromkeys(kept):
+        if named.count(key) == 0:
+            strict.append(f"section lines {dispatched[key]}, with no section line")
+        elif named.count(key) > 1:
+            wording.append(("section lines", f"{dispatched[key]}, named twice"))
+    for key in named:
+        if key not in kept:
+            wording.append(("section lines", f"{key[0]} p{key[1]}-p{key[2]} of {key[3]}, pages this read did not name as read"))
+    return strict, wording
+
+
+def span_mismatches(found: dict[str, list[str]], spans: list[str]) -> list[str]:
+    """The strict half of `span_findings`: what fails a manual part's read on its spans."""
+    return span_findings(found, spans)[0]
 
 
 # A window 1 report's `code lists:` entries, one per line or `; ` between them: one entry per kind
@@ -753,7 +909,88 @@ _CODE_LIST_COLUMNS_RE = re.compile(r"^columns not read: \S.*$")
 _CODE_LIST_ALREADY_RE = re.compile(r"^([0-9]+) already recorded on \S.*$")
 _CODE_LIST_UNREADABLE_RE = re.compile(r"^([1-9][0-9]*) not readable: (\S.*)$")
 _CODE_LIST_ENDING_RE = re.compile(r", (?=[0-9]+ already recorded on |[0-9]+ not readable: |columns not read: )")
-_NONE_PRINTED_RE = re.compile(r"^\S.* none printed$")
+_NONE_PRINTED_RE = re.compile(r"^\S.*? none printed(\W.*)?$")
+# Words in parentheses that hold one of an entry's own endings, which a count of the entry's codes
+# depends on: a figure printed or recorded, written before or after its word and with or without a
+# colon or an equals sign, a count of codes, `already recorded on`, `not readable` or `columns not
+# read`, `except`, or a code (`<kind>:<code>`) (`_ASIDE_FACT_RE`); or a bare number, which may be
+# part of a code as printed, such as `L(1)`. Such words are never set aside; they stay in their
+# place, and an entry that holds one of the first kind in parentheses is out of its shape
+# (`code_list_entry`), whichever of its endings the words sit in.
+#
+# Any other words in parentheses are wording, and are printed as set aside. The check takes a
+# kind's printed count on the reader's word and cannot hold it to the page, so words in
+# parentheses that restate or qualify that count in some other form are trusted no more and no
+# less than the count itself.
+_ASIDE_FACT_RE = re.compile(
+    r"\b(?:printed|recorded)\s*[:=]?\s*[0-9]|\b[0-9]+\s+(?:printed\b|recorded\b|codes?\b|already recorded\b|not readable\b)|"
+    r"\balready recorded on\b|\bnot readable\b|\bcolumns not read\b|"
+    r"\bexcept\b|\b[A-Za-z][A-Za-z0-9]*:[^\s:)]",
+    re.IGNORECASE,
+)
+_ASIDE_ENDING_RE = re.compile(_ASIDE_FACT_RE.pattern + r"|^\(\s*[0-9]+\s*\)$", re.IGNORECASE)
+
+
+def _holds_fact_in_parentheses(text: str) -> bool:
+    """Whether words in parentheses left in `text` hold a fact of a `code lists:` entry (`_ASIDE_FACT_RE`).
+
+    Each outermost pair is read whole, with any parentheses inside it, so a code written
+    `(doorType:(1))` is a fact; a pair left open runs to the end of the text.
+    """
+    depth, start = 0, 0
+    for at, char in enumerate(text):
+        if char == "(":
+            if not depth:
+                start = at
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+            if not depth and _ASIDE_FACT_RE.search(text[start:at + 1]):
+                return True
+    return bool(depth) and bool(_ASIDE_FACT_RE.search(text[start:]))
+
+
+def set_aside(text: str) -> tuple[str, list[str]]:
+    """
+    `text` with each part in parentheses taken out, and those parts as written: a parenthesis
+    opened and never closed runs to the end of its line. A closing parenthesis with none open
+    stays. Spaces left doubled by a part taken out are made one. A part that holds one of an
+    entry's own endings (`_ASIDE_ENDING_RE`) is left in its place, so its entry is read with it.
+    """
+    kept: list[str] = []
+    asides: list[str] = []
+    depth = 0
+    aside: list[str] = []
+
+    def close() -> None:
+        part = "".join(aside).strip()
+        if _ASIDE_ENDING_RE.search(part):
+            kept.append(f" {part} ")
+        elif part:
+            asides.append(part)
+
+    for char in text:
+        if char == "(":
+            depth += 1
+            aside.append(char)
+        elif char == ")" and depth:
+            aside.append(char)
+            depth -= 1
+            if not depth:
+                close()
+                aside = []
+        elif char == "\n" and depth:
+            close()
+            aside, depth = [], 0
+            kept.append(char)
+        elif depth:
+            aside.append(char)
+        else:
+            kept.append(char)
+    if aside:
+        close()
+    lines = [re.sub(r"\s+([,;.])", r"\1", " ".join(line.split())) for line in "".join(kept).split("\n")]
+    return "\n".join(lines), [a for a in asides if a]
 
 
 def code_list_entry(entry: str) -> dict | None:
@@ -761,10 +998,16 @@ def code_list_entry(entry: str) -> dict | None:
     One `code lists:` entry read: `{kind, printed, recorded, already, unreadable}` for a kind's
     codes, `{none: True}` for a legend of drawn symbols only, or None where the entry is in neither
     shape, a `not readable` count that is not the number of codes it names among them, or a code
-    named not readable twice.
+    named not readable twice. Words after `none printed` are read past as words after `none` are
+    (`_is_none`): only where they hold no subject, id, code, number, `except` or `but`. An entry
+    that still holds a fact in parentheses (`_holds_fact_in_parentheses`) is in neither shape,
+    whichever ending the words sit in; a bare number in parentheses is read as part of a code.
     """
-    if _NONE_PRINTED_RE.match(entry):
-        return {"none": True}
+    if _holds_fact_in_parentheses(entry):
+        return None
+    printed_none = _NONE_PRINTED_RE.match(entry)
+    if printed_none:
+        return {"none": True} if _ENTRY_AFTER_NONE_RE.search(printed_none.group(1) or "") is None else None
     shaped = _CODE_LIST_RE.match(entry)
     if shaped is None:
         return None
@@ -794,18 +1037,24 @@ def code_list_entry(entry: str) -> dict | None:
 
 def code_list_entries(lines: list[str]) -> tuple[list[dict], list[str], list[str]]:
     """
-    The `code lists:` line's entries read, each entry in no shape, copied whole, and each kind named
-    on more than one entry, where the page's lists of one kind take one entry between them.
+    The `code lists:` line's entries read, each entry no kind and printed count can be read from,
+    copied whole, and each kind named
+    on more than one entry that differ, where the page's lists of one kind take one entry between
+    them. The same entry given twice is read once. Words in parentheses are set aside before the
+    line is split at `; ` (`set_aside`, which leaves in place a part holding one of an entry's own
+    endings), and a line that reads `none` as `_is_none` reads it names no list.
     """
-    if [line.strip().strip('"').lower() for line in lines] == ["none"]:
+    entries = code_list_texts(lines)
+    if entries is None:
         return [], [], []
-    entries: list[str] = []
-    for line in lines:
-        entries.extend(part.strip() for part in _LIST_MARKER_RE.sub("", line.strip()).split("; ") if part.strip())
     if not entries:
         return [], ["no entry, and not none"], []
     read, unshaped, repeated = [], [], []
+    seen: list[str] = []
     for entry in entries:
+        if entry in seen:
+            continue
+        seen.append(entry)
         shaped = code_list_entry(entry)
         if shaped is None:
             unshaped.append(entry)
@@ -818,20 +1067,87 @@ def code_list_entries(lines: list[str]) -> tuple[list[dict], list[str], list[str
     return read, unshaped, repeated
 
 
-def general_note_mismatches(found: dict[str, list[str]], kind: str, notes: list[int] | None) -> list[str]:
+def code_list_texts(lines: list[str]) -> list[str] | None:
+    """
+    The `code lists:` line's entries as written, its words in parentheses set aside as
+    `set_aside` sets them aside, split at `;`, a list marker and a closing stop read past; None
+    where the line reads `none`. Words in parentheses that hold a fact stay in their place
+    (`set_aside`), so `none (except doorType:A)` and `none (columns not read: Finish)` are each an
+    entry, in no shape, and `none (read 1's definitions stand)` reads none.
+    """
+    text, _asides = set_aside("\n".join(_LIST_MARKER_RE.sub("", line.strip(), count=1) for line in lines))
+    lines = [line for line in text.split("\n") if line.strip()]
+    if not lines:
+        return []
+    if _is_none(lines) and not _holds_fact_in_parentheses(text):
+        return None
+    entries: list[str] = []
+    for line in lines:
+        entries.extend(part.strip().rstrip(".").strip() for part in re.split(r";\s*", line) if part.strip())
+    return entries
+
+
+def code_list_asides(lines: list[str]) -> list[str]:
+    """The words in parentheses on the `code lists:` line, set aside before its entries are read."""
+    return set_aside("\n".join(lines))[1]
+
+
+def code_list_findings(lines: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+    """
+    A `code lists:` line held to its entries. Strict, each a mismatch named `code lists`, since the
+    codes check counts a kind's codes only off an entry it can read a kind and a printed count from:
+    an entry it cannot read them from, and a kind named on two entries that differ. Wording, each
+    `(check, value)`: the words set aside in parentheses, and the same entry given twice.
+    """
+    _read, unshaped, repeated = code_list_entries(lines)
+    strict = [f"code lists {entry[:120]}, from which no kind and printed count can be read, so its codes are not counted"
+              for entry in unshaped]
+    strict += [f"code lists {kind} named on two entries that differ, so its codes are not counted" for kind in repeated]
+    wording = [("code lists", f"set aside {aside[:120]}") for aside in code_list_asides(lines)]
+    texts = code_list_texts(lines) or []
+    wording += [("code lists", f"{entry[:120]}, given twice") for entry in dict.fromkeys(texts) if texts.count(entry) > 1]
+    return strict, wording
+
+
+# A failed check of an earlier read that a printed note was named nowhere, as the owed file copies
+# the runner's note of it: the note was sent back once already.
+_NOTE_SENT_BACK_RE = re.compile(r"\bnote ([1-9][0-9]*) printed for this unit is named 0 times\b")
+
+
+# What the check prints for a printed general note that a read named nowhere after the note was
+# sent back once: the runner appends it as an `anomaly` note, and the closing report names the
+# note's sheet and standard as it names a note whose outcome is `not reached` (close_report's
+# GENERAL_NOTE_NOT_REACHED_RE reads it).
+GENERAL_NOTE_NOT_REACHED = "general note not reached: {sheet} p{page} | standard: {standard}"
+
+
+def general_note_findings(found: dict[str, list[str]], kind: str, notes: list[int] | None,
+                          owed: dict | None = None,
+                          said: dict[int, dict] | None = None) -> tuple[list[str], list[tuple[str, str]], list[str]]:
     """
     A standard lines unit's `general notes:` line and a manual part's `general notes compared:`
-    line held to their shapes and to the report's own lists: each entry opens with `note <n>` and
-    the note's sheet and page; every subject after `cited:` is on `updated subjects:`; a Question
-    after `Question` is on `questions raised ids:` and one after `reply` on `questions replied
-    ids:`. A note with rows left, or not reached, needs no other line: the closing report reads
-    these entries off the report itself. With `notes`, the numbers the notes script printed for
-    the unit, each is named exactly once and no other is named.
+    line. Each entry opens with `note <n>` and the note's sheet and page; every subject after
+    `cited:` is on `updated subjects:`; a Question after `Question` is on `questions raised ids:`
+    and one after `reply` on `questions replied ids:`. A note with rows left, or not reached, needs
+    no other line: the closing report reads these entries off the report itself.
+
+    Strict, each a mismatch, since the runner checks on the record only the rows and ids the
+    report's lists name: a subject after `cited:` missing from `updated subjects:`, a Question or a
+    reply missing from its id list; and, with `notes`, the numbers the notes script printed for the
+    unit, a printed note no entry in its shape names. An entry out of its shape names no note,
+    whatever number it opens with. Where `owed`, the read's owed file, names a failed check of an
+    earlier read for that same note, the note was sent back once already: the read passes, and the
+    third list carries the note as `GENERAL_NOTE_NOT_REACHED` gives it, off `said` (each printed
+    note's `sheet`, `page` and `standard`), for the runner to append as an `anomaly` note. Wording,
+    each `(check, value)`: an entry out of its shape, a note named twice, and a note named that was
+    not printed.
     """
     label = {"standard": "general notes", "manual": "general notes compared"}.get(kind)
     if label is None:
-        return []
-    mismatches: list[str] = []
+        return [], [], []
+    strict: list[str] = []
+    wording: list[tuple[str, str]] = []
+    not_reached: list[str] = []
     updated = set(_distinct(_SUBJECT_RE, found.get("updated subjects", [])))
     raised = set(_distinct(_QUESTION_RE, found.get("questions raised ids", [])))
     replied = set(_distinct(_REPLY_RE, found.get("questions replied ids", [])))
@@ -840,27 +1156,42 @@ def general_note_mismatches(found: dict[str, list[str]], kind: str, notes: list[
         shaped = (GENERAL_NOTE_RE if kind == "standard" else COMPARED_NOTE_RE).match(entry)
         outcome = _COMPARED_OUTCOME_RE.match(shaped.group(6).strip()) if shaped and kind == "manual" else None
         if shaped is None or (kind == "manual" and outcome is None):
-            mismatches.append(f"{label} not in its shape: {entry}")
+            wording.append((label, f"not in its shape: {entry[:120]}"))
             continue
         number = int(shaped.group(1))
         named[number] = named.get(number, 0) + 1
         if kind == "standard":
             for subject in _distinct(_SUBJECT_RE, [shaped.group(4)]):
                 if subject not in updated:
-                    mismatches.append(f"{label} note {number} cited {subject}, which is not on updated subjects")
+                    strict.append(f"{label} note {number} cited {subject}, which is not on updated subjects")
             continue
         asked, answered = outcome.group(1), outcome.group(2)
         if asked is not None and asked.rstrip(".") not in raised:
-            mismatches.append(f"{label} note {number} names Question {asked}, which is not on questions raised ids")
+            strict.append(f"{label} note {number} names Question {asked}, which is not on questions raised ids")
         if answered is not None and answered.rstrip(".") not in replied:
-            mismatches.append(f"{label} note {number} names reply {answered}, which is not on questions replied ids")
+            strict.append(f"{label} note {number} names reply {answered}, which is not on questions replied ids")
     if notes is not None:
+        sent_back = {int(n) for entry in (owed or {}).get("entries", [])
+                     for n in _NOTE_SENT_BACK_RE.findall(entry["line"])}
         for number in notes:
-            if named.get(number, 0) != 1:
-                mismatches.append(f"{label} note {number} printed for this unit is named {named.get(number, 0)} times")
+            count = named.get(number, 0)
+            if count == 0 and number in sent_back:
+                note = (said or {}).get(number)
+                not_reached.append(GENERAL_NOTE_NOT_REACHED.format(
+                    sheet=note["sheet"], page=note["page"], standard=note["standard"]) if note else
+                    GENERAL_NOTE_NOT_REACHED.format(sheet=f"note-{number}", page=1, standard="not known"))
+            elif count == 0:
+                strict.append(f"{label} note {number} printed for this unit is named 0 times")
+            elif count > 1:
+                wording.append((label, f"note {number} named {count} times"))
         for number in sorted(set(named) - set(notes)):
-            mismatches.append(f"{label} note {number} is named and was not printed for this unit")
-    return mismatches
+            wording.append((label, f"note {number} is named and was not printed for this unit"))
+    return strict, wording, not_reached
+
+
+def general_note_mismatches(found: dict[str, list[str]], kind: str, notes: list[int] | None) -> list[str]:
+    """The strict half of `general_note_findings`: what fails a read on its general notes."""
+    return general_note_findings(found, kind, notes)[0]
 
 
 def printed_notes(run_folder: Path, unit: str) -> list[int] | None:
@@ -876,34 +1207,94 @@ def printed_notes(run_folder: Path, unit: str) -> list[int] | None:
         return None
 
 
+def printed_notes_said(run_folder: Path, unit: str) -> dict[int, dict] | None:
+    """
+    Each general note the notes script prints for a window 3 unit, by its number, with its `sheet`,
+    `page` and `standard`; None where the run folder cannot tell, as `printed_notes` says.
+    """
+    import general_notes
+
+    try:
+        return general_notes.printed_said(run_folder, unit)
+    except Exception:  # noqa: BLE001 - a run folder that cannot tell holds nothing
+        return None
+
+
+def sheet_page_of(run_folder: Path, kind: str, unit: str) -> tuple[str, int] | None:
+    """
+    The sheet number and 1-based page of a window 1 or window 2 unit's sheet, off its plan and the
+    inventory; None for a repeated lines unit or where the run folder cannot tell.
+    """
+    if kind not in SHEET_KIND_WINDOWS:
+        return None
+    try:
+        plan = _json_file(run_folder / "plan" / f"window-{SHEET_KIND_WINDOWS[kind]}.json")
+        key = next((u.get("unitKey") for u in plan.get("units") or [] if isinstance(u, dict) and u.get("id") == unit), None)
+        inventory = _json_file(run_folder / "inventory.json")
+        row = next((s for s in inventory.get("sheets") or [] if isinstance(s, dict) and s.get("unitKey") == key), None)
+    except ReportError:
+        return None
+    if key is None or row is None:
+        return None
+    number, page = str(row.get("sheetNumber") or "").strip(), row.get("pageInPdf")
+    return (number, page) if number and isinstance(page, int) and page >= 1 else None
+
+
 def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = False,
              spans: list[str] | None = None,
              sheet_type: tuple[str | None, str | None] | None = None,
              notes: list[int] | None = None,
              run_folder: Path | None = None, unit: str | None = None) -> tuple[list[str], list[str]]:
     """
-    What keeps a report from being whole, and the mismatches of a whole one, `<check> <value>`
-    each. `owed` is the owed file read, or None with `owed_given` for `--owed none`. `spans` are
-    a manual part's dispatched spans, which its `spans read:` and `section lines:` are held to.
-    `sheet_type` is what `scan_sheet_type` found for a sheet reader's unit, its type and why it is
-    not held, which its picture read is held to; None where no run folder was given. `notes` are the
-    general notes the notes script prints for a standard lines unit or a manual part, each of which
-    its report names once; None where no run folder was given or it cannot tell. `run_folder` and
-    `unit`, given together, hold a package review to its role, its allowance, its search list and
-    what it left, as `review_mismatches` says.
+    What keeps a report from being read, and the mismatches that fail its read, `<check> <value>`
+    each: `findings`, less its wording findings and its repairs.
+    """
+    found = findings(text, kind, owed, owed_given, spans, sheet_type, notes, run_folder, unit)
+    return found["broken"], found["strict"]
+
+
+def findings(text: str, kind: str, owed: dict | None = None, owed_given: bool = False,
+             spans: list[str] | None = None,
+             sheet_type: tuple[str | None, str | None] | None = None,
+             notes: list[int] | None = None,
+             run_folder: Path | None = None, unit: str | None = None,
+             notes_said: dict[int, dict] | None = None,
+             sheet: tuple[str, int] | None = None) -> dict:
+    """
+    The check's reading of a report. Returns `broken`, what keeps the report from being read at all
+    (empty where it can be read); `strict`, the mismatches that fail the read, `<check> <value>`
+    each; `wording`, the rest of what the report wrote out of the form asked for, `(check, value)`
+    each, which fails nothing and goes on the ledger as a note; `not_written`, the owed entries this
+    read answered `not written, <why>` that its own `not written:` line does not carry, each copied
+    whole for the runner's note; and `anomalies`, the lines the runner appends as this read's
+    `anomaly` notes so the closing report names what the read left: a page the report says was not
+    read from its picture, in close_report's PICTURE_RE shape, where its `anomalies:` line does not
+    already carry it so; and a general note named nowhere after it was sent back
+    (`GENERAL_NOTE_NOT_REACHED`).
+
+    `owed` is the owed file read, or None with `owed_given` for `--owed none`. `spans` are a
+    manual part's dispatched spans. `sheet_type` is what `scan_sheet_type` found for a sheet
+    reader's unit, its type and why it is not held; None where no run folder was given. `notes`
+    are the general notes the notes script prints for a standard lines unit or a manual part, and
+    `notes_said` each one's sheet, page and standard; None where no run folder was given or it
+    cannot tell. `sheet` is a sheet reader's sheet number and page (`sheet_page_of`). `run_folder`
+    and `unit`, given together, hold a package review to its role, its allowance, its search list
+    and what it left, as `review_mismatches` says.
+
+    A package review keeps every check it had: on a review every finding is strict.
 
     A report that is not whole as written is held as `loose_text` gives it where that reads whole,
-    as `chosen_text` says, and every other reading of the report takes the same text: a report
-    whole as written is held exactly as before.
+    as `chosen_text` says, and every other reading of the report takes the same text.
     """
     chosen = chosen_text(text, (kind,))
     held_to = owed
     if kind == "review" and run_folder is not None and unit is not None and is_second_review(unit):
         held_to = with_handoff_owed(owed, handoff(run_folder, unit))
-    broken, mismatches = _problems(chosen, kind, held_to, owed_given or held_to is not None, spans, sheet_type, notes)
-    if not broken and kind == "review" and run_folder is not None and unit is not None:
-        mismatches.extend(review_mismatches(_sections(chosen, LABELS[kind]), run_folder, unit, owed))
-    return broken, mismatches
+    out = _findings(chosen, kind, held_to, owed_given or held_to is not None, spans, sheet_type, notes,
+                    notes_said, sheet)
+    if not out["broken"] and kind == "review" and run_folder is not None and unit is not None:
+        out["strict"].extend(review_mismatches(_sections(chosen, LABELS[kind]), run_folder, unit, owed))
+    return out
 
 
 def with_handoff_owed(owed: dict | None, state: dict) -> dict | None:
@@ -923,63 +1314,215 @@ def with_handoff_owed(owed: dict | None, state: dict) -> dict | None:
             "others": owed.get("others", []) + [o for o in handed["others"] if o not in owed.get("others", [])]}
 
 
-def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,
+# The labels a report may leave out and still be read, by kind, each a wording finding where it
+# is missing: a manual part's `carried:` line, which no script reads (the carry file is on disk).
+OPTIONAL_LABELS = {"manual": ("carried",)}
+
+# A range of rows on a list, as a reader writes one: `<prefix><a> to <prefix><b>`, `through` or
+# `thru` in place of `to`, the second subject written whole or as `-<b>` or `<b>` alone; or a long
+# dash, or a hyphen with a space on each side, between two subjects written whole, since a subject
+# holds hyphens of its own and a reader may write a row's name after a dash. The long dashes and
+# the ellipsis character are named by their code points.
+_RANGE_DASHES = "".join(chr(point) for point in (0x2013, 0x2014))
+_RANGE_MARKS = _RANGE_DASHES + chr(0x2026)
+_SUBJECT_RANGE_RE = re.compile(
+    r"(scope[A-Za-z]*:[^\s,;()]*?-)([0-9]+)"
+    r"(?: (?:to|through|thru) (?:\1|-)?|(?: - |\s*[" + _RANGE_DASHES + r"]\s*)\1)"
+    r"([0-9]+)(?![^\s,;()])"
+)
+# The most rows one range is read as.
+MAX_RANGE = 2000
+# Text on a list that reads as a range of rows the check did not expand: a subject, then `to`,
+# `through`, `thru`, a long dash or an ellipsis and a word carrying a number, or a hyphen with a
+# space on each side and a second subject. It is never read as its two ends.
+_RANGE_LEFT_RE = re.compile(
+    r"scope[A-Za-z]*:[^\s,;()]+(?:\s*(?:\bto\b|\bthrough\b|\bthru\b|[" + _RANGE_MARKS + r"]|\.\.\.)\s*"
+    r"|\s+-\s+(?=scope[A-Za-z]*:))[^\s,;()]*[0-9][^\s,;()]*",
+    re.IGNORECASE,
+)
+
+
+def subject_ranges(lines: list[str]) -> tuple[list[str], list[str]]:
+    """
+    The subjects a list names, each once in order, a range of rows (`_SUBJECT_RANGE_RE`) read as
+    every row in it, `none` (`_is_none`) naming none; and each range it does not read as rows, as
+    written with why: one written last row first, one of more than MAX_RANGE rows, and any other
+    text `_RANGE_LEFT_RE` finds, such as two ends of different numberings. The subjects leave out
+    each range not read, ends and all.
+    """
+    if _is_none(lines):
+        return [], []
+    out: list[str] = []
+    left: list[str] = []
+    for line in lines:
+        def expand(match: re.Match) -> str:
+            first, last = int(match.group(2)), int(match.group(3))
+            if last < first:
+                left.append(f"{match.group(0)}, written last row first")
+                return " "
+            if last - first > MAX_RANGE:
+                left.append(f"{match.group(0)}, more than {MAX_RANGE} rows")
+                return " "
+            return " ".join(f"{match.group(1)}{n}" for n in range(first, last + 1))
+        expanded = _SUBJECT_RANGE_RE.sub(expand, line)
+        for match in _RANGE_LEFT_RE.finditer(expanded):
+            left.append(f"{match.group(0)}, whose two ends are not rows of one numbering to count between")
+        expanded = _RANGE_LEFT_RE.sub(" ", expanded)
+        out.extend(_distinct(_SUBJECT_RE, [expanded]))
+    return list(dict.fromkeys(out)), left
+
+
+def subjects_of(lines: list[str]) -> list[str]:
+    """The subjects a list names, as `subject_ranges` reads them, each range not read left out."""
+    return subject_ranges(lines)[0]
+
+
+_FIRST_NUMBER_RE = re.compile(r"[0-9]+")
+
+
+def sent_figures(found: dict[str, list[str]]) -> tuple[int, int] | None:
+    """
+    The `sent:` and `landed:` figures: the first whole number after each, whatever words follow
+    it, or None where either has none.
+    """
+    text = " ".join(found.get("sent", []))
+    before, at, after = text.partition("landed:")
+    sent = _FIRST_NUMBER_RE.search(before)
+    landed = _FIRST_NUMBER_RE.search(after.split("conflicts:")[0]) if at else None
+    if sent is None or landed is None:
+        return None
+    return int(sent.group(0)), int(landed.group(0))
+
+
+def _findings(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,
               sheet_type: tuple[str | None, str | None] | None,
-              notes: list[int] | None) -> tuple[list[str], list[str]]:
+              notes: list[int] | None, notes_said: dict[int, dict] | None = None,
+              sheet: tuple[str, int] | None = None) -> dict:
+    out: dict = {"broken": [], "strict": [], "wording": [], "not_written": [], "anomalies": []}
     labels = LABELS[kind]
     found = _sections(text, labels)
-    missing = [label for label in labels if label not in found
-               and not (kind == "review" and label in REVIEW_LATER_LABELS)]
+    optional = OPTIONAL_LABELS.get(kind, ()) + (REVIEW_LATER_LABELS if kind == "review" else ())
+    missing = [label for label in labels if label not in found and label not in optional]
     if missing:
         # A few labels and a count, so the runner's note on it stays one short clause.
         named = ", ".join(missing[:4]) + (f" and {len(missing) - 4} more" if len(missing) > 4 else "")
-        return [f"not whole: no {named}"], []
+        out["broken"] = [f"not whole: no {named}"]
+        return out
     created_line = _CREATED_LINE_RE.match("created: " + " ".join(found["created"][:1]))
     if created_line is None:
-        return ["not whole: the created line is not `created: <n>   updated: <n>   questions raised: <n>   questions replied: <n>`"], []
+        out["broken"] = ["not whole: the created line is not `created: <n>   updated: <n>   questions raised: <n>   questions replied: <n>`"]
+        return out
     counts = [_whole_number(value) for value in created_line.groups()]
     if None in counts:
-        return ["not whole: a count on the created line is not a whole number"], []
+        out["broken"] = ["not whole: a count on the created line is not a whole number"]
+        return out
     created, _updated, raised, replied = counts
+    if sent_figures(found) is None:
+        out["broken"] = ["not whole: the sent line carries no whole `sent:` and `landed:` numbers"]
+        return out
+    if kind in WINDOW_3_KINDS and re.search(r"\d+", " ".join(found["searches"][:1])) is None:
+        out["broken"] = ["not whole: the `searches:` line carries no whole number"]
+        return out
+
+    wording: list[tuple[str, str]] = out["wording"]
+    strict: list[str] = out["strict"]
+    for label in OPTIONAL_LABELS.get(kind, ()):
+        if label not in found:
+            wording.append((label, f"no `{label}:` line"))
     sent_line = _SENT_LINE_RE.match("sent: " + " ".join(found["sent"][:1]))
     if sent_line is None or None in (_whole_number(sent_line.group(1)), _whole_number(sent_line.group(2))):
-        return ["not whole: the sent line carries no whole `sent:` and `landed:` numbers"], []
-    if kind in WINDOW_3_KINDS and re.search(r"\d+", " ".join(found["searches"][:1])) is None:
-        return ["not whole: the `searches:` line carries no whole number"], []
+        sent, landed = sent_figures(found)
+        wording.append(("sent", f"{' '.join(found['sent'])[:120]}, read as sent {sent} landed {landed}"))
 
-    # A count every report shape makes equal to its list is held to it: each scope item created has
-    # one subject on `created subjects:`, and each Question raised one id on `questions raised
-    # ids:`. `questions replied:` counts replies while its list names the Questions replied to, so
-    # two replies to one Question count 2 and list 1: the count is held to at least one id where it
-    # is above 0, to `none` where it is 0, and never below the ids listed. `updated:` counts rows
-    # its list leaves off (a heading-only row, a retired row) and leaves off rows a list names (a
-    # citation the door answered duplicate), so it is compared with no list; the runner finds each
-    # subject and id a report names on the record.
-    mismatches: list[str] = []
-    created_subjects = [] if _is_none(found["created subjects"]) else _distinct(_SUBJECT_RE, found["created subjects"])
-    if len(created_subjects) != created:
-        mismatches.append(f"report created {created} and created subjects {len(created_subjects)}")
+    # A count every report shape makes equal to its list is compared with it: each scope item
+    # created has one subject on `created subjects:`, a range of rows read as every row in it, and
+    # each Question raised one id on `questions raised ids:`. `questions replied:` counts replies
+    # while its list names the Questions replied to, so two replies to one Question count 2 and
+    # list 1: the count is held to at least one id where it is above 0, and to the ids listed.
+    # `updated:` counts rows its list leaves off (a heading-only row, a retired row) and leaves off
+    # rows a list names (a citation the door answered duplicate), so it is compared with no list.
+    #
+    # The runner checks on the record each subject and id a report names, and holds the `created:`
+    # figure to the rows the record gained, so a created figure that disagrees with its list is a
+    # wording finding. A range of rows the check cannot read as rows fails the read: the runner
+    # would check its two ends alone. A Question or reply figure above what the ids name fails the
+    # read, since the runner checks only the ids named; ids beyond the figure are each checked, so
+    # that is a wording finding that names them.
+    count_findings: list[tuple[str, str]] = []
+    created_subjects, ranges_left = subject_ranges(found["created subjects"])
+    strict.extend(f"created subjects {left[:160]}, so its rows are not read" for left in ranges_left)
+    if len(created_subjects) != created and not ranges_left:
+        count_findings.append(("report", f"created {created} and created subjects {len(created_subjects)}"))
     raised_ids = [] if _is_none(found["questions raised ids"]) else _distinct(_QUESTION_RE, found["questions raised ids"])
-    if len(raised_ids) != raised:
-        mismatches.append(f"report questions raised {raised} and questions raised ids {len(raised_ids)}")
+    if raised > len(raised_ids):
+        strict.append(f"report questions raised {raised} and questions raised ids {len(raised_ids)}: "
+                      f"the ids name fewer Questions than the figure claims")
+    elif raised < len(raised_ids):
+        count_findings.append(("report", f"questions raised {raised} and questions raised ids {len(raised_ids)}, "
+                                         f"naming {', '.join(raised_ids)[:120]}"))
     replied_ids = [] if _is_none(found["questions replied ids"]) else _distinct(_REPLY_RE, found["questions replied ids"])
-    if (replied == 0) != (not replied_ids) or replied < len(replied_ids):
-        mismatches.append(f"report questions replied {replied} and questions replied ids {len(replied_ids)}")
+    if replied > 0 and not replied_ids:
+        strict.append(f"report questions replied {replied} and questions replied ids 0: no id names a reply the figure claims")
+    elif replied < len(replied_ids):
+        count_findings.append(("report", f"questions replied {replied} and questions replied ids {len(replied_ids)}, "
+                                         f"naming {', '.join(replied_ids)[:120]}"))
+    wording.extend(count_findings)
 
     if kind == "vocabulary":
-        _, unshaped, repeated = code_list_entries(found["code lists"])
-        mismatches.extend(f"code lists {entry}" for entry in unshaped)
-        mismatches.extend(f"code lists {kind} named on more than one entry" for kind in repeated)
+        code_strict, code_wording = code_list_findings(found["code lists"])
+        strict.extend(code_strict)
+        wording.extend(code_wording)
 
     if kind in SHEET_KIND_WINDOWS:
-        mismatches.extend(scan_mismatches(found, sheet_type))
+        scan_strict, scan_wording = scan_findings(found, sheet_type)
+        strict.extend(scan_strict)
+        wording.extend(scan_wording)
+        if sheet_type is None or sheet_type[1] != REPEATED_NOT_HELD:
+            out["anomalies"].extend(picture_anomalies(found, sheet))
 
     if owed is not None or owed_given:
-        mismatches.extend(_owed_mismatches(found, kind, owed, created_subjects))
+        owed_strict, owed_wording, not_written = _owed_findings(found, kind, owed, created_subjects)
+        strict.extend(owed_strict)
+        wording.extend(owed_wording)
+        out["not_written"] = not_written
     if spans is not None and kind == "manual":
-        mismatches.extend(span_mismatches(found, spans))
-    mismatches.extend(general_note_mismatches(found, kind, notes))
-    return [], mismatches
+        span_strict, span_wording = span_findings(found, spans)
+        strict.extend(span_strict)
+        wording.extend(span_wording)
+    note_strict, note_wording, not_reached = general_note_findings(found, kind, notes, owed, notes_said)
+    strict.extend(note_strict)
+    wording.extend(note_wording)
+    out["anomalies"].extend(not_reached)
+
+    if kind == "review":
+        # A package review keeps every check it had: what is wording on another kind fails its read.
+        strict[:0] = [f"{check} {value}" for check, value in wording]
+        wording.clear()
+    return out
+
+
+def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,
+              sheet_type: tuple[str | None, str | None] | None,
+              notes: list[int] | None) -> tuple[list[str], list[str]]:
+    found = _findings(text, kind, owed, owed_given, spans, sheet_type, notes)
+    return found["broken"], found["strict"]
+
+
+def wording_line(check: str, value: str) -> str:
+    """
+    A wording finding as the check prints it, ready for the runner's note: `wording <check>: <value>`.
+    A value copied from an owed entry can end `, read <k>`, the ending every later step counts as a
+    failed check: it is written `of read <k>` instead, so the note never ends in a read number.
+    """
+    import ledger as ledger_script
+
+    line = " ".join(ledger_script.one_line(f"wording {check}: {value}").split())[:180].rstrip(" ,")
+    return re.sub(r", read ([1-9][0-9]*)$", r" of read \1", line)
+
+
+# The text sources a `text read:` line names, longest first so `textLayerAndOcr` is not read as
+# `textLayer`.
+_TEXT_SOURCE_RE = re.compile(r"\b(textlayerandocr|textlayer|ocr|none|repeated lines)\b", re.IGNORECASE)
 
 
 def text_read_of(found: dict[str, list[str]]) -> str:
@@ -988,32 +1531,190 @@ def text_read_of(found: dict[str, list[str]]) -> str:
     return value.strip().strip("`\"'").strip()
 
 
-def scan_mismatches(found: dict[str, list[str]], sheet_type: tuple[str | None, str | None] | None) -> list[str]:
+# Where on a `text read:` line a source word stands after words that say it was not there (`no
+# textLayer available`): that word is not the source.
+_SOURCE_NEGATED_RE = re.compile(r"\b(?:no|not|never|without|none|lacks?|lacking|missing)\s+(?:\w+\s+)?$", re.IGNORECASE)
+
+
+def text_source_of(whole: str) -> re.Match | None:
     """
-    A sheet reader's `text read:` line held to its shape, and where the unit's sheet is of a type
-    PICTURE_SHEET_TYPES names and its text was not its own text layer, its report held to naming
-    the page read from the picture or not read from the picture. `sheet_type` is None where no
-    run folder was given, and otherwise the type and why it is not held.
+    The first source word on a `text read:` value (`_TEXT_SOURCE_RE`) that no word before it says
+    was not there, as `_SOURCE_NEGATED_RE` reads it; None where the line names none so.
+    """
+    for named in _TEXT_SOURCE_RE.finditer(whole):
+        if named.group(1).lower() != "none" and _SOURCE_NEGATED_RE.search(whole[: named.start()]):
+            continue
+        return named
+    return None
+
+
+# The words of the check's own failure, which a later read copies onto its `owed:` line, and which
+# say nothing of that read's page.
+_PICTURE_FAILED = "neither read from the picture nor not read from the picture"
+# A sheet reader is told to name a page `read from the picture` where it read the page from a
+# render. That statement is the picture read: a render named without it is none, so whether a
+# render failed, came back blank or was never looked at needs no reading of the words around it.
+# The words of its own clause can take the statement back: a word that denies before it (`not read
+# from the picture`, `failed to read from the picture`), read back to the last `and` or `so`,
+# since what comes before those speaks of something else (`no text layer so read from the
+# picture`); or a denial right after it (`read from the picture was not possible`), unless the
+# words after it open a reason or a place (`read from the picture since the text failed`). The
+# check and the closing report both judge the statement here, so they take the same words the
+# same way.
+_PICTURE_STATEMENT_RE = re.compile(r"\bread from (?:the|its) picture\b", re.IGNORECASE)
+_CLAUSE_START_RE = re.compile(r"\b(?:and|so|then|instead|therefore)\b", re.IGNORECASE)
+_DENIED_BEFORE_RE = re.compile(
+    r"\b(?:not|never|cannot|unable|none|nothing|neither|nor|without|fail\w*)\b|n't\b", re.IGNORECASE)
+_DENIED_AFTER_RE = re.compile(
+    r"^\s*(?!(?:since|because|as|after|when|where|while|to|for|with|at|on|in|of)\b)"
+    r"(?:\w+\s+){0,2}(?:not|never|impossible|unsuccessful|fail\w*|\w+n't)\b",
+    re.IGNORECASE,
+)
+_PIECE_SPLIT_RE = re.compile(r"[;,()\n]|\.(?![0-9])|\bbut\b|\bthough\b", re.IGNORECASE)
+
+
+def picture_statements_in(text: str) -> tuple[bool, bool]:
+    """
+    What a line says of its page's picture: whether a statement on it stands (`read from the
+    picture`, `read from its picture`, in any capitals, its own clause not taking it back), and
+    whether one is taken back (`not read from the picture`, `could not be read from its picture`,
+    `read from the picture failed`).
+    """
+    read = unread = False
+    for piece in _PIECE_SPLIT_RE.split(text):
+        for said in _PICTURE_STATEMENT_RE.finditer(piece):
+            clause = _CLAUSE_START_RE.split(piece[:said.start()])[-1]
+            if _DENIED_BEFORE_RE.search(clause) or _DENIED_AFTER_RE.match(piece[said.end():]):
+                unread = True
+            else:
+                read = True
+    return read, unread
+
+
+def picture_statements(found: dict[str, list[str]]) -> tuple[bool, list[str]]:
+    """
+    What a report says of its picture, on any line but `owed:` (where a read answers an earlier
+    read's failed check in that check's words, which are read past wherever they are copied):
+    whether any line says the page was read from the picture, and each line that says, in words
+    that take the statement back, that it was not (`not read from the picture`, `could not be read
+    from the picture`, `never read from its picture`), as `picture_statements_in` reads them.
+    """
+    read = False
+    unread: list[str] = []
+    for label, lines in found.items():
+        if label == "owed":
+            continue
+        for line in lines:
+            text = line.replace(_PICTURE_FAILED, "")
+            said_read, said_unread = picture_statements_in(text)
+            read = read or said_read
+            if said_unread and text not in unread:
+                unread.append(text)
+    return read, unread
+
+
+def picture_said(found: dict[str, list[str]]) -> bool:
+    """Whether a report says on any line that its page was read, or was not read, from the picture."""
+    read, unread = picture_statements(found)
+    return read or bool(unread)
+
+
+# A page or part of one not read from the picture, as a reader writes it on `pages unread:` and,
+# ending `, run only`, on `anomalies:`; close_report.py reads the second as its PICTURE_RE.
+_PICTURE_LINE_RE = re.compile(r"^(\S+) p([1-9][0-9]*) not read from the picture: (.+?)(?:, run only)?$")
+
+
+def picture_anomalies(found: dict[str, list[str]], sheet: tuple[str, int] | None) -> list[str]:
+    """
+    The lines the runner appends as `anomaly` notes so the closing report lists and counts the page
+    as not read from its picture, where the report says so in any words and its `anomalies:` line
+    does not already carry it in close_report's PICTURE_RE shape (`<sheet> p<n> not read from the
+    picture: <what>, run only`). A statement already in that shape on another line is copied with
+    `, run only`; any other is written for `sheet`, the unit's sheet number and page, with the
+    reader's own words as what was left. Without `sheet`, a statement in other words names its page
+    off its own line where it opens `<sheet> p<n>`, and is otherwise left out.
+    """
+    _read, unread = picture_statements(found)
+    if not unread:
+        return []
+
+    def bare(line: str) -> str:
+        line = " ".join(_LIST_MARKER_RE.sub("", line.strip(), count=1).split()).rstrip(" ,.;")
+        return line.removesuffix(", run only").rstrip(" ,.;")
+
+    # The pages the `anomalies:` line already names in PICTURE_RE's shape, `, run only` and all, by
+    # sheet and page: the closing report reads those as written.
+    named = {(m.group(1), m.group(2)) for line in _report_items(found.get("anomalies", []))
+             if (flat := " ".join(_LIST_MARKER_RE.sub("", line.strip(), count=1).split()).rstrip(" .;")).endswith(", run only")
+             and (m := _PICTURE_LINE_RE.match(flat))}
+    out: list[str] = []
+    for line in unread:
+        flat = bare(line)
+        shaped = _PICTURE_LINE_RE.match(flat)
+        if shaped:
+            where = (shaped.group(1), shaped.group(2))
+            words = shaped.group(3)
+        else:
+            if named:
+                continue
+            if sheet is not None:
+                where = ("-".join(sheet[0].split()), str(sheet[1]))
+            else:
+                opening = re.match(r"^(\S+) p([1-9][0-9]*)\b", flat)
+                if opening is None:
+                    continue
+                where = (opening.group(1), opening.group(2))
+            words = re.sub(rf"^{re.escape(where[0])} p{where[1]}\b[\s:,;.-]*", "", flat)
+        if where in named:
+            continue
+        named.add(where)
+        out.append(f"{where[0]} p{where[1]} not read from the picture: {words[:160].rstrip(' ,.;')}, run only")
+    return out
+
+
+def scan_findings(found: dict[str, list[str]],
+                  sheet_type: tuple[str | None, str | None] | None) -> tuple[list[str], list[tuple[str, str]]]:
+    """
+    A sheet reader's `text read:` line and its picture statement. The source is the first of
+    `textLayer`, `ocr`, `textLayerAndOcr`, `none` or `repeated lines` the line names with no word
+    before it saying it was not there (`text_source_of`: `no textLayer available` names no
+    source); any other words on it, a source it does not name, and `repeated lines` on a sheet with
+    a type, are wording findings named `scan`. Where the unit's sheet is of a type
+    PICTURE_SHEET_TYPES names and its text was not its own text layer, the report says on any line,
+    `anomalies:` and `text read:` among them, that the page was read from the picture or, in any
+    words that negate the read, not read from it (`picture_statements`): a report that says neither
+    anywhere fails its read, a mismatch named `scan`. A page said not to be read from its picture
+    is handed to the closing report by `picture_anomalies`. `sheet_type` is None where no run
+    folder was given, and otherwise the type and why it is not held.
     """
     said = text_read_of(found)
-    source = said.lower()
-    repeated_unit = sheet_type is not None and sheet_type[1] == REPEATED_NOT_HELD
+    whole = " ".join(found.get("text read") or []).strip()
+    named = text_source_of(whole)
+    source = named.group(1).lower() if named else None
+    wording: list[tuple[str, str]] = []
+    if source is None:
+        wording.append(("scan", f"text read {whole[:100] or 'empty'}, which names none of textLayer, ocr, "
+                                f"textLayerAndOcr, none or repeated lines"))
+    elif said.lower() != source:
+        wording.append(("scan", f"text read {whole[:100]}, read as {named.group(1)}"))
     if source == REPEATED_TEXT_READ:
-        # Only a repeated lines unit reads no one page of its own; it is refused only where the
-        # run folder shows the unit to be a sheet with a type, never where the lookup failed.
-        if sheet_type is not None and sheet_type[0] is not None and not repeated_unit:
-            return ["scan text read repeated lines on a sheet, which is no file's repeated lines"]
-        return []
-    if source not in TEXT_SOURCES:
-        return [f"scan text read {said or 'empty'}, which is none of textLayer, ocr, textLayerAndOcr, none or repeated lines"]
+        # Only a repeated lines unit reads no one page of its own. A sheet that says it read repeated
+        # lines is held to its picture as any sheet whose text was not its own text layer.
+        repeated_unit = sheet_type is not None and sheet_type[1] == REPEATED_NOT_HELD
+        if sheet_type is None or sheet_type[0] is None or repeated_unit:
+            return [], wording
+        wording.append(("scan", "text read repeated lines on a sheet, which is no file's repeated lines"))
     if sheet_type is None or sheet_type[0] not in PICTURE_SHEET_TYPES or source == "textlayer":
-        return []
-    read = " ".join(found.get("pages read") or [])
-    unread = " ".join(found.get("pages unread") or [])
-    if _PICTURE_READ_RE.search(read) or _PICTURE_UNREAD in unread:
-        return []
+        return [], wording
+    if picture_said(found):
+        return [], wording
     return [f"scan text read {said} on a {sheet_type[0]} sheet, and the report names the page neither "
-            f"read from the picture nor not read from the picture"]
+            f"read from the picture nor not read from the picture"], wording
+
+
+def scan_mismatches(found: dict[str, list[str]], sheet_type: tuple[str | None, str | None] | None) -> list[str]:
+    """The strict half of `scan_findings`: what fails a sheet reader's read on its picture."""
+    return scan_findings(found, sheet_type)[0]
 
 
 def scan_sheet_type(run_folder: Path, kind: str, unit: str) -> tuple[str | None, str | None]:
@@ -1028,18 +1729,50 @@ def scan_sheet_type(run_folder: Path, kind: str, unit: str) -> tuple[str | None,
         return None, str(e)
 
 
-def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, created_subjects: list[str]) -> list[str]:
+def _owed_findings(found: dict[str, list[str]], kind: str, owed: dict | None,
+                   created_subjects: list[str]) -> tuple[list[str], list[tuple[str, str]], list[str]]:
+    """
+    The `owed:` line held to the owed file. An answer is the only place a read says what became of
+    a write an earlier read owed, and the runner checks on the record only what the report's own
+    lists name, so every answer that could settle an entry without a write the lists name fails the
+    read. Strict, each a mismatch named `owed`: an entry the file requires (`required`) that no
+    `owed:` line names; an answer with no outcome the entry takes; `written <row>` naming another
+    row than the failed check names, a row this report's list for that write does not name, a
+    field update without its predicate, or a Question link without its Question; on an ordinary
+    entry, `written <row>` naming neither a row this read created nor one it wrote a field on;
+    `read, nothing to write` on a window 3 unit; and two answers to one entry that differ. Wording,
+    each `(check, value)`: a line that answers nothing on the file, an `owed:` line where the read
+    was handed no owed file, and the same answer given twice. The third list: each entry this read
+    answered `not written, <why>` that a window 3 report's own `not written:` line does not carry,
+    copied whole, which the runner notes as this read's own `not written:` entry. On a package
+    review every one of these fails its read, as before.
+    """
+    strict: list[str] = []
+    wording: list[tuple[str, str]] = []
+    repairs: list[str] = []
+    review = kind == "review"
+
+    def finding(value: str) -> None:
+        if review:
+            strict.append(f"owed {value}")
+        else:
+            wording.append(("owed", value))
+
+    def fails(value: str) -> None:
+        strict.append(f"owed {value}")
+
     # A list marker before an entry is read past, as on `field updates:`, and each line is read as
     # the ledger holds it, a control character a space, as the owed file was written off it.
     lines = [] if _is_none(found["owed"]) else [_flat(_LIST_MARKER_RE.sub("", line, count=1)) for line in found["owed"]]
     if owed is None:
-        return [] if not lines else [f"owed {lines[0][:120]}, and this read was handed nothing owed"]
+        if lines:
+            finding(f"{lines[0][:120]}, and this read was handed nothing owed")
+        return strict, wording, repairs
     held = set(owed["held"])
     own = [subject for subject in created_subjects if subject not in held]
     field_subjects = listed_rows(found, "field updates")
     not_written = _flat(" ".join(found.get("not written", [])))
-    out: list[str] = []
-    named: set[int] = set()
+    answers: dict[int, str] = {}
     for line in lines:
         at = next(
             (i for i, entry in enumerate(owed["entries"])
@@ -1048,7 +1781,7 @@ def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, 
         if at is None:
             if any(line == other or line.startswith(f"{other} |") for other in owed.get("others", [])):
                 continue
-            out.append(f"owed {line[:120]}, which the Owed file does not name")
+            finding(f"{line[:120]}, which answers no entry of the Owed file")
             continue
         if not owed["entries"][at]["required"]:
             # A failed check that held no claimed write: put right in this read, and the runner's
@@ -1057,10 +1790,13 @@ def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, 
         claim = owed["entries"][at]["claim"]
         entry = owed["entries"][at]["line"]
         answer = line[len(entry):].strip().removeprefix("|").strip()
-        if at in named:
-            out.append(f"owed {entry[:120]}, named twice")
+        if at in answers:
+            if " ".join(answer.split()) == " ".join(answers[at].split()):
+                finding(f"{entry[:120]}, given the same answer twice")
+            else:
+                fails(f"{entry[:120]}, given two answers that differ")
             continue
-        named.add(at)
+        answers[at] = answer
         if claim is not None:
             # A write an earlier read claimed and its check did not find: written now, the row named
             # on this read's own list for that write, which the runner's check holds to the record
@@ -1069,44 +1805,54 @@ def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, 
             outcome = _CLAIM_OUTCOME_RE.match(answer)
             label = CLAIM_LISTS[owed["entries"][at]["check"]]
             if outcome is None:
-                out.append(f"owed {entry[:120]}, with no outcome of written or not needed")
+                fails(f"{entry[:120]}, answered with neither `written <row>` nor `not needed, <why>`")
             elif outcome.group(1) is not None:
                 subject = outcome.group(1).rstrip(".,")
                 predicate = owed["entries"][at].get("predicate")
                 question = owed["entries"][at].get("question")
                 if subject not in claim:
-                    out.append(f"owed {entry[:120]}, written {subject}, which is not the row the failed check names")
+                    fails(f"{entry[:120]}, written {subject}, which is not the row the failed check names")
                 elif subject not in listed_rows(found, label):
-                    out.append(f"owed {entry[:120]}, written {subject}, which this report's `{label}:` line does not name")
+                    fails(f"{entry[:120]}, written {subject}, which this report's `{label}:` line does not name")
                 elif predicate and predicate not in field_predicates(found, subject):
-                    out.append(
-                        f"owed {entry[:120]}, written {subject}, which no line of this report's "
+                    fails(
+                        f"{entry[:120]}, written {subject}, which no line of this report's "
                         f"`field updates:` names with the predicate {predicate}"
                     )
                 elif question and subject not in linked_rows(found, question):
-                    out.append(
-                        f"owed {entry[:120]}, written {subject}, which this report's `questions linked:` "
+                    fails(
+                        f"{entry[:120]}, written {subject}, which this report's `questions linked:` "
                         f"line for {question} does not name"
                     )
             continue
         outcome = _OUTCOME_RE.match(answer)
         if outcome is None:
-            out.append(f"owed {entry[:120]}, with no outcome of written, read or not written")
+            fails(f"{entry[:120]}, answered with none of `written <row>`, `read, nothing to write` "
+                  f"or `not written, <why>`")
         elif outcome.group(1) is not None:
             subject = outcome.group(1).rstrip(".,")
             if subject not in own and subject not in field_subjects:
-                out.append(f"owed {entry[:120]}, written {subject}, which is no row this read created or wrote a field on")
+                fails(f"{entry[:120]}, written {subject}, which this read neither created nor named on "
+                      f"`field updates:`")
         elif outcome.group(0).startswith("read, nothing"):
             if kind in WINDOW_3_KINDS:
-                out.append(f"owed {entry[:120]}, read with nothing to write, which only a sheet's unread part may say")
+                fails(f"{entry[:120]}, read with nothing to write, which only a sheet's unread part may say")
         else:
             body = _OWED_ENTRY_RE.match(entry).group(2)
             if kind in WINDOW_3_KINDS and body not in not_written:
-                out.append(f"owed {entry[:120]}, not written and not on this report's `not written:` line")
+                if review:
+                    strict.append(f"owed {entry[:120]}, not written and not on this report's `not written:` line")
+                elif body not in repairs:
+                    repairs.append(body)
     for i, entry in enumerate(owed["entries"]):
-        if entry["required"] and i not in named:
-            out.append(f"owed {entry['line'][:120]}, not named on the `owed:` line")
-    return out
+        if entry["required"] and i not in answers:
+            strict.append(f"owed {entry['line'][:120]}, not named on the `owed:` line")
+    return strict, wording, repairs
+
+
+def _owed_mismatches(found: dict[str, list[str]], kind: str, owed: dict | None, created_subjects: list[str]) -> list[str]:
+    """The strict half of `_owed_findings`: what fails a read on its `owed:` line."""
+    return _owed_findings(found, kind, owed, created_subjects)[0]
 
 
 def report_text(data: bytes) -> str | None:
@@ -1225,16 +1971,30 @@ def owed_lines(history: dict, unit: str, read: int, held: list[str]) -> list[str
     return out
 
 
-def write_owed(run_folder: Path, window: str, unit: str, read: int, held_text: str) -> Path:
+def owed_read_is_first(run_folder: Path, window: str, unit: str, read: int) -> bool:
+    """
+    Whether `read` is the unit's first read, which is handed `Owed: none` and owes nothing; a read
+    that is neither the first nor the unit's next read is refused. Checked off the ledger alone,
+    before anything is read on stdin.
+    """
     if window not in ("1", "2", "3"):
         raise ReportError(f"window {window!r}: owed work is handed on in windows 1, 2 and 3")
-    ledger = run_folder / "ledger.md"
-    history = unit_history(ledger, window, unit)
+    history = unit_history(run_folder / "ledger.md", window, unit)
+    if read == 1 and history["dispatches"] <= 1:
+        return True
     if read < 2 or read - 1 > history["dispatches"] or read < history["dispatches"]:
         raise ReportError(
             f"unit {unit} carries {history['dispatches']} dispatch lines in window {window}, so read "
             f"{read} is not its next read; a first read is handed `Owed: none`"
         )
+    return False
+
+
+def write_owed(run_folder: Path, window: str, unit: str, read: int, held_text: str) -> Path:
+    if owed_read_is_first(run_folder, window, unit, read):
+        raise ReportError(f"read {read} is unit {unit}'s first read, which is handed `Owed: none`")
+    ledger = run_folder / "ledger.md"
+    history = unit_history(ledger, window, unit)
     held = [line.strip() for line in held_text.splitlines() if line.strip() and line.strip() != "none"]
     path = run_folder / OWED_FOLDER / f"{unit}.read-{read}.md"
     _publish(path, "".join(f"{line}\n" for line in owed_lines(history, unit, read, held)).encode("utf-8"))
@@ -1260,9 +2020,12 @@ def _publish(path: Path, data: bytes) -> None:
 
 
 def _trade_lines(unit: str, text: str) -> list[str]:
-    """A unit's set of trades lines off stdin, each in one of the file's two shapes, or none."""
+    """
+    A unit's set of trades lines off stdin, each in one of the file's two shapes, or none: `none`
+    alone, or `<unit id> none`.
+    """
     lines = [" ".join(raw.split()) for raw in text.splitlines() if raw.strip()]
-    if lines == ["none"]:
+    if lines in (["none"], [f"{unit} none"]):
         return []
     if not lines:
         raise ReportError("no line on stdin; give the unit's trade and touched lines, or none")
@@ -1486,6 +2249,14 @@ def confirmed_name(unit: str, read: int) -> str:
     return f"{unit}.read-{read}.md"
 
 
+def check_confirmed_read(window: str, read: int) -> None:
+    """The window and read a confirmed file is written for, checked before anything is read on stdin."""
+    if window not in ("1", "2", "3"):
+        raise ReportError(f"window {window!r}: a check's lists are kept in windows 1, 2 and 3")
+    if read < 1:
+        raise ReportError(f"read {read} is no read; reads count from 1")
+
+
 def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: str) -> Path:
     """
     The lists a runner's check confirmed for one read verified off the reader's returned message,
@@ -1495,10 +2266,7 @@ def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: s
     runner merges the lists, and writes the unit's whole trades set, `touched` lines included,
     where no whole report of the read is on file.
     """
-    if window not in ("1", "2", "3"):
-        raise ReportError(f"window {window!r}: a check's lists are kept in windows 1, 2 and 3")
-    if read < 1:
-        raise ReportError(f"read {read} is no read; reads count from 1")
+    check_confirmed_read(window, read)
     found = sections(text, CONFIRMED_LABELS)
     missing = [label for label in CONFIRMED_LABELS if label not in found and label not in CONFIRMED_OPTIONAL]
     if missing:
@@ -1537,7 +2305,9 @@ def write_confirmed(run_folder: Path, window: str, unit: str, read: int, text: s
 # restore
 # --------------------------------------------------------------------------- #
 
-_PLAN_UNIT_RE = re.compile(r"^[1-9][0-9]*\. (\S+): (.+?), trade (.+?), (?:reads (.+?), )?package (\S+)(.*)$")
+# The package id runs up to the comma after it, so a manual part's and a standard lines unit's line,
+# `package <id>, manual part after ...`, is read as its own kind.
+_PLAN_UNIT_RE = re.compile(r"^[1-9][0-9]*\. (\S+): (.+?), trade (.+?), (?:reads (.+?), )?package ([^\s,]+)(.*)$")
 _PART_RE = re.compile(r"^, manual part after (\S+), reads (.+?)(?: verified| skipped)?$")
 _STANDARD_RE = re.compile(r"^, standard lines after (\S+)(?: verified| skipped)?$")
 
@@ -2148,14 +2918,39 @@ def sheet_type_of(run_folder: Path, unit: str, window: str = "1") -> tuple[str |
     return sheet_type.strip(), None
 
 
-def codes_mismatches(run_folder: Path, unit: str, text: str) -> tuple[list[str], str | None]:
+def record_subjects(lines: list[str]) -> list[str]:
+    """
+    The subjects of a `verify_unit` row as a runner copies them, one per line or several on a line
+    between commas or before each `<kind>:`: a code holding a space, `kind:ALT SW`, is one code, as
+    the page prints it.
+    """
+    out: list[str] = []
+    for line in lines:
+        for part in _LIST_MARKER_RE.sub("", line.strip(), count=1).split(","):
+            for subject in _SUBJECT_START_RE.split(part.strip()):
+                subject = " ".join(subject.split()).strip("\"'[]")
+                if subject:
+                    out.append(subject)
+    return out
+
+
+# Where a line carries several subjects with spaces between them, each after the first opens with
+# its kind and a colon; a space with no `<kind>:` after it is part of a code.
+_SUBJECT_START_RE = re.compile(r"\s+(?=[\"']?[A-Za-z][A-Za-z0-9]*:\S)")
+
+
+def codes_findings(run_folder: Path, unit: str, text: str) -> tuple[list[str], str | None, list[tuple[str, str]]]:
     """
     What the record holds short of a window 1 unit's `code lists:` line: one
     `codes <kind> printed <n> on the record <c>` per kind whose codes citing the sheet come to fewer
     than it printed less those already recorded on another sheet and those not readable, and
     `codes none on the record on a <type> sheet` for a schedule or legend no code cites where no
     entry accounts for that: none reads `none printed`, and none is a kind whose printed codes are
-    all already recorded or not readable. Also why the codes are not held, where they are not.
+    all already recorded or not readable. An entry no kind and printed count can be read from, and
+    a kind named on two entries that differ, leave those codes uncounted: each is a mismatch too,
+    `codes <entry or kind>, ...`, as the report check's `code lists` mismatch says. Also why the
+    codes are not held, where they are not, and the wording findings of the line: words set aside
+    in parentheses, and the same entry given twice.
     """
     lines = [raw.strip() for raw in text.splitlines()]
     at = next((i for i, line in enumerate(lines) if line == "subjects:" or line.startswith("subjects: ")), None)
@@ -2164,25 +2959,20 @@ def codes_mismatches(run_folder: Path, unit: str, text: str) -> tuple[list[str],
     found = sections("\n".join(lines[:at]), ("code lists",))
     if "code lists" not in found:
         raise ReportError("stdin carries no `code lists:` line before its `subjects:` line")
-    entries, unshaped, repeated = code_list_entries(found["code lists"])
-    if unshaped:
-        raise ReportError(f"the `code lists:` entry {unshaped[0]!r} is in none of the report's shapes")
-    if repeated:
-        raise ReportError(f"the `code lists:` line names {repeated[0]} on more than one entry, and a kind takes one")
+    entries, _unshaped, repeated = code_list_entries(found["code lists"])
+    uncounted, wording = code_list_findings(found["code lists"])
     sheet_type, not_held = sheet_type_of(run_folder, unit)
     if not_held:
-        return [], not_held
+        return [], not_held, wording
     if lines[at][len("subjects:"):].strip().lower() == "truncated":
-        return [], "the sheet's row of subjects was cut"
+        return [], "the sheet's row of subjects was cut", wording
     on_record: dict[str, set[str]] = {}
-    for line in lines[at + 1:]:
-        for subject in re.split(r"[\s,]+", _LIST_MARKER_RE.sub("", line)):
-            subject = subject.strip('"')
-            kind, colon, code = subject.partition(":")
-            if not colon or not code or kind in NOT_CODE_KINDS:
-                continue
-            on_record.setdefault(kind, set()).add(subject)
-    mismatches = []
+    for subject in record_subjects(lines[at + 1:]):
+        kind, colon, code = subject.partition(":")
+        if not colon or not code or kind in NOT_CODE_KINDS:
+            continue
+        on_record.setdefault(kind, set()).add(subject)
+    mismatches = [f"codes {line.removeprefix('code lists ')}" for line in uncounted]
     accounted = False
     for entry in entries:
         if "kind" not in entry:
@@ -2196,7 +2986,31 @@ def codes_mismatches(run_folder: Path, unit: str, text: str) -> tuple[list[str],
             mismatches.append(f"codes {entry['kind']} printed {entry['printed']} on the record {count}")
     if sheet_type in CODE_SHEET_TYPES and not on_record and not accounted:
         mismatches.append(f"codes none on the record on a {sheet_type} sheet")
-    return mismatches, None
+    return mismatches, None, wording
+
+
+def codes_mismatches(run_folder: Path, unit: str, text: str) -> tuple[list[str], str | None]:
+    """`codes_findings` less its wording findings."""
+    mismatches, not_held, _wording = codes_findings(run_folder, unit, text)
+    return mismatches, not_held
+
+
+def _stdin_bytes(what: str) -> bytes:
+    """The bytes piped in on stdin, or a refusal naming `what` was to come there (`_stdin.py`)."""
+    from _stdin import NothingPiped, piped
+
+    try:
+        return piped()
+    except NothingPiped:
+        raise ReportError(f"nothing came on stdin; give {what}, in a quoted heredoc") from None
+
+
+def _stdin_text(what: str) -> str:
+    """`_stdin_bytes` as text, held to UTF-8 as a report is (`report_text`)."""
+    text = report_text(_stdin_bytes(what))
+    if text is None:
+        raise ReportError("the lines on stdin are not UTF-8 text; nothing was written")
+    return text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2257,8 +3071,11 @@ def main(argv: list[str] | None = None) -> int:
             owed = None
             if args.owed is not None and args.owed != "none":
                 owed = read_owed_file(Path(args.owed))
+            spans = dispatched_spans(args.spans) if args.spans is not None else None
+            if (args.run_folder is None) != (args.unit is None):
+                raise ReportError("--run-folder and --unit go together")
             if args.report == "-":
-                data = sys.stdin.buffer.read()
+                data = _stdin_bytes("the reader's returned message")
             else:
                 path = Path(args.report)
                 if not path.is_file():
@@ -2273,27 +3090,33 @@ def main(argv: list[str] | None = None) -> int:
             if text is None:
                 print(NOT_UTF8)
                 return 2
-            spans = dispatched_spans(args.spans) if args.spans is not None else None
-            if (args.run_folder is None) != (args.unit is None):
-                raise ReportError("--run-folder and --unit go together")
             sheet_type = (scan_sheet_type(args.run_folder, args.kind, args.unit)
                           if args.run_folder is not None and args.kind in SHEET_KIND_WINDOWS else None)
-            notes = (printed_notes(args.run_folder, args.unit)
-                     if args.run_folder is not None and args.kind in ("standard", "manual") else None)
-            broken, mismatches = problems(text, args.kind, owed, owed_given=args.owed is not None, spans=spans,
-                                          sheet_type=sheet_type, notes=notes,
-                                          run_folder=args.run_folder, unit=args.unit)
-            if broken:
-                print(broken[0])
+            notes_said = (printed_notes_said(args.run_folder, args.unit)
+                          if args.run_folder is not None and args.kind in ("standard", "manual") else None)
+            notes = sorted(notes_said) if notes_said is not None else None
+            sheet = sheet_page_of(args.run_folder, args.kind, args.unit) if args.run_folder is not None else None
+            found = findings(text, args.kind, owed, owed_given=args.owed is not None, spans=spans,
+                             sheet_type=sheet_type, notes=notes, run_folder=args.run_folder, unit=args.unit,
+                             notes_said=notes_said, sheet=sheet)
+            if found["broken"]:
+                print(found["broken"][0])
                 return 2
-            if mismatches:
-                for line in mismatches:
-                    print(line)
-                return 3
-            print("report whole")
-            return 0
+            for line in found["strict"] or ["report whole"]:
+                print(line)
+            for check, value in found["wording"]:
+                print(wording_line(check, value))
+            for entry in found["not_written"]:
+                print(f"anomaly not written: {entry}")
+            for line in found["anomalies"]:
+                print(f"anomaly {line}")
+            return 3 if found["strict"] else 0
         if args.mode == "owed":
-            path = write_owed(args.run_folder, args.window, args.unit, args.read, sys.stdin.read())
+            if owed_read_is_first(args.run_folder, args.window, args.unit, args.read):
+                print("none")
+                return 0
+            held = _stdin_text("the subjects under the unit's prefix, one per line, or none")
+            path = write_owed(args.run_folder, args.window, args.unit, args.read, held)
             print(f"unit_report: wrote {path}")
             return 0
         if args.mode == "touched":
@@ -2310,27 +3133,26 @@ def main(argv: list[str] | None = None) -> int:
                 print(line, file=sys.stderr)
             return 0
         if args.mode == "codes":
-            stdin = report_text(sys.stdin.buffer.read())
-            if stdin is None:
-                raise ReportError("the lines on stdin are not UTF-8 text")
-            mismatches, not_held = codes_mismatches(args.run_folder, args.unit, stdin)
+            sheet_type_of(args.run_folder, args.unit)
+            stdin = _stdin_text("the code lists line, a subjects line and the subjects")
+            mismatches, not_held, wording = codes_findings(args.run_folder, args.unit, stdin)
             if not_held:
                 print(f"codes not held: {not_held}")
-                return 0
-            if mismatches:
-                for line in mismatches:
+            else:
+                for line in mismatches or ["codes whole"]:
                     print(line)
-                return 3
-            print("codes whole")
+            for check, value in wording:
+                print(wording_line(check, value))
+            return 3 if mismatches and not not_held else 0
+        if args.mode == "trades":
+            trades_read(args.run_folder, args.pass_id, args.unit)
+            stdin = _stdin_text("the unit's trade and touched lines, or none")
+            for line in write_trades(args.run_folder, args.pass_id, args.unit, stdin):
+                print(line)
             return 0
-        if args.mode in ("trades", "confirmed"):
-            stdin = report_text(sys.stdin.buffer.read())
-            if stdin is None:
-                raise ReportError("the lines on stdin are not UTF-8 text; nothing was written")
-            if args.mode == "trades":
-                for line in write_trades(args.run_folder, args.pass_id, args.unit, stdin):
-                    print(line)
-                return 0
+        if args.mode == "confirmed":
+            check_confirmed_read(args.window, args.read)
+            stdin = _stdin_text("the five lists")
             path = write_confirmed(args.run_folder, args.window, args.unit, args.read, stdin)
             print(f"unit_report: wrote {path}")
             return 0

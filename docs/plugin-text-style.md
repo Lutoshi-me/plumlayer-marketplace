@@ -865,7 +865,10 @@ invisible.
     sent as a file the shipped `definitions_file.py` writes and `upload_files.py` sends, and name
     each kind its lists print on `code lists:`, one entry per kind with each code counted once,
     and a code with nothing readable beside it named as not readable, never given a value; the
-    shipped `unit_report.py` holds that line to its shapes, and its `codes` command, which
+    shipped `unit_report.py` fails the read on an entry it cannot read a kind and a printed count
+    from, and on one kind given two entries that differ, since codes it cannot count are codes no
+    check holds to the record, and takes as a wording note only words in parentheses that hold
+    none of an entry's own figures and the same entry given twice; its `codes` command, which
     `agents/scope-round-runner.md` runs after the trades check, holds each kind to the codes citing
     the sheet less those already recorded on another sheet and those not readable, and a schedule
     or legend no code cites to `none printed` or a kind those two account for whole. A later run
@@ -963,8 +966,12 @@ invisible.
     confirmed file, and prints a standard lines unit its package's notes and a manual part the
     notes of its sections' divisions, Division 01 left out; the standard lines unit cites each
     note on the rows four gates find, and the manual part compares it with the section for its
-    work, an edition alone never a Question; and `unit_report.py check` holds each note printed
-    for a unit to one entry. A reader's entry out of shape fails no read, since a second read of
+    work, an edition alone never a Question; and `unit_report.py check` fails a read that names a
+    note printed for its unit in no entry of its shape, once: a note left out again after it was
+    sent back passes the read, and the check prints it for the runner's ledger, so the closing
+    report names the note and its sheet as a note not reached. A row or a Question an entry names
+    that the report's own lists leave out fails the read, since the runner checks on the record
+    only what those lists name. A sheet reader's entry out of shape fails no read, since a second read of
     a whole sheet over one line that writes nothing would lose every good note if it failed
     again; the entry alone reaches no row. What kept a note from a row is said once, by the
     closing report, in its first person and the estimator's words: a sheet whose reading was not
