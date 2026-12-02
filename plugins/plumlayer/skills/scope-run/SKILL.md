@@ -1952,7 +1952,12 @@ that was skipped has none, and a window 3 that planned no review has none:
    general requirements package's review alone in the first, then up to eight reviews a pass,
    every package of one catalog trade in the same pass, a trade of more than eight packages a pass
    of its own and one of more than ten refused. Every pass of stage B starts after every pass of
-   stage A, and every pass after the first after the first too. The manual plan is made once: from
+   stage A, and every pass after the first after the first too. Stage C is one second review per
+   package in passes `W3-R<n>`, each pass holding the second reviews of stage B's pass `W3-<n>` and
+   starting once that pass is finished: a review runs as many drawing searches and opens as many
+   drawing pages as its package's size allows, so it stays inside the memory a model is given, and
+   where it reaches that allowance it names what it left, which the package's second review takes;
+   a second review whose first review left nothing ends at once. The manual plan is made once: from
    the window's first `dispatch 3` line on, a replan adds, moves and divides no manual page, and
    lists what changed since under `Manual sections not read` with its reason, a section added to a
    package, a package deleted with pages still owed, a part read twice and not confirmed. Each
@@ -2537,9 +2542,12 @@ report: <run folder>/reports/<pass id>.md
 
 ```text
 unit: <unit id>   package: <package name>   trade: <catalog id>   window: 3
+role: <`first`, or `second, ` and the handoff script's mode: `none left`, `continue` or `whole`>
 harvested: rows <n>, definition codes <n>, spec sections <n>, aliases <n>
 notes read: <each item the package notes name + the row that carries it, created or found, or `shown nowhere`, one per line, or "none">
 searches: <n> run, <n> returned nothing
+allowance: <`drawing searches <n>, drawing pages <n>` as the allowance script printed them, or "none" where the review made no harvest>
+terms: <`<n> listed, searched <the line numbers of the terms file searched, as ranges>`; on a second review in mode continue, `<n> listed, searched before <the first review's ranges>, searched <its own>`; or "none" where the review made no harvest>
 terms too general: <term + its page count, one per line, or "none">
 pages opened: <sheet number + fileId + page + the term that sent it + what it did, one per line, or "none">
 created: <n>   updated: <n>   questions raised: <n>   questions replied: <n>
@@ -2567,6 +2575,7 @@ headings written: <the headings in their order on the first line, then each row 
 rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade created or written onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
 bounds reached: <each read whose limit was reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
+left: <the steps of the review its allowance left unfinished, as `steps <n>, <n>`, or "none">
 door-owned suggestions: <one line each, or "none">
 not written: <each requirement a page gives the package that was not written, as `<section code + page, or sheet + page> | <what the page gives> | <the subject of the row it belongs on, or no row> | <why>`, one per line, or "none">
 owed: <each `not written by read` line of the Owed file, copied whole, then ` | ` and `written <subject>` or `not written, <why>`, and each `check read` line of an update, a field update, a Question on a row, a manual update or a page citation, copied whole, then ` | ` and `written <subject>` or `not needed, <why>`, one per line, or "none">

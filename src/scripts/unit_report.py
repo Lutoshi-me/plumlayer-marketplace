@@ -251,14 +251,18 @@ VOCABULARY_LABELS = (
     "door-owned suggestions", "owed",
 )
 REVIEW_LABELS = (
-    "unit", "harvested", "notes read", "searches", "terms too general", "pages opened", "created",
+    "unit", "role", "harvested", "notes read", "searches", "allowance", "terms", "terms too general", "pages opened", "created",
     "created subjects", "updated subjects", "manual updates", "field updates", "questions raised ids",
     "questions replied ids", "questions linked", "questions alone", "sent", "trades",
     "sheet readings written", "anomalies", "grain questions", "silent sections", "unspecified work",
     "compared", "left by the parts", "sections not checked", "families not checked",
     "standard lines found later", "headings written", "rows ordered", "rows on other packages",
-    "bounds reached", "door-owned suggestions", "not written", "owed",
+    "bounds reached", "left", "door-owned suggestions", "not written", "owed",
 )
+# The labels a package review's report gained with its allowance and second review. A report
+# without them still reads whole, so a report written before them is read as it was; the review's
+# own checks (`review_mismatches`) name each one missing as a mismatch.
+REVIEW_LATER_LABELS = ("role", "allowance", "terms", "left")
 # A manual part (`scope-manual-reader`): it reads its spans and says what each left on its section
 # line, settles no heading, and names on `general notes compared:` each note the notes script
 # printed for it, with how its comparison with the manual ended.
@@ -636,6 +640,15 @@ def linked_rows(found: dict[str, list[str]], question: str) -> set[str]:
 
 
 def read_owed_file(path: Path) -> dict:
+    """The entries an owed file names, as `parse_owed` reads them."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise ReportError(f"cannot read the owed file {path}: {e}") from e
+    return parse_owed(text)
+
+
+def parse_owed(text: str) -> dict:
     """
     The entries an owed file names, each a `not written by read` line or a `check read` line, and
     the subjects it says were held before the read. Each entry is `{"line", "claim", "check",
@@ -645,10 +658,6 @@ def read_owed_file(path: Path) -> dict:
     A failed claim also carries `predicate` (`field updates`) or `question` (`questions linked`)
     where its line names one.
     """
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as e:
-        raise ReportError(f"cannot read the owed file {path}: {e}") from e
     entries: list[dict] = []
     held: list[str] = []
     others: list[str] = []
@@ -870,7 +879,8 @@ def printed_notes(run_folder: Path, unit: str) -> list[int] | None:
 def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = False,
              spans: list[str] | None = None,
              sheet_type: tuple[str | None, str | None] | None = None,
-             notes: list[int] | None = None) -> tuple[list[str], list[str]]:
+             notes: list[int] | None = None,
+             run_folder: Path | None = None, unit: str | None = None) -> tuple[list[str], list[str]]:
     """
     What keeps a report from being whole, and the mismatches of a whole one, `<check> <value>`
     each. `owed` is the owed file read, or None with `owed_given` for `--owed none`. `spans` are
@@ -878,13 +888,39 @@ def problems(text: str, kind: str, owed: dict | None = None, owed_given: bool = 
     `sheet_type` is what `scan_sheet_type` found for a sheet reader's unit, its type and why it is
     not held, which its picture read is held to; None where no run folder was given. `notes` are the
     general notes the notes script prints for a standard lines unit or a manual part, each of which
-    its report names once; None where no run folder was given or it cannot tell.
+    its report names once; None where no run folder was given or it cannot tell. `run_folder` and
+    `unit`, given together, hold a package review to its role, its allowance, its search list and
+    what it left, as `review_mismatches` says.
 
     A report that is not whole as written is held as `loose_text` gives it where that reads whole,
     as `chosen_text` says, and every other reading of the report takes the same text: a report
     whole as written is held exactly as before.
     """
-    return _problems(chosen_text(text, (kind,)), kind, owed, owed_given, spans, sheet_type, notes)
+    chosen = chosen_text(text, (kind,))
+    held_to = owed
+    if kind == "review" and run_folder is not None and unit is not None and is_second_review(unit):
+        held_to = with_handoff_owed(owed, handoff(run_folder, unit))
+    broken, mismatches = _problems(chosen, kind, held_to, owed_given or held_to is not None, spans, sheet_type, notes)
+    if not broken and kind == "review" and run_folder is not None and unit is not None:
+        mismatches.extend(review_mismatches(_sections(chosen, LABELS[kind]), run_folder, unit, owed))
+    return broken, mismatches
+
+
+def with_handoff_owed(owed: dict | None, state: dict) -> dict | None:
+    """
+    The owed file a second review's read is held to: the runner's, with the checks the handoff
+    hands on from the first review in mode whole added, those this read still owes as `still_owed`
+    gives them, which the second review answers on its `owed:` line as a read of the first would.
+    Any other mode hands nothing on.
+    """
+    if state["mode"] != "whole" or not state["owed"]:
+        return owed
+    handed = parse_owed("\n".join(state["owed"]))
+    if owed is None:
+        return handed
+    lines = {entry["line"] for entry in owed["entries"]}
+    return {**owed, "entries": owed["entries"] + [e for e in handed["entries"] if e["line"] not in lines],
+            "others": owed.get("others", []) + [o for o in handed["others"] if o not in owed.get("others", [])]}
 
 
 def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: list[str] | None,
@@ -892,7 +928,8 @@ def _problems(text: str, kind: str, owed: dict | None, owed_given: bool, spans: 
               notes: list[int] | None) -> tuple[list[str], list[str]]:
     labels = LABELS[kind]
     found = _sections(text, labels)
-    missing = [label for label in labels if label not in found]
+    missing = [label for label in labels if label not in found
+               and not (kind == "review" and label in REVIEW_LATER_LABELS)]
     if missing:
         # A few labels and a count, so the runner's note on it stays one short clause.
         named = ", ".join(missing[:4]) + (f" and {len(missing) - 4} more" if len(missing) > 4 else "")
@@ -1661,6 +1698,405 @@ def restore(run_folder: Path, window: str, unit: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------- #
+# allowance, handoff, and the review's own checks
+# --------------------------------------------------------------------------- #
+
+# A package's second review is its review's unit id with this after it, planned by the window 3
+# plan in a pass after the review's own.
+SECOND_REVIEW_SUFFIX = "r-1"
+
+# The allowance: how many drawing searches and drawing pages one package review runs, so it stays
+# under 200k of context. Measured on the 2026-12-01 scope run test (plugin 0.202.0), over the
+# transcripts of the 22 package reviews that read the reader's mandates: a review stood at about
+# 120k + 0.4k a harvested row + 0.1k a definition code before its first drawing search, residuals
+# up to about +15k; a drawing search cost a median 2.2k (p90 3.8k) and a page read 1.2k to 1.4k;
+# a review that worked grew 4k to 6k a search with its page reads and writes, and about 15k at the
+# end for its headings, rows' order and report. The room is 200k less the fit's error, less the
+# end, less where the review stands; the searches take 55 percent of it at 2.5k each and the pages
+# 30 percent at 1.5k each, the rest its writes. A package too large to have room still gets the
+# floor, so its review makes progress and names what it left. Retune these off the next test.
+ALLOWANCE_BASE_K = 120.0
+ALLOWANCE_ROW_K = 0.4
+ALLOWANCE_CODE_K = 0.1
+ALLOWANCE_CEILING_K = 200.0 - 15.0 - 15.0
+ALLOWANCE_SEARCH_SHARE, ALLOWANCE_SEARCH_K = 0.55, 2.5
+ALLOWANCE_PAGE_SHARE, ALLOWANCE_PAGE_K = 0.30, 1.5
+ALLOWANCE_SEARCHES = (3, 25)
+ALLOWANCE_PAGES = (3, 15)
+# The two limits the allowance sets, as a review names them on `bounds reached:`.
+ALLOWANCE_BOUNDS = ("drawing searches", "drawing pages")
+# How a review names a requirement or a family it left when its allowance was reached, the work its
+# second review takes, apart from what another limit left, which the second review does not take.
+ALLOWANCE_LEFT = "the allowance was reached"
+# The fewest terms a review's search list holds, where it harvested at least as many words.
+TERMS_FLOOR = 20
+# The steps of How you review that a review's allowance can leave to the second review: the
+# harvest (3) through the search of the terms (8), and the headings (9) on a first review.
+LEFT_STEPS = range(3, 10)
+
+_HARVESTED_COUNT_RE = {
+    "rows": re.compile(r"\brows (\d+)"),
+    "codes": re.compile(r"\bdefinition codes (\d+)"),
+    "sections": re.compile(r"\bspec sections (\d+)"),
+    "aliases": re.compile(r"\baliases (\d+)"),
+}
+_ALLOWANCE_LINE_RE = re.compile(r"^drawing searches ([0-9]+), drawing pages ([0-9]+)$")
+_SEARCHES_LINE_RE = re.compile(r"^([0-9]+) run, ([0-9]+) returned nothing$")
+_TERMS_LINE_RE = re.compile(r"^([0-9]+) listed, (?:searched before (.+?), )?searched (.+)$")
+_BOUND_ENTRY_RE = re.compile(r"^(.+?) ([0-9]+): (.+)$")
+_LEFT_LINE_RE = re.compile(r"^steps? ([0-9]+(?:, [0-9]+)*)$")
+_ROLE_LINE_RE = re.compile(r"^(first|second, (?:none left|continue|whole))$")
+_RANGE_RE = re.compile(r"^([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
+_REFUSED_SEARCH_RE = re.compile(r"^unsearched (.+), refused by the rate limit five times, run only$")
+_REPAIR_CHECK_RE = re.compile(r"\b(?:headings|rows ordered)\b")
+
+
+def allowance(rows: int, codes: int) -> tuple[int, int]:
+    """The drawing searches and drawing pages a review of a package of `rows` rows and `codes` codes runs."""
+    if rows < 0 or codes < 0:
+        raise ReportError("--rows and --codes are counts, 0 or more")
+    room = ALLOWANCE_CEILING_K - (ALLOWANCE_BASE_K + ALLOWANCE_ROW_K * rows + ALLOWANCE_CODE_K * codes)
+
+    def share(part: float, cost: float, bounds: tuple[int, int]) -> int:
+        return max(bounds[0], min(bounds[1], int(room * part // cost) if room > 0 else 0))
+
+    return (share(ALLOWANCE_SEARCH_SHARE, ALLOWANCE_SEARCH_K, ALLOWANCE_SEARCHES),
+            share(ALLOWANCE_PAGE_SHARE, ALLOWANCE_PAGE_K, ALLOWANCE_PAGES))
+
+
+def is_second_review(unit: str) -> bool:
+    return unit.endswith(SECOND_REVIEW_SUFFIX) and len(unit) > len(SECOND_REVIEW_SUFFIX)
+
+
+def review_id_of(unit: str) -> str:
+    """The package's first review unit id: the unit's own, less `r-1` on a second review."""
+    return unit[: -len(SECOND_REVIEW_SUFFIX)] if is_second_review(unit) else unit
+
+
+def terms_path(run_folder: Path, unit: str) -> Path:
+    return run_folder / REPORTS_FOLDER / f"{review_id_of(unit)}-terms.txt"
+
+
+def term_count(path: Path) -> int | None:
+    try:
+        return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def parse_ranges(text: str) -> set[int] | None:
+    """The line numbers `1-8, 10` names, an empty set for `none`, or None where it is in no such shape."""
+    text = text.strip()
+    if text.lower() == "none":
+        return set()
+    out: set[int] = set()
+    for part in text.split(","):
+        match = _RANGE_RE.match(part.strip())
+        if match is None:
+            return None
+        first = int(match.group(1))
+        last = int(match.group(2) or first)
+        if last < first:
+            return None
+        out.update(range(first, last + 1))
+    return out
+
+
+def ranges_text(numbers: set[int]) -> str:
+    """The line numbers as ranges, `1-8, 10`, or `none`."""
+    out: list[list[int]] = []
+    for number in sorted(numbers):
+        if out and out[-1][1] == number - 1:
+            out[-1][1] = number
+        else:
+            out.append([number, number])
+    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out) or "none"
+
+
+def _one(found: dict[str, list[str]], label: str) -> str:
+    return " ".join(line.strip() for line in found.get(label, [])).strip()
+
+
+def _entries(found: dict[str, list[str]], label: str) -> list[str]:
+    if _is_none(found.get(label, [])):
+        return []
+    return [" ".join(entry.split()) for entry in _report_items(found[label])]
+
+
+def harvested_counts(found: dict[str, list[str]]) -> dict[str, int] | None:
+    line = _one(found, "harvested")
+    counts: dict[str, int] = {}
+    for name, pattern in _HARVESTED_COUNT_RE.items():
+        match = pattern.search(line)
+        if match is None:
+            return None
+        counts[name] = int(match.group(1))
+    return counts
+
+
+def allowance_bounds(found: dict[str, list[str]]) -> dict[str, int]:
+    """Each allowance limit the review names on `bounds reached:`, with the number it names."""
+    out: dict[str, int] = {}
+    for entry in _entries(found, "bounds reached"):
+        match = _BOUND_ENTRY_RE.match(entry)
+        if match and match.group(1).strip().lower() in ALLOWANCE_BOUNDS:
+            out[match.group(1).strip().lower()] = int(match.group(2))
+    return out
+
+
+def refused_searches(found: dict[str, list[str]]) -> int:
+    """The `anomalies:` entries naming a search the rate limit refused five times, which count
+    against the allowance and are left off `searches:`."""
+    return sum(1 for entry in _entries(found, "anomalies") if _REFUSED_SEARCH_RE.match(entry))
+
+
+def drawing_pages_opened(found: dict[str, list[str]]) -> int:
+    """The `pages opened:` entries that name a drawing page, a manual page (`section <code>`) left out."""
+    return sum(1 for entry in _entries(found, "pages opened") if not entry.lower().startswith("section "))
+
+
+def handoff(run_folder: Path, unit: str) -> dict:
+    """
+    What a package's second review takes from its first, off the ledger and the first review's
+    report on file. `mode` is `none left` where the first review's latest read verified ok and its
+    `left:` reads none, `continue` where it verified ok and names steps left, and `whole` where it
+    did not verify ok, or its report on file is not whole or was written from the record. On
+    `continue` it carries the first review's `left:` steps, its search list's size and the lines it
+    searched, and the entries of its report each left step takes; on `whole`, the work the first
+    review's reads still owed, as an owed file names it.
+    """
+    import pass_summary
+
+    if not is_second_review(unit):
+        raise ReportError(f"unit {unit} is no second review; a second review's id ends {SECOND_REVIEW_SUFFIX}")
+    first = review_id_of(unit)
+    history = unit_history(run_folder / "ledger.md", "3", first)
+    out: dict = {"first": first, "mode": "whole", "why": "", "left": [], "terms": None,
+                 "searched": set(), "carry": {}, "owed": []}
+    latest = history["latest"]
+    if latest is None or latest[1]["result"] != "ok" or latest[0] != history["dispatches"]:
+        out["why"] = (f"the first review {first} has no read that verified ok" if history["dispatches"]
+                      else f"the first review {first} was never dispatched")
+        owed = owed_lines(history, first, history["dispatches"] + 1, [])
+        handed = [line for line in owed if not line.startswith(("owed: ", "held: ")) and line != "none"]
+        out["owed"] = still_owed(run_folder, unit, handed)
+        return out
+    read = latest[0]
+    path = pass_summary.unit_report(run_folder / REPORTS_FOLDER, first, read, history["dispatches"])
+    try:
+        text = report_text(path.read_bytes())
+    except OSError:
+        text = None
+    if text is None or text.startswith("restored: "):
+        out["why"] = f"the first review's report of read {read} is not on file whole"
+        return out
+    broken, _mismatches = problems(text, "review")
+    if broken:
+        out["why"] = f"the first review's report of read {read} is {broken[0]}"
+        return out
+    found = _sections(chosen_text(text, ("review",)), REVIEW_LABELS)
+    if any(label not in found for label in REVIEW_LATER_LABELS):
+        out["why"] = f"the first review's report of read {read} was written before reviews named what they left"
+        return out
+    if _is_none(found.get("left", [])):
+        out["mode"] = "none left"
+        return out
+    match = _LEFT_LINE_RE.match(_one(found, "left"))
+    terms = _TERMS_LINE_RE.match(_one(found, "terms"))
+    searched = parse_ranges(terms.group(3)) if terms else None
+    before = (parse_ranges(terms.group(2)) if terms.group(2) else set()) if terms else None
+    if match is None or terms is None or searched is None or before is None:
+        out["why"] = "the first review's `left:` or `terms:` line is in no shape this script reads"
+        return out
+    out["mode"] = "continue"
+    out["left"] = [int(n) for n in match.group(1).split(", ")]
+    out["terms"] = int(terms.group(1))
+    out["searched"] = searched | before
+    carry = {
+        "left by the parts": [e for e in _entries(found, "left by the parts") if ALLOWANCE_LEFT in e],
+        "not written": [e for e in _entries(found, "not written") if ALLOWANCE_LEFT in e],
+        "sections not checked": [e for e in _entries(found, "sections not checked") if "searches spent" in e],
+        "families not checked": [e for e in _entries(found, "families not checked") if ALLOWANCE_LEFT in e],
+        "compared": [e for e in _entries(found, "compared") if "not reached" in e],
+    }
+    out["carry"] = {label: entries for label, entries in carry.items() if entries}
+    return out
+
+
+def still_owed(run_folder: Path, unit: str, handed: list[str]) -> list[str]:
+    """
+    Of the checks a whole second review takes from its first review, those its next read still owes:
+    every one on its first read, and on a retry each one its last checked read did not name on its
+    own `owed:` line or named and failed that read's check on, and all of them where that read's
+    report is not on file whole.
+    """
+    import pass_summary
+
+    history = unit_history(run_folder / "ledger.md", "3", unit)
+    checked = [j for j, read in history["reads"].items() if (read or {}).get("verified")]
+    if not checked:
+        return handed
+    last = max(checked)
+    path = pass_summary.unit_report(run_folder / REPORTS_FOLDER, unit, last, history["dispatches"])
+    try:
+        text = report_text(path.read_bytes())
+    except OSError:
+        text = None
+    if text is None or text.startswith("restored: ") or problems(text, "review")[0]:
+        return handed
+    found = _sections(chosen_text(text, ("review",)), REVIEW_LABELS)
+    answered = [] if _is_none(found.get("owed", [])) else [
+        _flat(_LIST_MARKER_RE.sub("", line, count=1)) for line in found["owed"]]
+    failed = "\n".join(note["clause"] for note in history["reads"][last]["notes"] if note["kind"] == "deviation")
+    return [line for line in handed
+            if line[:120] in failed or not any(a == line or a.startswith(f"{line} |") for a in answered)]
+
+
+def handoff_lines(state: dict) -> list[str]:
+    lines = [f"first review: {state['first']}", f"mode: {state['mode']}"]
+    if state["mode"] == "whole":
+        lines.append(f"why: {state['why']}")
+        lines.append("owed by the first review's reads:" if state["owed"] else "owed by the first review's reads: none")
+        lines.extend(state["owed"])
+    if state["mode"] == "continue":
+        total = state["terms"]
+        lines.append(f"left: steps {', '.join(str(n) for n in state['left'])}")
+        lines.append(f"terms: {total} listed, searched before {ranges_text(state['searched'])}")
+        lines.append(f"terms not searched: {ranges_text(set(range(1, total + 1)) - state['searched'])}")
+        for label, entries in state["carry"].items():
+            lines.append(f"{label} from the first review:")
+            lines.extend(entries)
+    return lines
+
+
+def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, owed: dict | None) -> list[str]:
+    """
+    A package review's own checks, beyond its shape, each a `<check> <value>` mismatch:
+
+    - `role`: `role:` reads `first` on a first review, and on a second review `second, ` and the
+      mode the handoff gives it.
+    - `searches`: `searches:` reads `<n> run, <n> returned nothing` and nothing more.
+    - `bounds`: each `bounds reached:` entry is `<the read> <its limit>: <what it left>`, or the
+      line is `none`; an allowance limit it names is the allowance's own number and was used up,
+      the searches run with those the rate limit refused, or the drawing pages opened, reaching
+      it; and neither goes past the allowance, named or not.
+    - `left`: `left:` reads none where no allowance limit is named and `steps <n>, <n>` where one
+      is, each step one the allowance can leave; a first review that left steps settled no heading.
+    - `allowance`: `allowance:` is what `allowance` gives for the `harvested:` counts.
+    - `terms`: the search list is on file with as many lines as `terms:` lists, at least the floor
+      on a review that wrote it (a second review in mode continue keeps the first review's), and
+      every line of it is searched, by this review or on a second review in mode continue by the
+      first, unless an allowance limit is named; no more lines searched by this review than the
+      searches it ran with those refused; a second review names as searched before exactly what
+      the first review searched.
+
+    A second review in mode none left, and a read whose owed file names only a failed headings or
+    rows' order check, harvest nothing: their `allowance:`, `terms:` and `left:` read none. A second
+    review in mode whole that still owes the first review's checks harvests whatever its own owed
+    file names.
+    """
+    out: list[str] = [f"{label} no `{label}:` line" for label in REVIEW_LATER_LABELS if label not in found]
+    if out:
+        return out
+    role = _one(found, "role")
+    second = is_second_review(unit)
+    state = handoff(run_folder, unit) if second else None
+    want = f"second, {state['mode']}" if state else "first"
+    if not _ROLE_LINE_RE.match(role) or role != want:
+        out.append(f"role {role or 'blank'}, the handoff gives {want}")
+    searches_line = _SEARCHES_LINE_RE.match(_one(found, "searches"))
+    if searches_line is None:
+        out.append(f"searches line {_one(found, 'searches')!r} is not `<n> run, <n> returned nothing`")
+    searches_run = int(searches_line.group(1)) if searches_line else 0
+
+    bound_entries = _entries(found, "bounds reached")
+    for entry in bound_entries:
+        if not _BOUND_ENTRY_RE.match(entry):
+            out.append(f"bounds entry {entry!r} is not `<the read> <its limit>: <what it left>`")
+    limits = allowance_bounds(found)
+
+    # A retry that still owes the first review's checks reviews the package whole, whatever its own
+    # owed file names.
+    inherited = state is not None and state["mode"] == "whole" and bool(state["owed"])
+    repair = not inherited and bool(owed and owed["entries"]) and all(
+        entry["check"] is None and _FAILED_RE.match(entry["line"]) and _REPAIR_CHECK_RE.search(entry["line"])
+        for entry in owed["entries"]
+    )
+    if repair or (state is not None and state["mode"] == "none left"):
+        if not _is_none(found.get("allowance", [])) or not _is_none(found.get("terms", [])):
+            out.append("allowance and terms read none on a read that harvests nothing")
+        if limits or not _is_none(found.get("left", [])):
+            out.append("left reads none on a read that harvests nothing")
+        return out
+
+    counts = harvested_counts(found)
+    if counts is None:
+        out.append("allowance the `harvested:` line does not give rows, definition codes, spec sections and aliases")
+        return out
+    searches_allowed, pages_allowed = allowance(counts["rows"], counts["codes"])
+    allowance_text = _one(found, "allowance")
+    shown = _ALLOWANCE_LINE_RE.match(allowance_text)
+    if shown is None or (int(shown.group(1)), int(shown.group(2))) != (searches_allowed, pages_allowed):
+        out.append(f"allowance {allowance_text or 'blank'}, the allowance script gives drawing searches "
+                   f"{searches_allowed}, drawing pages {pages_allowed}")
+    searches_used = searches_run + refused_searches(found)
+    pages_used = drawing_pages_opened(found)
+    for name, number in limits.items():
+        allowed, used = ((searches_allowed, searches_used) if name == "drawing searches"
+                         else (pages_allowed, pages_used))
+        if number != allowed or used < allowed:
+            out.append(f"bounds {name} {number} named, with {used} used of an allowance of {allowed}")
+    if searches_used > searches_allowed:
+        out.append(f"searches {searches_used} sent, past an allowance of {searches_allowed} drawing searches")
+    if pages_used > pages_allowed:
+        out.append(f"pages {pages_used} drawing pages opened, past an allowance of {pages_allowed}")
+
+    left = _one(found, "left")
+    if limits:
+        match = _LEFT_LINE_RE.match(left)
+        if match is None or any(int(n) not in LEFT_STEPS for n in match.group(1).split(", ")):
+            out.append(f"left {left or 'blank'} is not `steps <n>, <n>` of steps 3 to 9 after an allowance limit")
+        if not second and not (_is_none(found.get("headings written", [])) and _is_none(found.get("rows ordered", []))):
+            out.append("headings written by a first review that stopped at its allowance; its second review settles them")
+    elif not _is_none(found.get("left", [])):
+        out.append(f"left {left} with no allowance limit named on bounds reached")
+
+    terms = _TERMS_LINE_RE.match(_one(found, "terms"))
+    if terms is None:
+        out.append(f"terms line {_one(found, 'terms')!r} is not `<n> listed, searched <ranges>`")
+        return out
+    listed = int(terms.group(1))
+    path = terms_path(run_folder, unit)
+    on_file = term_count(path)
+    if on_file is None:
+        out.append(f"terms no search list at {REPORTS_FOLDER}/{path.name}")
+    elif on_file != listed:
+        out.append(f"terms {listed} listed, and the search list holds {on_file}")
+    harvested = sum(counts.values())
+    continuing = state is not None and state["mode"] == "continue"
+    if not continuing and listed < min(TERMS_FLOOR, harvested):
+        out.append(f"terms {listed} listed, under the floor of {min(TERMS_FLOOR, harvested)} for {harvested} words harvested")
+    searched = parse_ranges(terms.group(3))
+    before = parse_ranges(terms.group(2)) if terms.group(2) else set()
+    if searched is None or before is None:
+        out.append(f"terms ranges {_one(found, 'terms')!r} are not line numbers")
+        return out
+    if any(n > listed for n in searched | before):
+        out.append(f"terms a searched line past the list's {listed}")
+    if len(searched) > searches_used:
+        out.append(f"terms {len(searched)} lines searched, with {searches_used} searches sent")
+    if continuing and before != state["searched"]:
+        out.append(f"terms searched before {ranges_text(before)}, and the first review searched "
+                   f"{ranges_text(state['searched'])}")
+    if not continuing and before:
+        out.append("terms searched before named on a review that continues no first review")
+    unsearched = set(range(1, listed + 1)) - searched - (before if continuing else set())
+    if unsearched and not limits:
+        out.append(f"terms {len(unsearched)} of {listed} not searched, no allowance limit reached")
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # Entry point
 # --------------------------------------------------------------------------- #
 
@@ -1799,9 +2235,24 @@ def main(argv: list[str] | None = None) -> int:
     held = modes.add_parser("codes", help="hold a window 1 unit's code lists to the codes on the record citing its sheet")
     held.add_argument("run_folder", type=Path)
     held.add_argument("unit")
+    room = modes.add_parser("allowance", help="print a package review's drawing searches and drawing pages")
+    room.add_argument("--rows", type=int, required=True)
+    room.add_argument("--codes", type=int, required=True)
+    hand = modes.add_parser("handoff", help="print what a package's second review takes from its first")
+    hand.add_argument("--run-folder", type=Path, required=True)
+    hand.add_argument("--unit", required=True)
     args = parser.parse_args(argv)
 
     try:
+        if args.mode == "allowance":
+            searches, pages = allowance(args.rows, args.codes)
+            print(f"drawing searches: {searches}")
+            print(f"drawing pages: {pages}")
+            return 0
+        if args.mode == "handoff":
+            for line in handoff_lines(handoff(args.run_folder, args.unit)):
+                print(line)
+            return 0
         if args.mode == "check":
             owed = None
             if args.owed is not None and args.owed != "none":
@@ -1830,7 +2281,8 @@ def main(argv: list[str] | None = None) -> int:
             notes = (printed_notes(args.run_folder, args.unit)
                      if args.run_folder is not None and args.kind in ("standard", "manual") else None)
             broken, mismatches = problems(text, args.kind, owed, owed_given=args.owed is not None, spans=spans,
-                                          sheet_type=sheet_type, notes=notes)
+                                          sheet_type=sheet_type, notes=notes,
+                                          run_folder=args.run_folder, unit=args.unit)
             if broken:
                 print(broken[0])
                 return 2

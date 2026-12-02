@@ -2566,11 +2566,22 @@ _PLAN_STAGE_A_RE = re.compile(
 _W3_STAGE_A_PASS_RE = re.compile(r"^W3-M[1-9][0-9]*(?:[b-z]+)?$")
 _STAGE_A_READS_FOR = "manual parts and standard lines"
 _STAGE_B_READS_FOR = "package reviews"
+# A pass of second reviews, stage C, under the unit tag where the folder has one, and a second
+# review's unit id, its review's id with this after it.
+_W3_STAGE_C_PASS_RE = re.compile(r"(?:^|-)W3-R[1-9][0-9]*$")
+_SECOND_REVIEW_SUFFIX = "r-1"
 
 
 def _stage_b(passes: list[dict]) -> list[dict]:
-    """The window 3 passes of reviews, in plan order."""
-    return [p for p in passes if p["fields"].get("reads for") == _STAGE_B_READS_FOR]
+    """The window 3 passes of first reviews, in plan order: a pass of second reviews is stage C's."""
+    return [p for p in passes if p["fields"].get("reads for") == _STAGE_B_READS_FOR
+            and not _W3_STAGE_C_PASS_RE.search(p["id"])]
+
+
+def _stage_c(passes: list[dict]) -> list[dict]:
+    """The window 3 passes of second reviews, `W3-R<n>`, in plan order."""
+    return [p for p in passes if p["fields"].get("reads for") == _STAGE_B_READS_FOR
+            and _W3_STAGE_C_PASS_RE.search(p["id"])]
 
 
 def _stage_a(passes: list[dict]) -> list[dict]:
@@ -3535,8 +3546,25 @@ def check_plan_inventory(plugin_path: Path, marketplace_root: Path) -> Result:
         every_pass = _plan_passes(path.read_text(encoding="utf-8"))
         stage_a = _stage_a(every_pass)
         passes = _stage_b(every_pass)
-        if [p["id"] for p in every_pass] != [p["id"] for p in stage_a + passes]:
-            errors.append(f"{label}: window 3 does not plan its passes of manual parts and standard lines first, then its reviews")
+        seconds = _stage_c(every_pass)
+        if [p["id"] for p in every_pass] != [p["id"] for p in stage_a + passes + seconds]:
+            errors.append(f"{label}: window 3 does not plan its passes of manual parts and standard lines first, then its reviews, then its second reviews")
+        # Stage C: each pass of reviews `W3-<n>` has its pass of second reviews `W3-R<n>`, each unit
+        # its review's id with `r-1` after it in the same order, waiting for every stage A pass and
+        # for that pass of reviews.
+        if len(seconds) != len(passes):
+            errors.append(f"{label}: {len(seconds)} passes of second reviews for {len(passes)} passes of reviews")
+        for first_pass, second_pass in zip(passes, seconds):
+            want_id = first_pass["id"].replace("W3-", "W3-R", 1)
+            want_units = [review[0] + _SECOND_REVIEW_SUFFIX for review in first_pass["reviews"]]
+            got_units = [review[0] for review in second_pass["reviews"]]
+            waits = {w.strip() for w in second_pass["fields"].get("starts after", "").split(",")}
+            want_waits = {a["id"] for a in stage_a} | {first_pass["id"]}
+            if second_pass["id"] != want_id or got_units != want_units or waits != want_waits:
+                errors.append(
+                    f"{label}: second review pass {second_pass['id']} holds {got_units} and starts after "
+                    f"{sorted(waits)}, expected {want_id} holding {want_units} after {sorted(want_waits)}"
+                )
         # Each package's stage A chain ends with its standard lines unit, the review's id with
         # `s-1` after it, and every stage B pass waits for every stage A pass.
         standard = [unit["id"] for p in stage_a for unit in p["stageA"] if unit["kind"] == "standard lines"]
@@ -3609,8 +3637,8 @@ def check_plan_inventory(plugin_path: Path, marketplace_root: Path) -> Result:
         for fragment in (
             f"packages {len(rows)}",
             f"reviews {len(expected)}",
-            f"passes {len(wanted_grouping) + len(stage_a)} (manual parts and standard lines {len(stage_a)}, "
-            f"reviews {len(wanted_grouping)})",
+            f"passes {2 * len(wanted_grouping) + len(stage_a)} (manual parts and standard lines {len(stage_a)}, "
+            f"reviews {len(wanted_grouping)}, second reviews {len(wanted_grouping)})",
             f"reviews per pass at most {_REVIEWS_PER_PASS} or one trade's packages together where "
             f"that trade has more, units per pass at most {_REVIEW_PASS_UNITS},",
             f"trades {len(per_trade)}",
@@ -4980,7 +5008,7 @@ def check_plan_inventory(plugin_path: Path, marketplace_root: Path) -> Result:
         reviews: dict[str, tuple[str, bool]] = {}
         for line in text.split(_LEFT_OUT_HEADING)[0].splitlines():
             match = _PLAN_REVIEW_RE.match(line)
-            if match:
+            if match and not match.group(2).endswith(_SECOND_REVIEW_SUFFIX):
                 reviews[match.group(2)] = (match.group(5), match.group(6) is not None)
         return reviews, summed_of(_stage_b(_plan_passes(text)))
 
@@ -8884,7 +8912,8 @@ def _issue_ids(read_plan: str, stage_a: bool = False) -> tuple[list[str], list[s
     """
     The pass ids and the unit ids a read plan carries, stopping at its left-out section. In window
     3 these are the passes of reviews and their reviews, or with `stage_a` the passes of manual
-    parts and standard lines and their units.
+    parts and standard lines and their units; the passes of second reviews, which hold one for
+    each review, are neither.
     """
     passes: list[str] = []
     units: list[str] = []
@@ -8894,7 +8923,8 @@ def _issue_ids(read_plan: str, stage_a: bool = False) -> tuple[list[str], list[s
             break
         heading = _ISSUE_PASS_RE.match(line)
         if heading:
-            skipping = bool(re.search(r"(?:^|-)W3-M[1-9]", heading.group(1))) != stage_a
+            skipping = (bool(re.search(r"(?:^|-)W3-M[1-9]", heading.group(1))) != stage_a
+                        or bool(_W3_STAGE_C_PASS_RE.search(heading.group(1))))
             if not skipping:
                 passes.append(heading.group(1))
             continue
@@ -12817,10 +12847,10 @@ _RETIRED_SECTION_READS = (
 # The review reads no manual page through: it reads what the parts found off the notes script.
 _REVIEWER_MANUAL_PHRASES = (
     "12. THE MANUAL, THROUGH ITS PARTS.",
-    "scripts/run.sh' manual_notes.py --run '<run folder>' --review '<your unit id>'",
+    "scripts/run.sh' manual_notes.py --run '<run folder>' --review '<the review id>'",
     "Where its last line says it was cut, run the command it gives for the rest, every time",
     "A line it prints is a pointer: open the page before you rely on it",
-    "run one `kind: document` search for the row's product, inside mandate 3's fifty, and open the page it finds",
+    "run one `kind: document` search for the row's product, inside your allowance, and open the page it finds",
     "A part's items left are never proof that nothing applies.",
     "A section a part left unchecked for want of searches is named on its section line as a `silence:` item",
     "two pages at most, before you judge",
@@ -13887,15 +13917,19 @@ def check_passes_at_once(plugin_path: Path, marketplace_root: Path) -> Result:
         where = window_3_folder("w3")
         stage_a = [f"W3-M{n}" for n in range(1, 8)]
         stage_b = [f"W3-{n}" for n in range(1, 8)]
+        stage_c = [f"W3-R{n}" for n in range(1, 8)]
         # Seven trades of eight packages: each trade's eight standard lines units are one pass of
-        # stage A, and each trade's eight reviews one pass of stage B, which waits for all seven.
+        # stage A, and each trade's eight reviews one pass of stage B, which waits for all seven;
+        # each pass of stage B has its pass of second reviews, which waits for all seven and for it.
         expect("window 3's stage A waits", {starts_of(where)[p] for p in stage_a}, {"none"})
         expect("window 3's stage B waits", {starts_of(where)[p] for p in stage_b}, {", ".join(stage_a)})
-        expect("window 3's passes", list(starts_of(where)), stage_a + stage_b)
+        expect("window 3's stage C waits", [starts_of(where)[p] for p in stage_c],
+               [", ".join(stage_a + [b]) for b in stage_b])
+        expect("window 3's passes", list(starts_of(where)), stage_a + stage_b + stage_c)
         expect("the summary script's window 3 read", len(summary.read_plan(where / "read-plan.md", 3, "W3-1")["units"]), 8)
         expect("the summary script's stage A read", len(summary.read_plan(where / "read-plan.md", 3, "W3-M1")["units"]), 8)
         expect("window 3 is cut at the limit", names(listed(where)["start now"]), stage_a[:_PASSES_AT_ONCE])
-        expect("window 3 past the limit waits", names(listed(where)["waiting"]), stage_a[_PASSES_AT_ONCE:] + stage_b)
+        expect("window 3 past the limit waits", names(listed(where)["waiting"]), stage_a[_PASSES_AT_ONCE:] + stage_b + stage_c)
         expect("window 3 with six of them out", names(listed(where, stage_a[:_PASSES_AT_ONCE])["start now"]), [])
         expect("window 3 with all of stage A out", listed(where, stage_a)["start now"], "none")
         append(where, *[pass_line(3, p) for p in stage_a[:4]])
@@ -13936,11 +13970,13 @@ def check_passes_at_once(plugin_path: Path, marketplace_root: Path) -> Result:
             finish_window_3(verified_barrier, pass_id)
         expect("stage B released by verified stage A units", names(listed(verified_barrier)["start now"]), stage_b[:_PASSES_AT_ONCE])
 
-        # A resume with stage A and four of seven reviews recorded: what is left starts at once.
+        # A resume with stage A and four of seven reviews recorded: what is left starts at once, the
+        # last three passes of reviews and the second reviews of the four recorded, six at most.
         resumed = window_3_folder("w3-resume")
         for pass_id in stage_a + stage_b[:4]:
             finish_window_3(resumed, pass_id)
-        expect("a window 3 resume, what is left starts", names(listed(resumed)["start now"]), ["W3-5", "W3-6", "W3-7"])
+        expect("a window 3 resume, what is left starts", names(listed(resumed)["start now"]),
+               ["W3-5", "W3-6", "W3-7", "W3-R1", "W3-R2", "W3-R3"])
 
     arm("window 3", arm_window_3)
 
@@ -20385,7 +20421,8 @@ def check_failed_unit(plugin_path: Path, marketplace_root: Path) -> Result:
         packages = plan_mod._read_packages(marketplace_root / "harness" / "fixtures" / "packages-fixture.json")
         planned = plan_mod._window_3(packages, {p["id"]: f"i3-rev-{n}" for n, p in enumerate(packages, 1)},
                                      None, None if unnamed else written_on, [])
-        reviewed = sorted(u["name"] for plan_pass in planned["passes"] for u in plan_pass["units"])
+        reviewed = sorted(u["name"] for plan_pass in planned["passes"] for u in plan_pass["units"]
+                          if not u["id"].endswith(_SECOND_REVIEW_SUFFIX))
         expect(
             "a unit whose failed read touched one trade and whose passed read touched another does not write "
             "both as touched on a resend, and the window 3 plan of an addendum does not review both packages",
@@ -22773,10 +22810,44 @@ class _RepairRun:
         return "; ".join(self.plan_mod.manual_parts.span_text(s) for s in self.unit_of(unit).get("sections", []))
 
     def passes(self) -> list[str]:
-        return self.summary_mod.plan_passes(self.where / "read-plan.md")[1]
+        """The passes of manual parts and standard lines and of reviews: a pass of second reviews runs
+        inside `record`, right after its pass of reviews, as `second_reviews` says."""
+        return [p for p in self.summary_mod.plan_passes(self.where / "read-plan.md")[1]
+                if not _W3_STAGE_C_PASS_RE.search(p)]
 
     def units(self, pass_id: str) -> list[str]:
         return self.summary_mod.read_plan(self.where / "read-plan.md", 3, pass_id)["units"]
+
+    def second_reviews(self, pass_id: str) -> None:
+        """
+        A recorded pass of reviews `W3-<n>`'s pass of second reviews `W3-R<n>`, run and recorded as a
+        run does where no first review reached its allowance: each second review reads the handoff
+        and, where its first review was confirmed, finds nothing left and reports with every count 0
+        and every list none; where its first was not confirmed, it reviews the package whole, here a
+        package that harvests nothing and finds nothing. A pass already recorded, or one the plan does
+        not carry, is left as it is.
+        """
+        second = re.sub(r"W3-([1-9][0-9]*)$", r"W3-R\1", pass_id)
+        if second == pass_id or second not in self.summary_mod.plan_passes(self.where / "read-plan.md")[1]:
+            return
+        if any(line.startswith(f"pass: 3 {second} ")
+               for line in (self.where / "ledger.md").read_text(encoding="utf-8").splitlines()):
+            return
+        for unit in self.units(second):
+            mode = self.report_mod.handoff(self.where, unit)["mode"]
+            values = {"role": f"second, {mode}", "harvested": "rows 0, definition codes 0, spec sections 0, aliases 0",
+                      "searches": "0 run, 0 returned nothing"}
+            if mode == "whole":
+                searches, pages = self.report_mod.allowance(0, 0)
+                values.update(allowance=f"drawing searches {searches}, drawing pages {pages}", terms="0 listed, searched none")
+                (self.where / "reports" / f"{self.report_mod.review_id_of(unit)}-terms.txt").write_text("", encoding="utf-8")
+            elif mode != "none left":
+                raise ValueError(f"the handoff gives {unit} mode {mode}, where its first review left nothing")
+            code, out = self.settle(second, unit, _repair_review_report(
+                self.report_mod, unit, "Invented package", "00 00 00", **values), "give the invented package its second review")
+            if code != 0:
+                raise ValueError(f"the runner's check refuses {unit}'s honest second review: {out}")
+        self.record(second)
 
     def listing(self) -> str:
         return _run_script_main(self.lead_mod, ["passes", "--plan", str(self.where / "read-plan.md")])[1]
@@ -22799,6 +22870,8 @@ class _RepairRun:
         argv = ["check", "--kind", kind, "--report", str(path), "--owed", owed]
         if kind == "manual":
             argv += ["--spans", self.reads(unit)]
+        if unit.endswith(_SECOND_REVIEW_SUFFIX):
+            argv += ["--run-folder", str(self.where), "--unit", unit]
         code, out, _err = _run_script_main(self.report_mod, argv)
         self.append(*notes, f"verified 3 {pass_id} {unit} {fields} result {result}")
         if result == "ok":
@@ -22814,8 +22887,11 @@ class _RepairRun:
             return code, "", err
         answer = json.dumps([{"subjectPrefix": f"scopeItem:{u}-", "entryCount": (counts or {}).get(u, 0)}
                              for u in self.units(pass_id)])
-        return _run_script_main(self.lead_mod, ["record", str(self.where / "ledger.md"), "3", pass_id, "--plan",
-                                                str(self.where / "read-plan.md"), "--counts-json", answer])
+        recorded = _run_script_main(self.lead_mod, ["record", str(self.where / "ledger.md"), "3", pass_id, "--plan",
+                                                    str(self.where / "read-plan.md"), "--counts-json", answer])
+        if recorded[0] == 0:
+            self.second_reviews(pass_id)
+        return recorded
 
     def notes(self, review: str) -> list[str]:
         code, out, err = _run_script_main(self.notes_mod, ["--run", str(self.where), "--review", review])
@@ -26027,8 +26103,8 @@ _ALTERNATE_PINS: tuple[tuple[str, str], ...] = (
      "with reader mandate 4's one `search` for `Alternate`, judged by the work it changes, create it "
      "as reader mandate 4 says, on the trade that prices it"),
     ("agents/scope-reviewer.md", "or taking an alternate's words off a base row as mandate 4 says"),
-    ("agents/scope-reviewer.md", "are `search` calls and never among the fifty `search_set_text` "
-     "calls above"),
+    ("agents/scope-reviewer.md", "are `search` calls and never among the `search_set_text` calls "
+     "of your allowance"),
     ("skills/scope-run/SKILL.md", "an alternate the set names is one row of its own on the record, "
      "on the trade that prices it, marked as an alternate"),
 )
@@ -28937,6 +29013,357 @@ def _codex_text_checks(marketplace_root: Path) -> list[Result]:
     return found
 
 
+# --------------------------------------------------------------------------- #
+# The review's allowance and the package's second review
+# --------------------------------------------------------------------------- #
+
+# The allowance at fixed package sizes, pinned so a change to the script's constants is a change
+# made on purpose: (rows, definition codes) -> (drawing searches, drawing pages).
+_ALLOWANCE_PINS = {
+    (0, 0): (11, 10), (10, 0): (10, 9), (30, 0): (8, 7), (70, 0): (4, 4), (283, 0): (3, 3), (30, 100): (6, 5),
+}
+# What the shipped texts carry for the allowance, the search list and the second review.
+_SECOND_REVIEW_PINS: tuple[tuple[str, str], ...] = (
+    ("agents/scope-reviewer.md", "unit_report.py handoff --run-folder '<run folder>' --unit '<your unit id>'"),
+    ("agents/scope-reviewer.md", "unit_report.py allowance --rows <the rows on your harvested line> --codes "
+                                 "<the definition codes on it>"),
+    ("agents/scope-reviewer.md", "list ends or your allowance is reached, and never stop between"),
+    ("agents/scope-reviewer.md", "A review never stops before a limit is"),
+    ("agents/scope-reviewer.md", "settles neither and writes `headings written: none` and `rows ordered: none`"),
+    ("agents/scope-reviewer.md", "it always runs mandate 15 before step 10"),
+    ("agents/scope-reviewer.md", "manual_notes.py --run '<run folder>' --review '<the review id>'"),
+    ("skills/scope-run/SKILL.md", "Stage C is one second review per\n   package in passes `W3-R<n>`"),
+)
+
+
+def _second_review_report(report_mod, unit: str, **values: str) -> str:
+    """A review's report with the lines the allowance and the second review added, every other list none."""
+    base = {
+        "role": "first",
+        "harvested": "rows 30, definition codes 0, spec sections 1, aliases 0",
+        "searches": "8 run, 1 returned nothing",
+        "allowance": "drawing searches 8, drawing pages 7",
+        "terms": "20 listed, searched 1-8",
+        "bounds reached": "drawing searches 8: terms 9 to 20, and the comparisons and the headings",
+        "left": "steps 8, 9",
+    }
+    base.update(values)
+    return _repair_review_report(report_mod, unit, "Invented package", "00 00 00", **base)
+
+
+def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
+    errors: list[str] = []
+    run = _RepairRun(plugin_path, root, "second", [
+        {"id": "pkg-dr", "tradeCode": "08 11 13", "name": "Invented doors"},
+        {"id": "pkg-pt", "tradeCode": "09 91 00", "name": "Invented paint"},
+        {"id": "pkg-tl", "tradeCode": "09 30 00", "name": "Invented tile"},
+    ], [_repair_section("099100", 1, 4, "Invented painting")])
+    code, _out, err = run.plan()
+    if code != 0:
+        return [f"the plan refused: {err}"]
+    stage_a, review_pass = run.passes()[0], run.passes()[1]
+    for unit in run.units(stage_a):
+        kind = run.unit_of(unit)["kind"]
+        report = _whole_review_report(unit) if kind == "standard lines" else _repair_part_report(run, unit)
+        run.settle(stage_a, unit, report, "read the invented package")
+    run.record(stage_a)
+    doors, paint, tile = run.units(review_pass)
+    seconds = [unit + _SECOND_REVIEW_SUFFIX for unit in (doors, paint, tile)]
+    second_pass = review_pass.replace("W3-", "W3-R", 1)
+    if run.units(second_pass) != seconds:
+        errors.append(f"the pass of second reviews {second_pass} holds {run.units(second_pass)}, expected {seconds}")
+    (run.where / "reports" / f"{doors}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+    (run.where / "reports" / f"{paint}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 5)), encoding="utf-8")
+
+    def check(unit: str, text: str, owed: str = "none") -> tuple[int, str]:
+        path = run.where / "reports" / f"{unit}.check.md"
+        path.write_text(text, encoding="utf-8")
+        code, out, _err = _run_script_main(run.report_mod, [
+            "check", "--kind", "review", "--report", str(path), "--owed", owed,
+            "--run-folder", str(run.where), "--unit", unit])
+        return code, out
+
+    # The allowance, pinned, and its two lines as the review copies them.
+    for (rows, codes), want in _ALLOWANCE_PINS.items():
+        if run.report_mod.allowance(rows, codes) != want:
+            errors.append(f"the allowance for {rows} rows and {codes} codes is {run.report_mod.allowance(rows, codes)}, pinned {want}")
+    code, out, _err = _run_script_main(run.report_mod, ["allowance", "--rows", "30", "--codes", "0"])
+    if code != 0 or out.splitlines() != ["drawing searches: 8", "drawing pages: 7"]:
+        errors.append(f"the allowance command prints {out!r}")
+
+    # A first review that stopped at its allowance, honest: whole, nothing to mismatch.
+    honest = _second_review_report(run.report_mod, doors)
+    code, out = check(doors, honest)
+    if code != 0:
+        errors.append(f"an honest first review stopped at its allowance is refused: {out}")
+    # Each way a review stops early, or says it stopped where it did not, is a mismatch.
+    for label, values, want in (
+        ("stopped by choice", {"bounds reached": "none (review kept short, only 3 of 50 searches run)",
+                               "searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3",
+                               "left": "none"}, "bounds entry"),
+        ("stopped with no limit named", {"bounds reached": "none", "left": "none", "searches": "3 run, 0 returned nothing",
+                                         "terms": "20 listed, searched 1-3"}, "terms 17 of 20 not searched"),
+        ("a limit named and not used", {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-3"},
+         "bounds drawing searches 8 named, with 3 used"),
+        ("prose on the searches line", {"searches": "8 run, 1 returned nothing (reduced pass)"}, "searches line"),
+        ("an allowance of its own", {"allowance": "drawing searches 50, drawing pages 15"}, "allowance drawing searches 50"),
+        ("headings settled after stopping", {"headings written": "Invented heading"}, "headings written by a first review"),
+        ("left with no limit", {"bounds reached": "none", "terms": "20 listed, searched 1-20", "searches": "20 run, 0 returned nothing"},
+         "left steps 8, 9 with no allowance limit"),
+        ("no role line", {"role": None}, "role no `role:` line"),
+        ("a second review's role", {"role": "second, continue"}, "role second, continue"),
+        ("searches past the allowance", {"searches": "20 run, 0 returned nothing", "terms": "20 listed, searched 1-20",
+                                         "bounds reached": "none", "left": "none"}, "searches 20 sent, past an allowance of 8"),
+        ("pages past the allowance", {"pages opened": "\n".join(f"A-{n} file-a {n} invented term 1 read" for n in range(1, 9))},
+         "pages 8 drawing pages opened, past an allowance of 7"),
+        ("more terms searched than searches", {"searches": "3 run, 0 returned nothing", "terms": "20 listed, searched 1-20",
+                                               "bounds reached": "none", "left": "none"}, "terms 20 lines searched, with 3 searches sent"),
+    ):
+        text = _second_review_report(run.report_mod, doors, **{k: v for k, v in values.items() if v is not None})
+        if values.get("role", "") is None:
+            text = "".join(line + "\n" for line in text.splitlines() if not line.startswith("role:"))
+        code, out = check(doors, text)
+        if code != 3 or want not in out:
+            errors.append(f"{label}: the check answers {code} {out!r}, expected a mismatch naming `{want}`")
+    # A search the rate limit refused five times counts against the allowance, off `searches:`.
+    code, out = check(doors, _second_review_report(
+        run.report_mod, doors, searches="7 run, 1 returned nothing",
+        anomalies="unsearched invented term 8, refused by the rate limit five times, run only"))
+    if code != 0:
+        errors.append(f"an honest review whose eighth search the rate limit refused is refused: {out}")
+    # A search list under its floor.
+    (run.where / "reports" / f"{tile}-terms.txt").write_text("a\nb\nc\n", encoding="utf-8")
+    code, out = check(tile, _second_review_report(run.report_mod, tile, terms="3 listed, searched 1-3",
+                                                  **{"bounds reached": "none", "left": "none"}, searches="3 run, 0 returned nothing"))
+    if code != 3 or "under the floor of 20" not in out:
+        errors.append(f"a search list of three words for 31 harvested is not refused: {code} {out!r}")
+
+    # The first review verified: doors stopped at its allowance, paint searched its whole list.
+    run.settle(review_pass, doors, honest, "review Invented doors",
+               notes=(f"note 3 {review_pass} {doors} anomaly bound reached: drawing searches 8: terms 9 to 20, and the "
+                      f"comparisons and the headings",))
+    finished = _second_review_report(run.report_mod, paint, harvested="rows 3, definition codes 0, spec sections 1, aliases 0",
+                                     allowance="drawing searches 10, drawing pages 9",
+                                     searches="6 run, 2 returned nothing", terms="4 listed, searched 1-4",
+                                     **{"bounds reached": "none", "left": "none", "headings written": "none"})
+    code, out = check(paint, finished)
+    if code != 0:
+        errors.append(f"an honest first review that searched its whole list inside its allowance is refused: {out}")
+    run.settle(review_pass, paint, finished, "review Invented paint")
+    # Tile's first review failed its check: its second review reviews the package whole.
+    run.append(f"dispatch 3 {review_pass} {tile} sheets none purpose review Invented tile",
+               f"note 3 {review_pass} {tile} deviation Invented tile terms 3 of 20 not searched, no allowance limit "
+               f"reached, read 1", f"verified 3 {review_pass} {tile} {_REPAIR_OK} result mismatch")
+
+    modes = {unit: run.report_mod.handoff(run.where, unit) for unit in seconds}
+    if [modes[s]["mode"] for s in seconds] != ["continue", "none left", "whole"]:
+        errors.append(f"the handoff modes read {[modes[s]['mode'] for s in seconds]}, expected continue, none left, whole")
+    lines = run.report_mod.handoff_lines(modes[seconds[0]])
+    for want in ("mode: continue", "left: steps 8, 9", "terms: 20 listed, searched before 1-8", "terms not searched: 9-20"):
+        if want not in lines:
+            errors.append(f"the continue handoff does not print `{want}`: {lines}")
+    if not any("terms 3 of 20 not searched" in line for line in modes[seconds[2]]["owed"]):
+        errors.append(f"the whole handoff does not hand on the first review's failed check: {modes[seconds[2]]['owed']}")
+    code, out, _err = _run_script_main(run.report_mod, ["handoff", "--run-folder", str(run.where), "--unit", doors])
+    if code == 0:
+        errors.append("the handoff of a first review is not refused")
+
+    # The second reviews' reports, each in its mode.
+    second_doors = _second_review_report(
+        run.report_mod, seconds[0], role="second, continue", terms="20 listed, searched before 1-8, searched 9-16",
+        **{"bounds reached": "drawing searches 8: terms 17 to 20", "left": "steps 8",
+           "headings written": "Invented heading", "rows ordered": "Invented heading 2 changed"})
+    code, out = check(seconds[0], second_doors)
+    if code != 0:
+        errors.append(f"an honest second review that continued is refused: {out}")
+    for label, text, want in (
+        ("searched before misstated", second_doors.replace("searched before 1-8", "searched before 1-7"),
+         "terms searched before 1-7"),
+        ("the wrong mode", second_doors.replace("role: second, continue", "role: second, none left"),
+         "role second, none left"),
+    ):
+        code, out = check(seconds[0], text)
+        if code != 3 or want not in out:
+            errors.append(f"second review, {label}: the check answers {code} {out!r}, expected `{want}`")
+    quiet = _repair_review_report(run.report_mod, seconds[1], "Invented paint", "09 91 00", role="second, none left",
+                                  harvested="rows 0, definition codes 0, spec sections 0, aliases 0",
+                                  searches="0 run, 0 returned nothing")
+    code, out = check(seconds[1], quiet)
+    if code != 0:
+        errors.append(f"a second review whose first left nothing is refused: {out}")
+    code, out = check(seconds[1], quiet.replace("allowance: none", "allowance: drawing searches 12, drawing pages 10"))
+    if code != 3:
+        errors.append(f"a second review that left nothing to take and harvested anyway is not refused: {out}")
+
+    # Whole: the second review answers on `owed:` the check the first review failed, with the
+    # runner's `--owed none`, and is refused where it leaves it unanswered or answers what was not owed.
+    (run.where / "reports" / f"{tile}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+    handed = modes[seconds[2]]["owed"][0]
+    whole = _second_review_report(
+        run.report_mod, seconds[2], role="second, whole", owed=f"{handed} | put right in this read",
+        **{"bounds reached": "none", "left": "none", "searches": "20 run, 1 returned nothing",
+           "terms": "20 listed, searched 1-20", "allowance": "drawing searches 8, drawing pages 7"})
+    code, out = check(seconds[2], whole)
+    if code == 0:
+        errors.append("a whole second review searching 20 terms past its allowance of 8 is not refused")
+    whole = whole.replace("20 run, 1 returned nothing", "8 run, 1 returned nothing").replace(
+        "20 listed, searched 1-20", "20 listed, searched 1-8").replace(
+        "bounds reached: none", "bounds reached: drawing searches 8: terms 9 to 20").replace("left: none", "left: steps 8")
+    code, out = check(seconds[2], whole)
+    if code != 0:
+        errors.append(f"an honest whole second review answering the first review's failed check is refused: {out}")
+    code, out = check(seconds[2], whole.replace(f"owed: {handed} | put right in this read",
+                                                "owed: check read 1 failed: an invented check never failed"))
+    if code != 3:
+        errors.append(f"a whole second review answering a check nothing owed is not refused: {code} {out!r}")
+    # Its retry: a check of the first review its first read answered and passed is not handed on
+    # again, and one it left off `owed:`, or answered and failed, still is.
+    unanswered = whole.replace(f"owed: {handed} | put right in this read", "owed: none")
+    for case, first_read, still, failed in (
+        ("answered", whole, [], "headings not settled"),
+        ("left off", unanswered, [handed], "headings not settled"),
+        ("answered and failed", whole, [handed], f"owed {handed[:120]}, with no outcome of written or not needed"),
+    ):
+        retry = run.where / f"retry-{case.replace(' ', '-')}"
+        shutil.copytree(run.where, retry, ignore=shutil.ignore_patterns("retry-*", "legacy"))
+        run.ledger_mod.append_lines(retry / "ledger.md", [
+            f"dispatch 3 {second_pass} {seconds[2]} sheets none purpose give Invented tile its second review",
+            f"note 3 {second_pass} {seconds[2]} deviation Invented tile {failed}, read 1",
+            f"verified 3 {second_pass} {seconds[2]} {_REPAIR_OK} result mismatch"])
+        (retry / "reports" / f"{seconds[2]}.read-1.md").write_text(first_read, encoding="utf-8")
+        run.ledger_mod.append_lines(retry / "ledger.md", [
+            f"dispatch 3 {second_pass} {seconds[2]} sheets none purpose give Invented tile its second review"])
+        state = run.report_mod.handoff(retry, seconds[2])
+        if state["mode"] != "whole" or state["owed"] != still:
+            errors.append(f"a whole second review's retry after a read that {case} the first review's check "
+                          f"is handed {state['owed']}, expected {still}")
+        path = retry / "reports" / f"{seconds[2]}.check.md"
+        for report, want in ((whole, 3 if not still else 0), (unanswered, 0)):
+            path.write_text(report, encoding="utf-8")
+            code, out, _err = _run_script_main(run.report_mod, [
+                "check", "--kind", "review", "--report", str(path), "--owed", "none",
+                "--run-folder", str(retry), "--unit", seconds[2]])
+            if code != want:
+                errors.append(f"a whole second review's retry after a read that {case} the first review's check: "
+                              f"the check answers {code} {out!r}, expected {want}")
+        shutil.rmtree(retry, ignore_errors=True)
+
+    # A first review whose second read left no report: the second review's retry, handed its own owed
+    # file by the runner, answers the handoff's `no report from read 2` line and is not refused for it.
+    lost = run.where / "retry-no-report"
+    shutil.copytree(run.where, lost, ignore=shutil.ignore_patterns("retry-*", "legacy"))
+    run.ledger_mod.append_lines(lost / "ledger.md", [
+        f"dispatch 3 {review_pass} {tile} sheets none purpose review Invented tile",
+        f"note 3 {review_pass} {tile} deviation Invented tile no report, read 2",
+        f"verified 3 {review_pass} {tile} {_REPAIR_OK} result mismatch",
+        f"dispatch 3 {second_pass} {seconds[2]} sheets none purpose give Invented tile its second review",
+        f"note 3 {second_pass} {seconds[2]} deviation Invented tile headings not settled, read 1",
+        f"verified 3 {second_pass} {seconds[2]} {_REPAIR_OK} result mismatch",
+        f"dispatch 3 {second_pass} {seconds[2]} sheets none purpose give Invented tile its second review"])
+    lost_owed = run.report_mod.handoff(lost, seconds[2])["owed"]
+    if "no report from read 2" not in lost_owed:
+        errors.append(f"the handoff of a first review whose second read left no report does not say so: {lost_owed}")
+    (lost / "reports" / f"{seconds[2]}.read-1.md").write_text(
+        whole.replace(f"owed: {handed} | put right in this read", "owed: none"), encoding="utf-8")
+    owed_file = lost / "owed.txt"
+    owed_file.write_text(f"owed: {seconds[2]} read 2\nheld: none\ncheck read 1 failed: Invented tile headings not settled\n",
+                         encoding="utf-8")
+    answers = "\n".join(f"{line} | reviewed whole in this read" for line in run.report_mod.handoff(lost, seconds[2])["owed"])
+    path = lost / "reports" / f"{seconds[2]}.check.md"
+    path.write_text(whole.replace(f"owed: {handed} | put right in this read",
+                                  f"owed:\n{answers}\ncheck read 1 failed: Invented tile headings not settled | settled"),
+                    encoding="utf-8")
+    code, out, _err = _run_script_main(run.report_mod, [
+        "check", "--kind", "review", "--report", str(path), "--owed", str(owed_file),
+        "--run-folder", str(lost), "--unit", seconds[2]])
+    if code != 0:
+        errors.append(f"a second review's retry answering the handoff's `no report` line is refused: {out}")
+    shutil.rmtree(lost, ignore_errors=True)
+
+    # A first review's report written before reviews named what they left gives a whole second review.
+    legacy = run.where / "legacy"
+    shutil.copytree(run.where, legacy)
+    old_report = legacy / "reports" / f"{paint}.md"
+    old_report.write_text("".join(line + "\n" for line in old_report.read_text(encoding="utf-8").splitlines()
+                                  if line.split(":")[0] not in ("role", "allowance", "terms", "left")), encoding="utf-8")
+    if run.report_mod.handoff(legacy, seconds[1])["mode"] != "whole":
+        errors.append(f"a first review's report with no `left:` line gives mode {run.report_mod.handoff(legacy, seconds[1])['mode']}, not whole")
+    shutil.rmtree(legacy, ignore_errors=True)
+
+    # Continue keeps the first review's list: a list of ten, under the floor the second review's
+    # larger harvest would set, is no mismatch.
+    (run.where / "reports" / f"{doors}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 11)), encoding="utf-8")
+    kept = second_doors.replace("20 listed, searched before 1-8, searched 9-16", "10 listed, searched before 1-8, searched 9-10").replace(
+        "bounds reached: drawing searches 8: terms 17 to 20", "bounds reached: none").replace("left: steps 8", "left: none").replace(
+        "searches: 8 run, 1 returned nothing", "searches: 2 run, 0 returned nothing")
+    code, out = check(seconds[0], kept.replace("rows 30,", "rows 40,").replace(
+        "drawing searches 8, drawing pages 7", "drawing searches 7, drawing pages 6"))
+    if code != 0 or "floor" in out:
+        errors.append(f"a continuing second review keeping the first review's list of ten is refused: {out}")
+    (run.where / "reports" / f"{doors}-terms.txt").write_text(
+        "".join(f"invented term {n}\n" for n in range(1, 21)), encoding="utf-8")
+
+    # The closing report names the package that took a second review, and only what the second left.
+    run.append(f"note 3 {review_pass} {doors} anomaly not written: section 081113 p3 | invented requirement | no row | the allowance was reached",
+               f"note 3 {review_pass} {doors} anomaly not written: section 081113 p5 | invented anchor | no row | bound reached",
+               f"note 3 {review_pass} {doors} anomaly bound reached: subjects compared 12: invented frames against invented hardware")
+    run.settle(second_pass, seconds[0], second_doors, "give Invented doors its second review",
+               notes=(f"note 3 {second_pass} {seconds[0]} anomaly bound reached: drawing searches 8: terms 17 to 20",))
+    run.append("phase: window 3 complete")
+    report, _short = run.close()
+    for want in ("Invented doors: Claude reviewed this package a second time, after using every drawing search or page one review allows.",
+                 "the second review stopped at its limit of 8 drawing searches"):
+        if want not in report:
+            errors.append(f"the closing report does not say `{want}`")
+    if "terms 9 to 20" in report:
+        errors.append("the closing report names as left what the second review took")
+    if "invented requirement" in report:
+        errors.append("the closing report names as not written a requirement the second review took")
+    if "invented anchor" not in report:
+        errors.append("the closing report drops a requirement another limit of the first review left, which the second review did not take")
+    if "invented frames against invented hardware" not in report:
+        errors.append("the closing report drops a limit of the first review whose work its second review did not take")
+    if "Invented paint: Claude reviewed this package a second time" in report:
+        errors.append("the closing report names a package whose first review left nothing as one that took a second review")
+    return errors
+
+
+def check_second_review(plugin_path: Path, marketplace_root: Path) -> Result:
+    name = "second-review"
+    errors: list[str] = []
+    root = Path(__file__).parent / ".test-results" / "second-review"
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    for relative, phrase in _SECOND_REVIEW_PINS:
+        path = plugin_path / relative
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if phrase not in text:
+            errors.append(f"{relative} does not carry `{phrase}`")
+    scripts = plugin_path / "scripts"
+    plan_mod = _load_script_module(scripts / "plan_inventory.py", "plan_inventory")
+    report_mod = _load_script_module(scripts / "unit_report.py", "unit_report")
+    if not (plan_mod.SECOND_REVIEW_SUFFIX == report_mod.SECOND_REVIEW_SUFFIX == _SECOND_REVIEW_SUFFIX):
+        errors.append("the plan script and the report script name a second review's id differently")
+    try:
+        errors += _second_review_arms(plugin_path, root)
+    except Exception as e:
+        errors.append(f"the arm raised {type(e).__name__}: {e}")
+    detail = (
+        f"{len(_SECOND_REVIEW_PINS)} phrases of the reviewer and the skill; the allowance pinned at "
+        f"{len(_ALLOWANCE_PINS)} package sizes and printed as the review copies it; the report check over a first "
+        "review stopped at its allowance, honest, and nine ways a review stops early or says it stopped where it did "
+        "not, each a mismatch, and a search list under its floor; the handoff of three second reviews, one continuing "
+        "a first review that stopped, one whose first left nothing and one whose first failed its check, each in its "
+        "mode with what it takes; the second reviews' reports held to their modes; the closing report naming the "
+        "package that took a second review and only what the second left; bound: invented run folders, not a live run"
+    )
+    return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
+
+
 def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[Result], bool]:
     """Run all Layer 1 checks. Returns (results, all_passed)."""
     results = [
@@ -28994,6 +29421,7 @@ def run_static_checks(plugin_path: Path, marketplace_root: Path) -> tuple[list[R
         check_review_size_cuts(plugin_path, marketplace_root),
         check_slim_review_repair_2(plugin_path, marketplace_root),
         check_slim_review_repair_3(plugin_path, marketplace_root),
+        check_second_review(plugin_path, marketplace_root),
         check_code_lists(plugin_path, marketplace_root),
         check_nothing_to_install(plugin_path, marketplace_root),
         check_full_tool_names(plugin_path, marketplace_root),

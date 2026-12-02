@@ -594,7 +594,7 @@ def _gone_pages_said(gone: list[tuple[str | None, int]]) -> str:
 
 def _review_of(unit: str) -> str:
     """The review unit of a window 3 unit's package: a manual part or standard lines unit id less its ending."""
-    return re.sub(r"(?:c-[1-9][0-9]*|s-1)$", "", unit)
+    return re.sub(r"(?:c-[1-9][0-9]*|s-1|r-1)$", "", unit)
 
 
 def _spans(text: str) -> list[tuple[str, int, int]]:
@@ -670,6 +670,7 @@ class Facts:
         self.window_2 = self._shaped("plan/window-2.json", _json(folder / "plan" / "window-2.json"), dict, None)
         empty3 = {"present": False, "units": {}, "omissions": [], "left_out": [], "unnamed": False}
         self.plan3 = self._guard("the window 3 read plan", lambda: read_plan_3(folder), empty3) or empty3
+        self._taken: dict[str, str | None] = {}
         # The manual parts and standard lines units of a package deleted after window 3 was planned,
         # which the read plan no longer carries, off the plan file, and each deleted review's name.
         gone = self._guard("the window 3 plan file", lambda: gone_units(folder, self.plan3["units"]), ({}, {}))
@@ -745,7 +746,7 @@ class Facts:
         verified_at: dict[str, int] = {}
         review_of: dict[str, str] = {}
         for unit, planned in self.plan3["units"].items():
-            if planned["kind"] == "review":
+            if planned["kind"] == "review" and _review_of(unit) == unit:
                 review_of[unit] = planned["package"]
         for line_no, line in self.led.get("verified_lines", []):
             if line["window"] == "3" and line["unit"] in review_of and line["result"] == "ok":
@@ -766,9 +767,9 @@ class Facts:
             package = by_trade.get(other.group(2))
             review = unit_of_package.get(package or "")
             written_at = note.get("at")
-            if review and review != note["unit"] and review in verified_at and written_at is not None \
+            if review and review != _review_of(note["unit"]) and review in verified_at and written_at is not None \
                     and verified_at[review] < written_at:
-                said = f"{package}: an item from the {review_of.get(note['unit'], 'another')} review, written after its own review"
+                said = f"{package}: an item from the {review_of.get(_review_of(note['unit']), 'another')} review, written after its own review"
                 if said not in out:
                     out.append(said)
         return out
@@ -952,17 +953,53 @@ class Facts:
         gone = [(self.gone_reviews.get(review), count) for review, count in gone_pages.items() if count]
         return pages, not_known, by_package, gone
 
+    def taken_by_second(self, unit: str) -> str | None:
+        """
+        The mode a first review's second review ran in, `continue` or `whole`, where that second
+        review's latest read verified ok off its own report and it took work from the first; None
+        where the unit is no first review, its second review did not verify ok, its report is not on
+        file whole, or the first left it nothing.
+        """
+        if unit in self._taken:
+            return self._taken[unit]
+        self._taken[unit] = self._taken_by_second(unit)
+        return self._taken[unit]
+
+    def _taken_by_second(self, unit: str) -> str | None:
+        if unit != _review_of(unit):
+            return None
+        second = unit + unit_report.SECOND_REVIEW_SUFFIX
+        if second not in self.ok["3"]:
+            return None
+        state, path = self.report_state(second, "review")
+        if state != "reader" or path is None:
+            return None
+        try:
+            found = unit_report.sections(unit_report.report_text(path.read_bytes()) or "", unit_report.REVIEW_LABELS)
+        except (OSError, unit_report.ReportError):
+            return None
+        role = " ".join(found.get("role", [])).strip()
+        mode = role[len("second, "):] if role.startswith("second, ") else ""
+        return mode if mode in ("continue", "whole") else None
+
     def not_checked(self) -> list[dict]:
         """
         Each entry of the `sections not checked:` and `families not checked:` lines of the report
         each window 3 review's and manual part's latest read verified ok counts off, where the
         reader's own report is on file and whole, with the unit, its kind, its label and, for a
         manual part, the planned spans its `spans read:` lines leave off. A restored report, or
-        none on file, is named elsewhere as pages not known.
+        none on file, is named elsewhere as pages not known. A first review whose second review took
+        its work gives none of what the second took: on a second review of the whole package, no
+        entry; on one that continued it, no family left when the allowance was reached, which the
+        second review checks again, and no section whose searches ran out. The second review names
+        what it left itself.
         """
         out: list[dict] = []
         for unit, planned in self.plan3["units"].items():
             if planned["kind"] not in ("review", "manual") or unit not in self.ok["3"]:
+                continue
+            taken = self.taken_by_second(unit) if planned["kind"] == "review" else None
+            if taken == "whole":
                 continue
             state, path = self.report_state(unit, planned["kind"])
             if state != "reader" or path is None:
@@ -976,6 +1013,9 @@ class Facts:
             unread = [span for span in planned["spans"] if span not in read]
             for label in ("sections not checked", "families not checked"):
                 for entry in unit_report._report_items(found.get(label, [])):
+                    if taken == "continue" and ((label == "families not checked" and unit_report.ALLOWANCE_LEFT in entry)
+                                                or REVIEW_SPENT_RE.match(entry)):
+                        continue
                     out.append({"unit": unit, "kind": planned["kind"], "label": label, "entry": entry,
                                 "unread": unread, "package": planned["package"]})
         return out
@@ -1539,14 +1579,28 @@ def gaps(facts: Facts) -> list[dict]:
                 f"the standard line {line} for {group}",
                 f"{group}: the review found the condition of the standard line {line} at {where} after the "
                 f"line was written or left ({what}), and wrote nothing for it. Check the line yourself.")
-    # A review that reached one of its bounds: the limit, then what it left, in the review's words.
+    # Each package whose review reached its allowance and whose second review took what it left.
+    for unit, planned in facts.plan3["units"].items():
+        if planned["kind"] == "review" and facts.taken_by_second(unit):
+            package = planned["package"]
+            add(("second review", unit), f"the second review of {package}",
+                f"{package}: Claude reviewed this package a second time, after using every drawing search or "
+                f"page one review allows. Anything the second review left is named below.")
+    # A review that reached one of its bounds: the limit, then what it left, in the review's words. A
+    # first review's bound whose work its second review took is left out, and the second names what
+    # it left: every bound where the second reviewed the package whole, and the allowance's where it
+    # continued the first, which takes the steps the allowance left and no other read's.
     for note in led["notes"]:
         bound = BOUND_REACHED_RE.match(note["clause"]) if note["kind"] == "anomaly" and note["window"] == "3" else None
+        taken = facts.taken_by_second(note["unit"]) if bound else None
+        if taken == "whole" or (taken == "continue" and bound.group(1).strip().lower() in unit_report.ALLOWANCE_BOUNDS):
+            continue
         if bound:
             group = facts.group_name("3", note["unit"])
+            which = "second review" if _review_of(note["unit"]) != note["unit"] else "review"
             add(("bound", note["unit"], bound.group(1), bound.group(3)), f"{group}: {bound.group(1)}",
-                f"{_cap(group)}: the review stopped at its limit of {bound.group(2)} {bound.group(1)}. What the "
-                f"review left, in its report's words: “{facts.say(bound.group(3), group)}”.")
+                f"{_cap(group)}: the {which} stopped at its limit of {bound.group(2)} {bound.group(1)}. What the "
+                f"{which} left, in its report's words: “{facts.say(bound.group(3), group)}”.")
     # Words a review could not search.
     unsearched: dict[str, list[str]] = {}
     for note in led["notes"]:
@@ -1619,7 +1673,10 @@ def mark_outstanding(facts: Facts) -> None:
     Mark each `not written:` note still outstanding: the entries of a unit's latest read that
     verified ok, which noted again each one it still did not write, and of every read after it; and
     of every read where none verified ok, a skipped unit among them. A read that verified ok answered
-    every earlier entry, written or not needed, so an earlier read's entries are history.
+    every earlier entry, written or not needed, so an earlier read's entries are history. A first
+    review's entries its second review took are history too, the second noting again each one it
+    still did not write: every entry where the second reviewed the package whole, and each one left
+    when the allowance was reached where it continued the first, never one another limit left.
     """
     led = facts.led
     for note in led["notes"]:
@@ -1627,6 +1684,9 @@ def mark_outstanding(facts: Facts) -> None:
             continue
         ok_reads = [k for k, result in led["results"].get((note["window"], note["unit"]), {}).items() if result == "ok"]
         note["outstanding"] = not ok_reads or note["attempt"] >= max(ok_reads)
+        taken = facts.taken_by_second(note["unit"]) if note["window"] == "3" and note["outstanding"] else None
+        if taken == "whole" or (taken == "continue" and unit_report.ALLOWANCE_LEFT in note["clause"]):
+            note["outstanding"] = False
 
 
 # --------------------------------------------------------------------------- #

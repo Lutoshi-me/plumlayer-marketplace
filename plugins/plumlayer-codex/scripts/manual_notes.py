@@ -147,6 +147,9 @@ def notes(run: Path, review: str) -> list[str]:
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise NotesError(f"no window 3 plan file to read at {plan_path}: {e}") from e
+    # A second review (its review's id with `r-1` after it) reads the notes of its first review.
+    if review.endswith(plan_inventory.SECOND_REVIEW_SUFFIX):
+        review = review[: -len(plan_inventory.SECOND_REVIEW_SUFFIX)]
     chain = next((c for c in plan.get("chains", []) if c.get("review") == review), None)
     if chain is None:
         raise NotesError(f"the window 3 plan carries no chain for {review}")

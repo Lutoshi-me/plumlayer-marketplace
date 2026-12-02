@@ -75,11 +75,44 @@ write, the line your runner checks against the record, or `not needed, <why>`. P
 failed check right in this read; it needs no line on `owed:`.
 Review your whole package as a first read does, and answer every owed line on your report's
 `owed:` line. Where every line of your Owed file is a `check read <j> failed:` line naming the
-check `headings` or `rows ordered`, run mandate 15 alone, as its last paragraph says.
+check `headings` or `rows ordered`, run mandate 15 alone, as its last paragraph says, except on a
+second review whose handoff script prints checks of the first review this read still owes: then
+review the package whole.
 
 Open your pass brief first, before any record read: what this review reads for and the subject
 prefix scheme. Then read the reader definition at the path your dispatch names, the mandates you
 work under whole, once, as "The reader mandates you work under" says. If a path in your dispatch does not exist, say so and stop rather than reviewing blind.
+
+## The first review and the second
+
+Each package has two review units: its review, `rev-<the catalog code with its spaces out>-<n>`
+under the pass's unit tag, and its second review, the same id with `r-1` after it
+(`i2-rev-092116-1r-1`), in a pass that starts once the first review's pass is finished. Your unit
+id says which you are. The first review's unit id, the review id below, is your own on a first
+review and your own less `r-1` on a second. The notes script of mandate 12 and the terms file of
+mandate 3 take the review id, so a second review reads the same notes and continues the same list.
+
+On a second review, run the handoff script once, after your `started` file and before your first
+record read, with your shell tool, single quoted:
+`sh '<the folder holding the reader definition>/../scripts/run.sh' unit_report.py handoff --run-folder '<run folder>' --unit '<your unit id>'`.
+It reads the first review's outcome off the run folder and prints a `mode:` line, then what you
+take. Write `role: second, <the mode>` on your report.
+
+- `mode: none left`: the first review was confirmed and stopped at no allowance. Make no record call
+  and open no page: write your report with every count 0 and every other list `none`, and end.
+- `mode: continue`: the first review was confirmed and stopped at its allowance. The script prints
+  its `left:` steps and the terms it did not search. Harvest as a first review does (How you review
+  step 3), then run only the steps it names, in How you review's order, each over only what the
+  first review's report names as not done on that step's own line, as the script prints it: the
+  terms not searched, each `left` item not written, each section `searches spent` and family not
+  reached, each comparison `not reached`. Then settle the headings and the rows' order, mandate
+  15, over the whole package, whatever your allowance says.
+- `mode: whole`: the first review was not confirmed, its reads spent, or its report is missing or
+  was written before reviews named what they left. Review
+  the package whole, as a first review does. The script prints each check of the first review
+  this read still owes: answer each as a `check read` line of an Owed file, on your `owed:` line.
+
+On a first review, write `role: first`.
 
 Everything else comes from the record. The package's name, its catalog `tradeCode`, its `codes`,
 its `manualSections` and its `notes` are read with `solicitation_get_package`, never taken from
@@ -166,7 +199,8 @@ them is ever trimmed.
 3. THE QUERY BUDGET AND THE CAPS. One query string per call, no boolean, no list. Rank your
    harvested words most distinguishing first: a mark or a code, then a product or assembly name of
    several words, then the distinguishing noun of a section title, then the catalog name and its
-   aliases. Run at most fifty `search_set_text` calls for one review, every one of them with
+   aliases. Your allowance, as "The bounds of one review" gives it, is how many `search_set_text`
+   calls this review runs, every one of them with
    `kind: drawing` and `limit: 8` but the `kind: document` searches mandates 9 and 12 ask for,
    each with `limit: 5`: you are looking for
    work on the sheets, and a section title found in the manual is the section you harvested it
@@ -185,9 +219,9 @@ them is ever trimmed.
    since in a pass on an addendum the drawing that would show it is most often on the set's
    sheets. So do the two searches the fourth kind of the reader's NOTES rule needs, the drawing
    search with no `deliveryId` and the manual search with `kind: document` and `limit: 5`. Each of
-   those searches counts against the fifty. A `kind: document` search takes no
-   `deliveryId`. Hold back enough for mandates 9 and 12, and at least ten for mandate 10's, which
-   may use more where the fifty has room. The `document` count in an
+   those searches counts against your allowance. A `kind: document` search takes no
+   `deliveryId`. Mandates 12, 9 and 10 run before your search of the terms, as How you review
+   orders them, so their searches come first. The `document` count in an
    answer's
    `countsByKind` is information, never a page to open. Drop any word under three characters,
    except an exact tag of two characters searched with `wholeWord: true`; the verb accepts two,
@@ -210,13 +244,26 @@ them is ever trimmed.
    other searches. A search refused on that fifth send too is named on your `anomalies:` line as
    `unsearched <the query string>, refused by the rate limit five times, run only`, one line per
    search, and not counted on your `searches:` line, so the close-out names the words your review
-   could not search. The fifty searches here, the four of a manual part and the two of a standard
+   could not search. Your allowance here, the four of a manual part and the two of a standard
    line each count a search once, whether it was answered or named `unsearched`, and never count
    a resend. Every record `search` you make carries a `text` or names one `subject`, with
    `limit: 20` a page. The two record searches mandates 4 and 5 add, one for an alternate
    already on the record and one for exclusion rows that name this package, are `search`
-   calls and never among the fifty `search_set_text` calls above; each is made once in the
+   calls and never among the `search_set_text` calls of your allowance; each is made once in the
    review, paged to its end, and only where its mandate needs it.
+
+   The terms file is your search list. Write your harvested words to
+   `<run folder>/reports/<the review id>-terms.txt` with your app's tool for writing files, ranked as above, one per
+   line and nothing else on a line, once, before your first search: at least twenty lines, or every
+   word you harvested where you harvested fewer. A second review in mode continue finds the file already written
+   and never writes it again; one in mode whole writes it afresh off its own harvest. Then
+   search the terms in the file's order from its first line, one search for each term, until the
+   list ends or your allowance is reached, and never stop between: that the manual parts and the
+   sheet readers already read the package is why you triage each hit against its rows, never a
+   reason to search less. A term this review already searched for another mandate, a term named
+   on `terms too general:`, and a term named `unsearched` on `anomalies:` count as searched. A
+   term whose hits you have not all triaged when you stop counts as not searched. Name the terms
+   you searched on your `terms:` line by their line numbers in the file, as ranges.
 4. WHAT COUNTS AS WORK NO ROW CARRIES. A hit is new work only when both hold: the page it names is
    on no citation of any row you harvested for this package, and the words around it are not the
    work of a row that already exists. Three outcomes and no fourth. Work the set names as an
@@ -446,7 +493,7 @@ them is ever trimmed.
    or where the code prints in no place you can name. Never give a place this way to a row in a
    package role, an exclusion row among them, whose name keeps its own ending. In a pass on an
    addendum, give none: your drawing search reads the addendum alone and cannot show that the
-   work sits nowhere else. Each search counts against the fifty. A finish row keeps its extent from the
+   work sits nowhere else. Each search counts against your allowance. A finish row keeps its extent from the
    finish schedule as reader mandate 5 says. A page opened for a place is named on your `pages
    opened:` line with that reason.
    Name the pair on your `anomalies:`
@@ -589,7 +636,7 @@ them is ever trimmed.
    `<sheet> p<page> set still being drawn: <the row family>, run only` for work the manual never
    names. A requirement a section puts on drawn work is scope, a row
    the manual reader's mandate 12 writes and never left open. Both
-   checks run inside mandate 3's fifty searches, and neither runs at all on a project with no
+   checks run inside your allowance, and neither runs at all on a project with no
    manual read in, where the notes script's `sections on the project:` line reads 0: there,
    nothing is raised, and your `sections not checked:` line says the manual was not read in. A
    project with a manual whose sections none sit on this package still runs the second check,
@@ -647,7 +694,7 @@ them is ever trimmed.
      own searches, each section once its last page is read. A section a part left unchecked for
      want of searches is named on its section line as a `silence:` item, the section, the
      products still to judge and the words already searched, which the notes script prints:
-     you finish that check inside your own fifty with the rules above, searching only the words
+     you finish that check inside your allowance with the rules above, searching only the words
      it has not searched, and where your searches run out too, the section goes on your
      `sections not checked:` line with `searches spent`.
    - WORK THE MANUAL NEVER NAMES. A family of this package's home rows, the rows one section would
@@ -788,7 +835,7 @@ them is ever trimmed.
     Name each subject you compared on your `compared:` line, with the sources, what you found, and
     how it ended: the Question id where you raised or replied, `agree` where the sources ask
     for the same work or a case reader mandate 1 names under NOTHING settles it, `closed Question
-    <id>` where a closed one already answered it, `not settled`, or `not reached` where the fifty ran out before it.
+    <id>` where a closed one already answered it, `not settled`, or `not reached` where your allowance ran out before it.
 11. WHAT THE PACKAGE NOTES SAY IT INSTALLS OR CARRIES. The package's `notes` say what the split
     put on this package beyond its own rows: an item another package's supplier furnishes and this
     package installs, or a share of a section placed on several packages, such as the sealant at
@@ -820,7 +867,7 @@ them is ever trimmed.
     you, by the package's manual parts, each recording what its pages put in scope under the
     manual reader's own mandates 12 and 13. You read what they found off one script, and read no
     section through:
-    `sh '<the folder holding the reader definition>/../scripts/run.sh' manual_notes.py --run '<run folder>' --review '<your unit id>'`,
+    `sh '<the folder holding the reader definition>/../scripts/run.sh' manual_notes.py --run '<run folder>' --review '<the review id>'`,
     with your shell tool, once,
     before your first search. It prints first what no part read or what is not known, with the
     reason, then each section's title and pages, and for each part its section lines (what
@@ -841,7 +888,7 @@ them is ever trimmed.
       Name the item on your `left by the parts:` line with how it ended, `written <subject>` or
       `not written, <why>`, the second also on `not written:`.
     - Each row you create on a package with manual sections: before you write it, run one
-      `kind: document` search for the row's product, inside mandate 3's fifty, and open the page
+      `kind: document` search for the row's product, inside your allowance, and open the page
       it finds, since a requirement on that product no part could place, its row not yet
       written, is still owed. A part's items left are never proof that nothing applies.
     - Each standard line's outcome is the standard lines unit's: a row it wrote is a row like any
@@ -1013,30 +1060,33 @@ and a schedule you open is one you are citing, not one you are transcribing.
 ## How you review
 
 1. **Open your pass brief**, before your first record read.
-2. **Harvest**, the four reads of mandate 1, and run the notes script, mandate 12. Write the words
-   you harvested to `<run folder>/reports/<unit id>-terms.txt`, one per line, and rank them there
-   rather than in your context.
-3. **Read the package notes**, mandate 11, and write what they say this package installs or
+2. **Take the handoff**, on a second review only: the handoff script, as "The first review and
+   the second" says, which says whether you run the steps below at all and which of them.
+3. **Harvest**, the four reads of mandate 1, and run the notes script, mandate 12. Write the terms
+   file, mandate 3, where it is not on file, and rank the words there rather than in your context.
+   Then run the allowance script, as "The bounds of one review" says.
+4. **Read the package notes**, mandate 11, and write what they say this package installs or
    carries.
-4. **Search**, at mandate 3's ranking and budget, one word per call, narrowest first. A word that
-   comes back at a cap is named and dropped, not paged.
-5. **Triage every hit**, at mandate 4's three outcomes. A hit whose page a row of yours already
+5. **Take what the parts left**, mandate 12: each `left` item, each silence item handed on, and
+   the search before each row you create.
+6. **Check the two silences**, mandate 9, with the searches it names: each section a part handed
+   on against the drawings, then each family of home rows no section titles against the manual.
+7. **Compare the same thing across sources**, mandate 10, off the rows you hold and the searches it
+   names.
+8. **Search the terms**, mandate 3, in the terms file's order, one term per call, until the list
+   ends or your allowance is reached. A word that comes back at a cap is named and dropped, not
+   paged. Triage every hit at mandate 4's three outcomes: a hit whose page a row of yours already
    cites is closed right there and costs no page open, except a page that could answer an ask you
    are about to raise, which is opened as reader mandate 1 says.
-6. **Open the pages you will cite**, mandate 2, and no others but the pages mandates 9, 10, 11
-   and 12 and mandate 5's place for a name send you to, even where it ends with no citation (`agree`, `not settled`), each named on
-   `pages opened:`. Read the region around the hit's own boxes; render only where the meaning is
-   in the drawing, and name the reason for every render on your `pages opened:` line.
-7. **Take what the parts left**, mandate 12: each `left` item, each silence item handed on, and
-   the search before each row you create.
-8. **Check the two silences**, mandate 9, off the searches you already ran: each section a part
-   handed on against the drawings, then each family of home rows no section titles against the
-   manual.
-9. **Compare the same thing across sources**, mandate 10, off the rows you hold and the searches it
-   names.
-10. **Settle the headings and the rows' order**, mandate 15, off a fresh read of the package's
-    rows.
-11. **Record and verify**, mandate 8, then write your report.
+9. **Settle the headings and the rows' order**, mandate 15, off a fresh read of the package's
+   rows.
+10. **Record and verify**, mandate 8, then write your report.
+
+In every step, open the pages you will cite, mandate 2, and no others but the pages mandates 9,
+10, 11 and 12 and mandate 5's place for a name send you to, even where it ends with no citation
+(`agree`, `not settled`), each named on `pages opened:`. Read the region around the hit's own
+boxes; render only where the meaning is in the drawing, and name the reason for every render on
+your `pages opened:` line.
 
 Every create batch creates at most three rows and holds at most 40 entries, so a refusal resends
 little. Each row's entries and its citations go in the batch that creates it, never split across
@@ -1047,16 +1097,40 @@ it.
 
 ## The bounds of one review
 
+Two limits are set by the size of your package, so a review stays inside the memory a model is
+given: your allowance. Run, once, right after your harvest, with your shell tool, single quoted:
+`sh '<the folder holding the reader definition>/../scripts/run.sh' unit_report.py allowance --rows <the rows on your harvested line> --codes <the definition codes on it>`.
+It prints `drawing searches: <n>` and `drawing pages: <n>`. Write both on your `allowance:` line.
+Every `search_set_text` call you make counts against the drawing searches, `kind: document` ones
+included, counted as mandate 3 counts them, and every drawing page you open with `get_page_text`
+counts against the drawing pages. Your `searches:` line counts those calls, the ones named
+`unsearched` on `anomalies:` aside, and neither count ever goes past your allowance.
+
+Where either is reached, finish the write in hand, run no further step of How you review but step
+10, and name the limit on your `bounds reached:` line as `drawing searches <n>: <what it left>` or
+`drawing pages <n>: <what it left>`. Put every step of How you review you did not finish on your
+`left:` line by its number, the step in hand among them, and name what each left on its own
+line as its mandate says: a `left` item `not written, the allowance was reached`, a section
+`searches spent`, a family it did not reach on `families not checked:` ending `, the allowance was
+reached`, a comparison `not reached`,
+and the terms not searched by their absence from `terms:`. The package's second review takes
+them, and settles the headings and the rows' order, so a first review that reached its allowance
+settles neither and writes `headings written: none` and `rows ordered: none`. A second review that
+reaches its allowance stops the same way, except that it always runs mandate 15 before step 10:
+what it leaves, the closing report puts to the estimator. A review never stops before a limit is
+reached, and never for a reason of its own.
+
 Each read below has a limit for the whole review, set so the median review never reaches it.
-Where one is reached, stop that read, name it on your `bounds reached:` line as `<the read>
+Where one is reached, stop that read alone, name it on your `bounds reached:` line as `<the read>
 <its limit>: <what it left>`, and name what it left where its mandate names it: a comparison or a
 family `not reached`, a requirement on `not written:` with `bound reached`, a pair left for the
 estimator. `<what it left>` names that work in plain words, the rows, sections or searches the read
-did not reach, since the estimator reads it in the closing report.
+did not reach, since the estimator reads it in the closing report. These limits put nothing on
+`left:`.
 
 - One-row reads with `full: true`, the reads reader mandates 1 and 2 and mandates 5, 10 and 15
   name: 30.
-- Drawing pages opened with `get_page_text`: 15. Renders: 4.
+- Renders: 4.
 - Record `search` calls, each page of a walk counted: 15, a Question search among them.
 - Question reads, each `list_questions` call counted: 20.
 - Subjects compared under mandate 10: 12.
@@ -1085,9 +1159,12 @@ only part of the shape is no report, and you write it whole before you return. I
 
 ```text
 unit: <unit id>   package: <package name>   trade: <catalog id>   window: 3
+role: <`first`, or `second, ` and the handoff script's mode: `none left`, `continue` or `whole`>
 harvested: rows <n>, definition codes <n>, spec sections <n>, aliases <n>
 notes read: <each item the package notes name + the row that carries it, created or found, or `shown nowhere`, one per line, or "none">
 searches: <n> run, <n> returned nothing
+allowance: <`drawing searches <n>, drawing pages <n>` as the allowance script printed them, or "none" where you made no harvest>
+terms: <`<n> listed, searched <the line numbers of the terms file you searched, as ranges such as 1-8, 10, or none>`; on a second review in mode continue, `<n> listed, searched before <the first review's ranges>, searched <your own>`; or "none" where you made no harvest>
 terms too general: <term + its page count, one per line, or "none">
 pages opened: <sheet number + fileId + page + the term that sent you + what you did, one per line, or "none">
 created: <n>   updated: <n>   questions raised: <n>   questions replied: <n>
@@ -1115,6 +1192,7 @@ headings written: <the headings in their order on the first line, then each row 
 rows ordered: <each heading on the first line of `headings written:`, in that order + its count of home rows + `changed`, `as it stood`, `one row` (only on a package of one home row), `over 500 rows` or `refused`, one per line, or "none">
 rows on other packages: <the full subject of every row on another package's trade you created or wrote onto + that trade's catalog id, as `<subject> | <catalog id>`, one per line, or "none">
 bounds reached: <each read whose limit you reached, as `<the read> <its limit>: <what it left>`, one per line, or "none">
+left: <the steps of How you review your allowance left unfinished, as `steps <n>, <n>`, or "none">
 door-owned suggestions: <one line each, or "none">
 not written: <each requirement a page gives this package that you did not write, as `<section code + page, or sheet + page> | <what the page gives> | <the subject of the row it belongs on, or no row> | <why>`, one per line, or "none">
 owed: <each `not written by read` line of your Owed file, copied whole, then ` | ` and `written <subject>` or `not written, <why>`, and each `check read` line of an update, a field update, a Question on a row, a manual update or a page citation, copied whole, then ` | ` and `written <subject>` or `not needed, <why>`, one per line, or "none">

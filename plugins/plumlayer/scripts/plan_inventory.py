@@ -703,6 +703,10 @@ STANDARD_LINES_KIND = "standard lines"
 REVIEW_KIND = "review"
 # A package's standard lines unit, after its review's id.
 STANDARD_LINES_SUFFIX = "s-1"
+# A package's second review, after its review's id: the review that takes what the first review's
+# allowance left, in stage C. Its unit line reads as a review's, so the runner dispatches and
+# checks it as one.
+SECOND_REVIEW_SUFFIX = "r-1"
 # What each stage's passes read for, on their `reads for:` line.
 STAGE_A_READS_FOR = "manual parts and standard lines"
 STAGE_B_READS_FOR = "package reviews"
@@ -3336,10 +3340,12 @@ def _read_plan_window_3_bindings(path: Path) -> list[tuple[str, str]] | None:
         if "window: 3" not in lines:
             continue
         block_package = next((line[len("package: "):] for line in lines if line.startswith("package: ")), None)
-        # A continuation reads for its review's package and is bound in the plan file alone.
+        # A continuation reads for its review's package and is bound in the plan file alone, and a
+        # second review is its review's id with SECOND_REVIEW_SUFFIX after it, bound nowhere.
         units = [
             m for m in (_READ_PLAN_REVIEW_RE.match(line) for line in lines)
             if m is not None and CONTINUES_MARK not in m.group(0) and STANDARD_LINES_MARK not in m.group(0)
+            and not m.group("unit").endswith(SECOND_REVIEW_SUFFIX)
         ]
         for match in units:
             package_id = match.group("package") or (block_package if len(units) == 1 else None)
@@ -3627,6 +3633,11 @@ def _window_3(
     more is refused. Every stage B pass waits for every stage A pass this plan schedules, and every
     pass after `W3-1` for `W3-1` too.
 
+    Stage C: each stage B pass `W3-<n>` has a pass `W3-R<n>` of its reviews' second reviews, in the
+    same order, each unit its review's id with SECOND_REVIEW_SUFFIX after it, waiting for every
+    stage A pass and for `W3-<n>`. A second review takes what its first review's allowance left, and where it left nothing
+    ends at once. Its id is derived and bound nowhere: the plan file keeps the review's id alone.
+
     `written_on`, the folded trades an addendum's pass wrote on, keeps only the reviews of the
     packages covering those trades, and their chains, and every other package is named as left out.
     """
@@ -3795,6 +3806,16 @@ def _window_3(
             "waits": waits,
         })
 
+    # Stage C.
+    for number, group in enumerate(groups, 1):
+        passes.append({
+            "id": _tagged(f"W3-R{number}", tag),
+            "name": "Second package reviews: " + ", ".join(review["name"] for review in group),
+            "readsFor": STAGE_B_READS_FOR,
+            "units": [dict(review, id=review["id"] + SECOND_REVIEW_SUFFIX, kind=REVIEW_KIND) for review in group],
+            "waits": [*stage_a_ids, _tagged(f"W3-{number}", tag)],
+        })
+
     shared = [r for r in reviews if len(members[r["tradeKey"]]) > 1]
 
     def distinct_codes(rows: list[dict]) -> list[str]:
@@ -3817,6 +3838,7 @@ def _window_3(
         "stageA": len(stage_a),
         "stageAKept": keep,
         "stageB": len(groups),
+        "stageC": len(groups),
         "generalFirst": bool(general),
         "trades": len(order),
         "sharedCount": len(shared),
@@ -4287,6 +4309,7 @@ def _render(
         )
         lines.append(
             f"passes of manual parts and standard lines {plan['stageA']}, passes of reviews {plan['stageB']}, "
+            f"passes of second reviews {plan['stageC']}, "
             f"the general requirements review alone first: {'yes' if plan['generalFirst'] else 'no'}, "
             f"manual plan {'frozen at the first window 3 dispatch' if plan['frozen'] else 'made afresh'}"
         )
@@ -4729,7 +4752,8 @@ def plan(args) -> str:
         f"reviews {result['reviews']}{_continuations_clause(result)}, standard lines units "
         f"{result['standardLines']}, manual pages {result['manualPages']} (a manual part reads at most "
         f"{manual_parts.PART_PAGES}), sections not read {len(result['omissions'])}, passes {total_passes} "
-        f"(manual parts and standard lines {result['stageA']}, reviews {result['stageB']}), the general "
+        f"(manual parts and standard lines {result['stageA']}, reviews {result['stageB']}, second reviews "
+        f"{result['stageC']}), the general "
         f"requirements review alone first: {'yes' if result['generalFirst'] else 'no'}, reviews per pass at most "
         f"{REVIEWS_PER_PASS} or one trade's packages together where that trade has more, units per pass "
         f"at most {REVIEW_PASS_UNITS}, manual plan "

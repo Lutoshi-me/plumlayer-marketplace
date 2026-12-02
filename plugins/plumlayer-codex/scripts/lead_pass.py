@@ -943,6 +943,7 @@ def _plan_reads(
     unknown_on: dict[str, list[str]] = {}
     lines_for: dict[str, list[str]] = {}
     named: dict[str, str] = {}
+    second: dict[str, bool] = {}
     current = None
     for raw in lines:
         line = raw.strip()
@@ -991,6 +992,8 @@ def _plan_reads(
             continue
         review = _REVIEW_LINE_RE.match(line) if window == 3 else None
         if review:
+            if review.group(1).endswith(plan_inventory.SECOND_REVIEW_SUFFIX):
+                second[current] = True
             packages[current].append(f"{review.group(2)}, trade {review.group(3)}")
             named[review.group(1)] = review.group(2)
             continue
@@ -1013,7 +1016,8 @@ def _plan_reads(
         parts = []
         if packages[pass_id]:
             parts.append(
-                f"{len(packages[pass_id])} package{'' if len(packages[pass_id]) == 1 else 's'} reviewed "
+                f"{len(packages[pass_id])} package{'' if len(packages[pass_id]) == 1 else 's'} "
+                f"{'given a second review where the first left work' if second.get(pass_id) else 'reviewed'} "
                 f"({'; '.join(packages[pass_id])})"
             )
         if read_on[pass_id]:
@@ -1226,6 +1230,10 @@ def _window3_units(folder: Path) -> dict[str, tuple[str, str, str]]:
         for unit in chain.get("units") or []:
             if isinstance(unit, dict) and isinstance(unit.get("id"), str) and isinstance(unit.get("kind"), str):
                 found[unit["id"]] = (chain["packageId"], unit["kind"], review)
+    # Each review's second review, its id with `r-1` after it, which the plan file binds nowhere.
+    for unit, (package, kind, review) in list(found.items()):
+        if kind == plan_inventory.REVIEW_KIND and unit == review:
+            found.setdefault(unit + plan_inventory.SECOND_REVIEW_SUFFIX, (package, kind, review))
     return found
 
 
