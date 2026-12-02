@@ -846,12 +846,12 @@ them is ever trimmed.
     nothing. Where the notes put an item's supply and its install on two packages, as here, the
     install is a row of its own on the installing trade, as reader mandate 1 says: where the only
     live row for the item is one on the furnishing package that covers both furnishing and
-    installing it, the install row is still to create, named for its half ("Lockers LK-1,
-    Install"), except windows, whose install is one row for all of them as reader mandate 6 says,
+    installing it, the install row is still to create, named for its half ("Install lockers LK-1
+    (supplied by Specialties)"), except windows, whose install is one row for all of them as reader mandate 6 says,
     and the furnishing row stays as it stands. The furnishing row that covers both
     stays so both bidders price the install, and the estimator awards it to one. Create each row
     this mandate makes at
-    reader mandate 6's grain ("Install windows", one install row covering all window types), after reader mandate 1's
+    reader mandate 6's grain ("Install windows (supplied by Windows)", one install row covering all window types), after reader mandate 1's
     search for the row that may already carry it and with your batch's own rows held against each
     other by its test, as mandate 4 says. Cite it to the pages the
     furnished item's rows cite that are not marked `shownOnly`, listed in their `drawingRefs`, by

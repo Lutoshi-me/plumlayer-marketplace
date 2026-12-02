@@ -866,11 +866,18 @@ invisible.
     shipped `unit_report.py` holds that line to its shapes, and its `codes` command, which
     `agents/scope-round-runner.md` runs after the trades check, holds each kind to the codes citing
     the sheet less those already recorded on another sheet and those not readable, and a schedule
-    or legend no code cites to `none printed` or a kind those two account for whole. The check
-    runs the file script over an invented table and nine broken ones, the codes command over an
-    invented run folder in fifteen cases and four bad calls, the report check over six lines in
-    shape and six out of it, and pins the reader's and the runner's text, each phrase taken out
-    and each retired sentence put back refused. This cannot judge whether a running reader records
+    or legend no code cites to `none printed` or a kind those two account for whole. A later run
+    recorded 122 codes made unique by joining two cells or adding a sheet number or a word, forms
+    no plan prints: both readers now say which cell is the code, record a code that repeats under
+    a column beside it once with every row's cell kept, join a tag of two cells only where a
+    drawing was seen printing it whole, a search with no hit proving nothing, and record a code a
+    sheet prints twice with two meanings once, with the meaning the sheet's plans use or with both
+    as printed and named on `anomalies:`, never one picked, so the codes check passes an honest
+    read. The check runs the file script over an invented table and
+    nine broken ones, the codes command over an invented run folder in fifteen cases and four bad
+    calls, the report check over six lines in shape and six out of it, and pins each sentence of
+    the readers' and the runner's text that carries a rule, each phrase taken out and each retired
+    sentence put back refused. This cannot judge whether a running reader records
     every list it sees; that is the measured run's.
 48. Each agent calls a Plumlayer verb by its full tool name. A measured setup's manual readers
     made 163 calls the client answered "No such tool available", each a bare `search` after the
@@ -935,9 +942,17 @@ invisible.
     stay, and every code a row covers is printed in its name or its description except under the
     way out for codes past 600 characters. A description already on a row whose words only repeat
     its name is never cleared, and the other rules still add to it. The field paragraph and the skill's restatement ask only for what the test
-    keeps. The check holds each sentence and the bullet's place, in both readers and the skill,
-    and refuses each one taken out and each old phrase put back. This cannot judge whether a
-    running reader leaves a description out rightly; that is the measured run's.
+    keeps. A later run wrote install rows naming no supplier, after worked examples that named
+    none, and "Include" on the parts every bid carries: both readers end a supply or install
+    half's name with `(supplied by <package>)` or `(installed by <package>)`, write the plain noun
+    only where nothing the reader works from, its pages, the package list's notes or the manual
+    section it has, gives the other half to another party, leave out the parts and fees every bid
+    carries and hold "Include" to one part a page calls for apart, and before a batch read again
+    the name and description of each row they create or rename, an exclusion row and a name fixed
+    by its kind left alone. The check holds each sentence that carries one of these rules and the
+    bullet's place, in both readers and the skill, and refuses each one taken out and each old
+    phrase put back. This cannot judge whether a running reader leaves a description out rightly;
+    that is the measured run's.
 55. A general note's standard reaches the rows it governs. A run once left five general notes
     pages cited by no row: a note that states only a standard makes no row, and one read before
     any row of its work stood reached none. Both readers name each such note on their
@@ -955,8 +970,13 @@ invisible.
     by an earlier version, a note on a page with no sheet number, a note no package's trade
     matches, and each note a unit left off rows or did not compare, by sheet and standard, never
     by a file, a box, a unit or a note's number. The check runs the scripts and the closing report
-    over invented run folders and holds each sentence, each break refused. This cannot judge
-    whether a running unit finds the rows a note governs; that is the measured run's.
+    over invented run folders and holds each sentence, each break refused. A later run named 5
+    notes across 547 sheet reports, since the readers took a note that names its work and gives a
+    grade as no such note: both readers read a note a sentence at a time, a material's grade
+    never such a note, and before writing the line name each standard the page's text names that
+    the line misses, a material's grade or a code recorded as a definition aside; the check holds
+    those sentences too. This cannot judge whether a running unit finds
+    the rows a note governs; that is the measured run's.
 56. One source, one package per app. Every skill, agent rule and helper program is written once
     under `src/`, and `build.py` writes Claude Code's package and Codex's from it, the two differing
     only in their configuration and the fill-ins each app's folder under `apps/` gives in place of

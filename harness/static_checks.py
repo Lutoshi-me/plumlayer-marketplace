@@ -18101,8 +18101,10 @@ _GRAIN_READER_PHRASES = (
     "plan, section or detail and its own members and dimensions",
     "a product, the same manufactured thing put in many places, is never split this way",
     "and names no piece of work makes no row: cite it on a live row whose work it governs",
-    "One that gives a grade, a coating or a size for a piece of work it names is read for that "
-    "piece by the tests.",
+    "Read a note a sentence at a time: the kind of work a standard governs (\"Fabricate and erect "
+    "structural steel to AISC 360.\") is no piece of work, so that sentence is such a note even "
+    "where the next sentence of the same note gives a grade, a strength or a size, which the tests "
+    "read for its piece",
     "never one row for all of a trade's fabrications",
     "a building's steel frame is one row across its floors",
     "Pieces made alike, to one detail with the same members whatever their lengths, are one row that "
@@ -23732,7 +23734,7 @@ def _cut_x4(plugin_path: Path, texts: dict[str, str], root: Path) -> list[str]:
 # into NOTES, mandate 6's tests and lists, and mandate 9, so no part of them is left out.
 _CUT_SL_READS = _CUT_REVIEWER_READS
 _CUT_SL_LEFT = {
-    "reader mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "055fa031505bd71f"),
+    "reader mandate 8": (r"^8\. [A-Z]", r"^9\. [A-Z]", "1498262a18af4393"),
     "reader mandate 10": (r"^10\. [A-Z]", r"^## How you read", "62c7507958efa65c"),
 }
 # The headings of the reader's mandates the standard lines unit leaves out on purpose, by the words
@@ -24814,7 +24816,33 @@ def check_slim_review_repair_3(plugin_path: Path, marketplace_root: Path) -> Res
 # with `unit_report.py codes`, a short list failing the unit's check under the name `codes`.
 
 _CODES_READER = "agents/scope-vocabulary-reader.md"
+_CODES_SHEET_READER = "agents/scope-reader.md"
 _CODES_RUNNER = "agents/scope-round-runner.md"
+_CODES_AS_PRINTED = (
+    "A definition's code is the cell the plans print beside the thing itself, the tag a detail, a plan "
+    "or a riser carries, and where the pages you read do not show which cell that is, the cell under the "
+    "column the list heads as the tag or mark, else as the type, and under a column headed as a number "
+    "only where the list prints none of those; a column that counts things is never the code.",
+    "Record the code in the characters that cell prints, never joined with another column's value, a "
+    "sheet number or a word to make it unique",
+    "Where the list prints one code on several of its rows, under each value of a column beside it",
+    "record that code once, its box around those rows, each of its columns one value holding every row's "
+    "cell, each opening with what tells its row apart, a semicolon between them",
+    "A tag the list prints across two cells (`EF` under one column and `1` under the next) is recorded "
+    "joined (`EF-1`) only where you have seen a drawing print it whole, on a page you read or one a "
+    "search opened.",
+    "A search with no hit proves nothing, since a page's text can split a printed tag: then record each "
+    "cell as printed, the code as above, and join nothing.",
+    "A tag one cell prints whole (`AHU-1A`) is recorded exactly as printed.",
+    "Where your page prints one code of one kind twice with two meanings (a legend that gives one letter "
+    "to two symbols), record the code once.",
+    "Where the page shows which meaning its own plans use (the code beside the thing on this sheet, or the "
+    "legend the plans on this sheet point at), record that meaning.",
+    "Otherwise each of its columns holds both meanings exactly as printed, in the order printed, the "
+    "first opening with `first:` and the other with `second:`, a semicolon between them",
+    "never one of them picked and never the two blended into one sentence, and name the code on your "
+    "`anomalies:` line as printed twice with two meanings.",
+)
 _CODES_PINS = (
     (_CODES_READER, "THE WHOLE LIST, IN THIS UNIT. Record in this unit every code a schedule or legend on your page "
                     "prints for the items it lists"),
@@ -24835,6 +24863,16 @@ _CODES_PINS = (
     (_CODES_READER, "Never leave a list out because some of its columns are hard to read."),
     (_CODES_READER, "- A CODE ANOTHER SHEET GIVES ANOTHER MEANING."),
     (_CODES_READER, "Never supersede the other sheet's code."),
+    # A run recorded 81 lighting control zones as area and zone joined, and tags made unique with a
+    # sheet number or a word, forms no plan prints, so the citation index found them on no page. Both
+    # readers carry one rule: which cell is the code, never a join, a repeating code recorded once
+    # with every row's cell kept, a tag of two cells joined only where a drawing was seen printing it
+    # whole (a search with no hit proves nothing), and one code printed twice with two meanings
+    # recorded once, with the meaning the sheet's plans use or with both as printed, never one picked,
+    # so `code lists:` and the record agree and the codes check passes an honest read.
+    (_CODES_READER, "- A CODE AS PRINTED. A definition's code is the cell the plans print"),
+    (_CODES_READER, "A code recorded once by this bullet counts once on `code lists:`."),
+    *((reader, phrase) for reader in (_CODES_READER, _CODES_SHEET_READER) for phrase in _CODES_AS_PRINTED),
     (_CODES_READER, "- SYMBOLS WITH NO PRINTED CODE."),
     (_CODES_READER, "cite the schedule on the row. The codes themselves are definitions, recorded as mandate 8 says."),
     (_CODES_READER, "the list files mandate 8 writes go with `record_batch_file` too"),
@@ -24859,8 +24897,18 @@ _CODES_PINS = (
 # The sentence that let a row carry the codes in place of their definitions, and the one that asked
 # for an entry per list, so two lists sharing a code counted it twice.
 _CODES_RETIRED = (
-    "cite the schedule on the row, so the citation carries each code",
-    "Name every list on your `code lists:` line with how many codes the page prints in it",
+    # A first draft of the rule for one code with two meanings had the reader record neither, which
+    # the codes check fails as a short list, so an honest read was read again and skipped.
+    *((reader, "and otherwise record neither and name the code and both meanings")
+      for reader in (_CODES_READER, _CODES_SHEET_READER)),
+    (_CODES_READER, "cite the schedule on the row, so the citation carries each code"),
+    (_CODES_READER, "Name every list on your `code lists:` line with how many codes the page prints in it"),
+    # The first wording of the rule for a code as printed: it named the shared code without saying
+    # which cell is the code, and took one search with no hit as proof that no drawing prints a tag.
+    *((reader, phrase) for reader in (_CODES_READER, _CODES_SHEET_READER) for phrase in (
+        "record once the code those rows share",
+        "where a drawing prints it whole, it is the code, and where none does, it is no code.",
+    )),
 )
 _CODES_TOOL = "mcp__plugin_plumlayer_plumlayer__request_file_uploads"
 
@@ -24871,9 +24919,9 @@ def _codes_text_errors(texts: dict[str, str]) -> list[str]:
     for rel, phrase in _CODES_PINS:
         if " ".join(phrase.split()) not in flat.get(rel, ""):
             errors.append(f"{rel} does not carry {phrase[:70]!r}")
-    for phrase in _CODES_RETIRED:
-        if " ".join(phrase.split()) in flat.get(_CODES_READER, ""):
-            errors.append(f"{_CODES_READER} still carries {phrase!r}")
+    for rel, phrase in _CODES_RETIRED:
+        if " ".join(phrase.split()) in flat.get(rel, ""):
+            errors.append(f"{rel} still carries {phrase!r}")
     tools = next((line for line in texts.get(_CODES_READER, "").splitlines() if line.startswith("tools:")), "")
     if _CODES_TOOL not in [t.strip() for t in tools[len("tools:"):].split(",")]:
         errors.append(f"{_CODES_READER} does not hold `request_file_uploads` on its tools line")
@@ -25147,7 +25195,8 @@ def check_code_lists(plugin_path: Path, marketplace_root: Path) -> Result:
     root = Path(__file__).parent / ".test-results" / "code-lists"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
-    texts = {rel: (plugin_path / rel).read_text(encoding="utf-8") for rel in (_CODES_READER, _CODES_RUNNER)}
+    texts = {rel: (plugin_path / rel).read_text(encoding="utf-8")
+             for rel in (_CODES_READER, _CODES_SHEET_READER, _CODES_RUNNER)}
     arms = (
         ("C1", lambda: _codes_definitions_arm(scripts, root)),
         ("C2", lambda: _codes_command_arm(scripts, root)),
@@ -25168,11 +25217,11 @@ def check_code_lists(plugin_path: Path, marketplace_root: Path) -> Result:
         if not _codes_text_errors(broken):
             errors.append(f"C5: {rel} with {phrase[:50]!r} taken out was not refused")
         mutations += 1
-    for phrase in _CODES_RETIRED:
+    for rel, phrase in _CODES_RETIRED:
         retired = dict(texts)
-        retired[_CODES_READER] += "\n" + phrase + "\n"
+        retired[rel] += "\n" + phrase + "\n"
         if not _codes_text_errors(retired):
-            errors.append(f"C5: the retired sentence {phrase[:50]!r} put back was not refused")
+            errors.append(f"C5: the retired sentence {phrase[:50]!r} put back in {rel} was not refused")
         mutations += 1
     detail = (
         "C1 a five-code table written as 11 entries in the record's definition shape, a blank cell not written, a code "
@@ -25192,7 +25241,7 @@ def check_code_lists(plugin_path: Path, marketplace_root: Path) -> Result:
         "after its kinds, the window 2 one not, six lines in shape whole and six out of shape `code lists` "
         "mismatches, a kind on two entries and a not readable count off its codes among them; C4 the closing report's words "
         "for both checks; C5 "
-        f"{len(_CODES_PINS)} phrases of the reader and the runner pinned, the reader's upload tool held, {mutations} "
+        f"{len(_CODES_PINS)} phrases of the readers and the runner pinned, the reader's upload tool held, {mutations} "
         "mutations refused; bound: invented run folders and the definitions' text, not a live run"
     )
     return Result(name, not errors, detail=detail + ("" if not errors else " | " + "; ".join(errors)))
@@ -26436,6 +26485,31 @@ _NO_DESCRIPTION_READER_PINS = (
     "never clear them. Still add what the other rules add to it, such as a new type's code.",
     "written where the row has any that DESCRIPTION WRITING keeps:",
     "whose name says all a bidder prices has none beyond the lines DESCRIPTION WRITING keeps",
+    # A later run wrote install rows that named no supplier, copying three worked examples that
+    # named none, and opened 77 descriptions with "Include" on the parts every bid carries. So the
+    # name rule names the other party's two forms, the plain noun only where nothing the reader
+    # works from (its pages, the package list's notes, the manual section it has) gives the other
+    # half to another party, every example of a supply or install half carries the form, "Include"
+    # is held to one part a page calls for apart while the parts and fees every bid carries are left
+    # out, and before a batch the reader reads again the scope items it creates or renames, an
+    # exclusion row and a name fixed by its kind left alone, as mandate 5 says once.
+    "Another party supplies or installs the thing: the name ends with that party in parentheses, "
+    "`(supplied by <package>)` or `(installed by <package>)`, the package's name as the package list "
+    "gives it, or `Owner` or `Tenant`",
+    "Where nothing you work from gives the other half to another party, neither the pages you read, "
+    "the package list's `notes` nor the manual section where you have it, the row's own package does "
+    "both and the name is the plain noun; never look further for a party none of them names.",
+    "an exclusion row, named as mandate 4 says, and a row whose name is fixed by its kind, a grouped "
+    "requirement row or a standard line, keep those names, and the rules here for a name that opens "
+    "with a verb do not apply to them.",
+    "Open a sentence with \"Include\" only for one part of the work the name covers that a page "
+    "calls for apart from the rest, at one place or under one condition, so a bidder pricing the "
+    "name could leave it out.",
+    "The parts, accessories, submittals, fees and services every bid for the work carries are left "
+    "out, as the first rule says, and never open with \"Include\"",
+    "Before you send a batch, read once more the `name` and `description` of each scope item it "
+    "creates or renames, and rewrite any that fails mandate 5's rules for a name that opens with a "
+    "verb or a sentence that opens with \"Include\".",
 )
 _NO_DESCRIPTION_PINS: tuple[tuple[str, str], ...] = (
     *((reader, phrase) for reader in _NOTE_READERS for phrase in _NO_DESCRIPTION_READER_PINS),
@@ -26450,6 +26524,17 @@ _NO_DESCRIPTION_RETIRED: tuple[tuple[str, str], ...] = (
         "written wherever the row has any",
         "any fact that changes the price",
         "Leave a description already on a row as it is",
+        "Open a sentence with \"Include\" only for a part of the work a bidder could think was left out",
+        "(\"Supply lockers\" and \"Install lockers\")",
+        "(\"Furnish embed plates\", \"Cast in embed plates\")",
+        "(\"Install windows\"), never an install row per type",
+        # The first repair's fallback, which took the drawings alone and ignored a split the
+        # package's notes give; its batch check, which reached a definition's name; and its
+        # "Include" examples, which kept the parts and fees the first rule strikes.
+        "where no page names another party for the other half",
+        "read each `name` and `description` it writes once more",
+        "(`Parts: (alarm valves, flow switches)`)",
+        "\"Include all permit fees.\" is \"Pay the permit fees.\"",
     )),
     ("skills/scope-run/SKILL.md", "written wherever the row has any"),
 )
@@ -26463,7 +26548,12 @@ def check_no_description(plugin_path: Path, marketplace_root: Path) -> Result:
         "description where nothing is left, keeping always only the code list for codes the name "
         "does not print, each type's own line and an alternate's number, every code in the name or "
         "the description except under mandate 6's way out, and never clear a description that "
-        "repeats the name; the field paragraph and the skill ask only for what the rule keeps",
+        "repeats the name; the field paragraph and the skill ask only for what the rule keeps; a "
+        "supply or install half's name ends with the other party in one of two forms, the plain noun "
+        "only where nothing the reader works from, package notes among it, names one, \"Include\" "
+        "opens only a part a page calls for apart while the parts and fees every bid carries are left "
+        "out, and a created or renamed row's name and description are read again before a batch, "
+        "an exclusion row and a fixed name aside",
     )
 
 
@@ -26834,6 +26924,16 @@ _GN_PINS: tuple[tuple[str, str], ...] = (
         "under, is not named.",
     )),
     *((reader, "each written as its catalog code (`05 12 00`, comma separated)") for reader in _NOTE_READERS),
+    # A run named 5 notes across 547 sheet reports: the readers read a note that names its work and
+    # gives a grade as no such note. The line is checked against the page's standards before it is written.
+    *((reader, "Before you write the line, take each line of your page's text that names a standard by its "
+               "number (`ACI 301`, `AISC 360`, `AWS D1.1`, `NFPA 13`) and find its note on the line") for reader in _NOTE_READERS),
+    # The check adds each missing note, a material's grade and a code recorded as a definition
+    # aside; the code the job is built under is left out once, by the sentence pinned above.
+    *((reader, "name each one missing, unless it is a material's grade or a code you recorded as a "
+               "definition.") for reader in _NOTE_READERS),
+    *((reader, "A material's grade or specification (`ASTM A615 Grade 60`) is a grade, never such a note.")
+      for reader in _NOTE_READERS),
     ("agents/scope-vocabulary-reader.md", "A note step 5 cites on a page with no sheet number is cited on a "
      "live row as mandate 6 says, and named as `no sheet number p<page> of <fileId> | standard: <the "
      "standard> | governs: <the kind of work>`, so the closing report counts it."),
@@ -26917,6 +27017,8 @@ _GN_RETIRED: tuple[tuple[str, str], ...] = (
     ("scripts/close_report.py", "sheet readers"),
     ("scripts/close_report.py", "in a shape the run could not read"),
     ("scripts/general_notes.py", "STANDARDS_MISMATCH"),
+    # The exception for the code the whole job is built under, said a second time in the check.
+    *((reader, "unless it is a material's grade, the code the whole job is built under") for reader in _NOTE_READERS),
 )
 
 

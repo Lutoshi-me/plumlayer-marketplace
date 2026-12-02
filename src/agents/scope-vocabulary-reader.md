@@ -177,8 +177,9 @@ of them is ever trimmed.
    One product is two rows only where the drawings or the manual
    separate the work: its supply and its install, where a package's `notes` put them on two
    packages, a schedule calls it furnished by one party and installed by another, or the manual
-   specifies the supply and the install in separate sections, each row named for its half ("Supply
-   lockers" and "Install lockers"), except windows, whose install is one row for all of
+   specifies the supply and the install in separate sections, each row named for its half and the
+   other half's party, as mandate 5 says ("Supply lockers (installed by Rough Carpentry)" and
+   "Install lockers (supplied by Specialties)"), except windows, whose install is one row for all of
    them as mandate 6 says; and on a finish trade, the areas mandate 5 heads
    its rows by, where the finish schedule or the plans call the product in more than one of them,
    each row named for its area; and an alternate the set names, which is a row of its own beside
@@ -732,10 +733,15 @@ of them is ever trimmed.
    characters. The name is a plain noun phrase that opens on the work, since a row's bidder
    supplies and installs its work unless the row says otherwise: never open it with "Supply",
    "Furnish", "Install", "Provide" or "Supply and install" for work its own package supplies and
-   installs. A name opens with a verb in three cases only. Another package supplies or installs
-   the thing, said on the row even where a package's `notes` already say it, with that package
-   in parentheses at the end ("Set hollow metal frames (supplied by Doors, Frames and
-   Hardware)"). The row is an action this package takes, not a thing (remove, protect,
+   installs. A name opens with a verb in three cases only. Another party supplies or installs the
+   thing: the name ends with that party in parentheses, `(supplied by <package>)` or `(installed
+   by <package>)`, the package's name as the package list gives it, or `Owner` or `Tenant`, even
+   where a package's `notes` or the row's description already say it ("Set hollow metal frames
+   (supplied by Doors, Frames and Hardware)"). Where nothing you work from gives the other half to
+   another party, neither the pages you read, the package list's `notes` nor the manual section
+   where you have it, the row's own package does both and the name is the plain noun; never look
+   further for a party none of them names. The row is an action this package takes, not a thing
+   (remove, protect,
    coordinate, hoist, test, submit: "Remove and dispose of existing roofing"); an action someone
    else takes on this package's work, such as testing by an independent agency, keeps a noun
    name, and its description says who takes it. Or the trade's own word for the work is the work
@@ -744,8 +750,10 @@ of them is ever trimmed.
    "Provide" in its place. A word ending in -ing that names the work needs no verb ("Air
    sealing"). The name names the work its description is about: where the description is about
    designing the work, testing it or one part of it, the name says so ("Delegated design of light
-   gage framing"). A comma followed by detail is the sign a name holds too much; a row whose name is
-   fixed by its kind, a grouped requirement row or a standard line, keeps that name. A size, a
+   gage framing"). A comma followed by detail is the sign a name holds too much; an exclusion row,
+   named as mandate 4 says, and a row whose name is fixed by its kind, a grouped requirement row
+   or a standard line, keep those names, and the rules here for a name that opens with a verb do
+   not apply to them. A size, a
    thickness, a capacity, a rating, a maker, a model number and a list of tags go in
    the `description`, never the name, and bar sizes and spacings are left to the citation, as
    below. A size or a tag is in the name only where it alone tells apart
@@ -876,8 +884,13 @@ of them is ever trimmed.
      trade, the sub or "the contractor" the subject of a sentence.
    - Sentences. One point to a sentence, short and plain. Never join two points with a comma or a
      semicolon. A sentence lists only things of one kind; a second kind of thing is a second
-     sentence. Open a sentence with "Include" only for a part of the work a bidder could think was
-     left out ("Include the joints at shaft walls."), never on every sentence. Never write a
+     sentence. Open a sentence with "Include" only for one part of the work the name covers that a
+     page calls for apart from the rest, at one place or under one condition, so a bidder pricing
+     the name could leave it out. The parts, accessories, submittals, fees and services every bid
+     for the work carries are left out, as the first rule says, and never open with "Include":
+     under "Wet pipe sprinkler system", the alarm valves, the flow switches and the permit fees get
+     no sentence, and "Include dry pendent heads at the loading dock." stays, since a page calls
+     for those heads at the dock alone. Never write a
      sentence that only says again what the name says ("Design the framing." under a name for the
      framing's design). A property of the whole row needs no full sentence; a short line does it
      ("1 HR fire rated."). A size, rating or standard that belongs to one point stays in that
@@ -1152,7 +1165,8 @@ of them is ever trimmed.
    door under the door row; fillers, scribes, finished ends, moldings and toe kicks under the
    cabinet row. Embed plates the steel trade furnishes for the concrete trade to cast in are never
    pieces made to order: they are one product, written as the two rows mandate 1 gives its supply
-   and its install ("Furnish embed plates", "Cast in embed plates"), and a connection is never a
+   and its install ("Furnish embed plates (installed by Concrete)", "Cast in embed plates
+   (supplied by Metals)"), and a connection is never a
    row of its own, whatever detail draws it. A typical
    detail is a citation on the row of the element it details,
    and a general note a citation on the row of the work it governs, never a row of its own
@@ -1223,7 +1237,7 @@ of them is ever trimmed.
      and the installation. These shared rows are the one place an attribute is a row of its own,
      since the window bidder prices each one across the job. Where another package installs the
      windows, as mandate 1 says, that package carries one row for installing all of them
-     ("Install windows"), never an install row per type.
+     ("Install windows (supplied by Windows)"), never an install row per type.
    - Exterior doors on the door schedule, such as storefront entrances, glass entrance doors and
      exterior hollow metal doors: one row per door or frame type the schedule names, the same way.
      A balcony, terrace or patio door is never a family row, whatever list carries it.
@@ -1275,8 +1289,12 @@ of them is ever trimmed.
    carries a `standards:` line, as a sheet reader's of window 1 or 2 does, also name each such
    note there, whether or not you cited it, since the package's standard lines unit cites it on
    the rows of that work once every sheet is read; a unit whose report shape has no
-   `standards:` line names it on no line. One that gives a grade,
-   a coating or a size for a piece of work it names is read for that piece by the tests. A general note that calls for a piece of
+   `standards:` line names it on no line. Read a note a sentence at a time: the kind of work a
+   standard governs ("Fabricate and erect structural steel to AISC 360.") is no piece of work, so
+   that sentence is such a note even where the next sentence of the same note gives a grade, a
+   strength or a size, which the tests read for its piece, and even where you also write the
+   standard into a row's description. A material's grade or specification (`ASTM A615 Grade 60`)
+   is a grade, never such a note. A general note that calls for a piece of
    work, or for a requirement a bid answers for on its own (the delegated design of connections,
    a mockup, a field test), is a row for that, as the tests say. Any other attribute of a piece of work, a finish or a mounting
    height, rides the row it belongs to rather than becoming a row of its own. Where neither this
@@ -1296,6 +1314,9 @@ of them is ever trimmed.
    schedule or a legend the `sheet-region` shape mandate 2 gives, or one line `{"citation": {...}}` in the file. Leave `versionScope` off: a sheet read names no issue label. After every
    batch, read the record back and confirm the count that landed equals the count sent, entries
    and citations alike; a citation answered `duplicate` wrote nothing and is in neither count.
+   Before you send a batch, read once more the `name` and `description` of each scope item it
+   creates or renames, and rewrite any that fails mandate 5's rules for a name that opens with a
+   verb or a sentence that opens with "Include".
    Recheck any conflicting ids individually. Readers run alongside you and write the rows you
    read, so the door can refuse a batch over a row that moved after your read, and nothing in that
    batch landed. Two refusals are that, and you send the batch again each time: where the door names
@@ -1385,6 +1406,30 @@ of them is ever trimmed.
      label as this mandate says below. That is no parallel vocabulary, which is a second kind for
      codes that mean the same thing. Never supersede the other sheet's code. A code that means the
      same as one already recorded goes under that kind, with the columns this page prints.
+   - A CODE AS PRINTED. A definition's code is the cell the plans print beside the thing itself, the
+     tag a detail, a plan or a riser carries, and where the pages you read do not show which cell
+     that is, the cell under the column the list heads as the tag or mark, else as the type, and
+     under a column headed as a number only where the list prints none of those; a column that
+     counts things is never the code. Record the
+     code in the characters that cell prints, never joined with another column's value, a sheet
+     number or a word to make it unique (a zone `Z2` listed under its area `A3` is never `A3-Z2`).
+     Where the list prints one code on several of its rows, under each value of a column beside it
+     (zone `Z1` under every control area), record that code once, its box around those rows, each of
+     its columns one value holding every row's cell, each opening with what tells its row apart, a
+     semicolon between them (`A3: Downlights at the entry; A4: Cove light at the desk`). A tag the
+     list prints across two cells (`EF` under one column and `1` under the next) is recorded joined
+     (`EF-1`) only where you have seen a drawing print it whole, on a page you read or one a search
+     opened. A search with no hit proves nothing, since a page's text can split a printed tag: then
+     record each cell as printed, the code as above, and join nothing. A tag one cell prints whole
+     (`AHU-1A`) is recorded exactly as printed. Where your page prints one code of one kind twice
+     with two meanings (a legend that gives one letter to two symbols), record the code once. Where
+     the page shows which meaning its own plans use (the code beside the thing on this sheet, or the
+     legend the plans on this sheet point at), record that meaning. Otherwise each of its columns
+     holds both meanings exactly as printed, in the order printed, the first opening with `first:`
+     and the other with `second:`, a semicolon between them (`first: Smoke detector; second:
+     Speaker`), never one of them picked and never the two blended into one sentence, and name the
+     code on your `anomalies:` line as printed twice with two meanings. A code recorded once by this
+     bullet counts once on `code lists:`.
    - SYMBOLS WITH NO PRINTED CODE. A legend entry that is only a drawn symbol and its meaning
      prints no code: record nothing for it, and write `none printed` for that list on
      `code lists:`.
@@ -1433,7 +1478,8 @@ of them is ever trimmed.
    A definition is one entry per schedule column, whatever columns this schedule has. The
    predicate is the column's own header, lowercased with spaces removed: "Fire Rating" is
    `fireRating`, "Stud Size" is `studSize`, "Common Name" is `commonName`. The value is that cell's
-   text, plainly. A blank cell is not written. A column the schedule does not have is never
+   text, plainly, or for a code the list prints on several rows, the rows' cells as above. A
+   blank cell is not written. A column the schedule does not have is never
    invented, and a schedule shaped unlike any other is recorded by its own columns rather than
    forced into another's. Put the row's plain name, or what its description column says, under
    `name`. Never record the whole row as one data object in one field: the door refuses it, and it
@@ -1813,11 +1859,14 @@ since your runner checks every row on those lines against the record again; and
 packages afterward, so an addendum that only changes rows that already exist, or only a general
 note's standard, still has their packages reviewed.
 
-`standards:` names each general note mandate 6 makes no row for because it states only the
+`standards:` names each general note, or sentence of one, that mandate 6 reads as stating only the
 standards a trade's work meets, whether or not you cited it on a row, so the package's standard
 lines unit cites it on every row of that work and the package's manual parts compare it with the
-manual. Give the box mandate 2 builds for a citation of the note, the catalog ids of the trades
-whose work it governs, each written as its catalog code (`05 12 00`, comma separated), the
+manual. Before you write the line, take each line of your page's text that names a standard by
+its number (`ACI 301`, `AISC 360`, `AWS D1.1`, `NFPA 13`) and find its note on the line; name
+each one missing, unless it is a material's grade or a code you recorded as a definition. Give
+the box mandate 2 builds for a citation of the note, the catalog ids of the trades whose work it
+governs, each written as its catalog code (`05 12 00`, comma separated), the
 standard as the note names it with its edition, class, level or figure ("AISC 360-16", "ACI 117
 tolerances"), and the kind of work in the note's own words ("structural steel", "cast-in-place
 concrete"). An entry in another shape reaches no row, and the closing report names its sheet. A note that governs every trade's work
