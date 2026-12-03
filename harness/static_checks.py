@@ -17583,9 +17583,9 @@ _SCANNED_RUNNER_PHRASES = (
     "unit_report.py check --kind <kind> --report '<run folder>/reports/<unit id>.md' --owed '<the "
     "Owed path of the dispatch, or none>' --run-folder '<run folder>' --unit <unit id>",
     "unit_report.py check --kind <kind> --report - --owed '<the Owed path, or none>' --run-folder "
-    "'<run folder>' --unit <unit id> <<'EOF'",
+    "'<run folder>' --unit <unit id> --read <k> <<'EOF'",
     # The check names its own strict lines, `scan` among them; the runner reads each as a mismatch.
-    "Each line exit 3 prints first, `<check> <value>`, is a mismatch of this read.",
+    "Exit 3 is a mismatch of this read, whatever its lines say:",
 )
 _SCANNED_RETIRED = (
     "A page that would take more than three renders is reported on that line as needing more, "
@@ -19046,7 +19046,7 @@ _FAILED_UNIT_PINS: tuple[tuple[str, str], ...] = (
      "fails, your final message is what the script printed, and you end."),
     # A reply count is held to its ids, as wording the runner notes in a shape no later step counts
     # as a failed check.
-    (_FAILED_UNIT_RUNNER, "Each `wording <check>: <value>` line a check printed goes on as "
+    (_FAILED_UNIT_RUNNER, "Each `wording <check>: <value>` line the codes or exclusions check printed goes on as "
      "`note <window> <pass> <unit> deviation <sheet> wording <check>: <value>`: it ends with no read "
      "number, so no later step counts it as a failed check."),
     (_FAILED_UNIT_SKILL, "`questions replied:` above 0 with at least one id on its list and never fewer "
@@ -19350,6 +19350,16 @@ def check_failed_unit(plugin_path: Path, marketplace_root: Path) -> Result:
         ("a `pass:` line in no shape the skill gives", ["pass: 2 P1 units two created 4 lead-verified yes"], "not in the shape"),
         ("a lead line of another keyword", ["dispatch: window 2 pass P1 units 1"], "the lead's lines start with"),
         ("a good line before a bad one", [dispatch.replace("P1-1", "P1-2"), "note 2 P1 P1-2 remark x y"], "batch line 2"),
+        ("a package review verified ok beside a mismatch of the same read",
+         ["dispatch 3 P3 P3-rev-093000-1 sheets none purpose review an invented package",
+          "note 3 P3 P3-rev-093000-1 deviation Tile an invented check line, read 1",
+          "verified 3 P3 P3-rev-093000-1 created 0 items 0 updated 0 questions 0 replied 0 sent 0 "
+          "landed 0 conflicts 0 result ok"], "a read its check refused"),
+        ("a package review verified ok beside a wording note",
+         ["dispatch 3 P3 P3-rev-093000-1 sheets none purpose review an invented package",
+          "note 3 P3 P3-rev-093000-1 deviation Tile wording headings an invented line",
+          "verified 3 P3 P3-rev-093000-1 created 0 items 0 updated 0 questions 0 replied 0 sent 0 "
+          "landed 0 conflicts 0 result ok"], "beside a wording note"),
     ):
         before = (at / "ledger.md").read_bytes()
         ok, said = append(at, *batch)
@@ -31034,7 +31044,7 @@ _COPIED_LEFT_MR = {
         r"^   Your allowance, as .The bounds of one review. gives it", "ad3904282308af92"),
     "the review's search list": (
         "agents/scope-reviewer.md", r"^   The terms file is your search list\.", r"^4\. WHAT COUNTS AS WORK NO ROW CARRIES",
-        "95664bbee2952c7e"),
+        "f90fa23f3c558e4a"),
     "the review's mandate 7 reads of the Questions": (
         "agents/scope-reviewer.md", r"^7\. [A-Z]", r"^   What is yours is the trade", "7548d02233392c4e"),
     "the review's mandate 8, which the manual reader's item 5 replaces": (
@@ -31739,7 +31749,8 @@ _SECOND_REVIEW_PINS: tuple[tuple[str, str], ...] = (
                                  "a continuing second review the carried items still live>"),
     ("agents/scope-reviewer.md", "list ends or your allowance is reached, and never stop between"),
     ("agents/scope-reviewer.md", "A review never stops before a limit is"),
-    ("agents/scope-reviewer.md", "settles neither and writes `headings written: none` and `rows ordered: none`"),
+    ("agents/scope-reviewer.md", "`headings written: none` and `rows ordered: none` and leaves both to the unit whose id ends"),
+    ("agents/scope-reviewer.md", "`drawing searches <n>: <the terms not searched>`"),
     ("agents/scope-reviewer.md", "it always runs steps 9 and 10 before step 11"),
     ("agents/scope-reviewer.md", "Then run steps 9 and 10 of How you review over the whole package, whatever your"),
     ("agents/scope-reviewer.md", "run no further step of How you review but step 11"),
@@ -31830,6 +31841,15 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     code, out = check(doors, honest)
     if code != 0:
         errors.append(f"an honest first review stopped at its allowance is refused: {out}")
+    code, out = check(doors, _second_review_report(run.report_mod, doors,
+                                                   left="steps 8, 9, 10 (the comparisons among them)"))
+    if code != 0:
+        errors.append(f"a remark in brackets after the steps left is refused: {out}")
+    # A remark after the terms' ranges can take a term back, so the ranges are not read past it.
+    code, out = check(doors, _second_review_report(run.report_mod, doors,
+                                                   terms="20 listed, searched 1-10 (term 10 hits not triaged)"))
+    if code != 3:
+        errors.append(f"a remark in brackets after the terms' ranges is taken: exit {code}, {out}")
     # Each way a review stops early, or says it stopped where it did not, is a mismatch.
     for label, values, want in (
         # `none` followed by words in parentheses reads as none, as every report's lists read, so
@@ -31854,7 +31874,8 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
          "allowance 3 definition codes read"),
         ("the rows with fields named and not used", {"bounds reached": "rows with fields 20: the headings left"},
          "bounds rows with fields 20 named, with 0 used"),
-        ("the items named, step 5 not left", {"bounds reached": "drawing searches 10: terms 11 to 20\nitems 0: none taken"},
+        # Two bounds joined on one line by `; ` are read as two.
+        ("the items named, step 5 not left", {"bounds reached": "drawing searches 10: terms 11 to 20; items 0: none taken"},
          "left steps 8, 9, 10 leaves out step 5"),
         ("headings settled after stopping", {"headings written": "Invented heading"}, "headings written by a first review"),
         # A list opening `none` reads as none only where nothing after the word holds an entry, so
@@ -32024,10 +32045,12 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
     code, out = check(seconds[2], zero)
     if code != 0:
         errors.append(f"an honest second review whose limits are all 0, its headings settled, is refused: {out}")
+    # An answer to a check nothing owed is a note, as on every unit kind; the check it left unanswered
+    # holds no write, so nothing owed goes unanswered.
     code, out = check(seconds[2], whole.replace(f"owed: {handed} | put right in this read",
                                                 "owed: check read 1 failed: an invented check never failed"))
-    if code != 3:
-        errors.append(f"a whole second review answering a check nothing owed is not refused: {code} {out!r}")
+    if code != 0 or "wording owed: check read 1 failed: an invented check never failed, which answers no entry" not in out:
+        errors.append(f"a whole second review answering a check nothing owed is not a note: {code} {out!r}")
     # Its retry: a check of the first review its first read answered and passed is not handed on
     # again, and one it left off `owed:`, or answered and failed, still is.
     unanswered = whole.replace(f"owed: {handed} | put right in this read", "owed: none")
@@ -32163,13 +32186,12 @@ def _second_review_arms(plugin_path: Path, root: Path) -> list[str]:
 _FORGIVING_RUNNER = "agents/scope-round-runner.md"
 _FORGIVING_PINS = (
     "Exit 0 or 3 means the report can be read: make the record calls below off it either way.",
-    "Each line exit 3 prints first, `<check> <value>`, is a mismatch of this read.",
-    "Each `wording` line and each `anomaly` line, on either exit, goes in the closing append as it "
-    "says and fails nothing.",
-    "Each `wording <check>: <value>` line a check printed goes on as `note <window> <pass> <unit> "
-    "deviation <sheet> wording <check>: <value>`",
-    "Each `anomaly <line>` line the report check printed goes on as `note <window> <pass> <unit> "
-    "anomaly <line>`, copied whole",
+    "every line the check then prints but `report whole` is a ledger line it built: copy each one into "
+    "the closing append exactly as printed, and write no note of your own for any line of it.",
+    "Exit 3 is a mismatch of this read, whatever its lines say: the read's `verified` line reads "
+    "`result mismatch`, and the lines ending `, read <k>` go after it.",
+    "The `wording` and `anomaly` lines, on either exit, fail nothing.",
+    "Each `note` line the report check printed goes on as printed:",
     "In windows 1, 2 and 3, for read 2 and later, never for a first read, also write the work the new "
     "read owes",
     # A report that cannot be read is told from a mistake in the call.
@@ -32341,6 +32363,21 @@ def check_forgiving_report(plugin_path: Path, marketplace_root: Path) -> Result:
            code == 0 and lines[:1] == ["report whole"]
            and any(l.startswith("wording report: ") for l in lines)
            and f"anomaly not written: {entry}" in lines, (code, out, err))
+    # With `--read`, each of those lines but `report whole` is the ledger line the runner copies.
+    placed = root / "placed"
+    placed.mkdir()
+    (placed / "ledger.md").write_text("dispatch 3 W3-M1 i1-rev-092116-1c-1 sheets none purpose read the manual pages\n",
+                                      encoding="utf-8")
+    (placed / "read-plan.md").write_text("# Read plan: window 3\n\n1. i1-rev-092116-1c-1: Invented drywall, trade "
+                                         "Drywall, package pkg-1, manual part after none, reads 1-4\n", encoding="utf-8")
+    code, out, err = _run_script_main(report_mod, ["check", "--kind", "manual", "--report", str(report_path), "--owed",
+                                                   str(owed_path), "--run-folder", str(placed), "--unit",
+                                                   "i1-rev-092116-1c-1", "--read", "1"])
+    head = "note 3 W3-M1 i1-rev-092116-1c-1"
+    expect("`--read` does not print each line as its ledger line",
+           code == 0 and out.splitlines() == ["report whole"] + [
+               f"{head} deviation Invented drywall {l}" if l.startswith("wording") else f"{head} {l}" for l in lines[1:]],
+           (code, out, err))
     # The note it makes ends with no read number: the owed builder, the closing report's failure
     # reasons and its count of failed checks pass it by, and the detail part names it.
     long_entry = "x" * 150 + ", read 1"
@@ -32432,7 +32469,7 @@ def check_forgiving_report(plugin_path: Path, marketplace_root: Path) -> Result:
               f"created rows, a sent line with words after its number, a part's missing `carried:` and spans "
               f"with or without their section ending read as meant; a count off its list and a sent line out "
               f"of shape read with a `wording` line; a planned span read nowhere and an owed entry unnamed or "
-              f"unanswered failing; `not written, <why>` repaired; a review still strict; the wording note "
+              f"unanswered failing; `not written, <why>` repaired; the check's lines printed as ledger lines with `--read`; a review still strict; the wording note "
               f"passed by the owed builder and named by the closing report; seven stdin steps giving up within "
               f"{_STDIN_BOUND_SECONDS} seconds with nothing piped, closed or open, a first read's owed `none` and "
               f"`<unit> none` trades; the "
@@ -32907,7 +32944,7 @@ _XE_RUNNER_PINS: tuple[tuple[str, str], ...] = (
      "the row of that subject exactly"),
     (_XE_RUNNER, "Exit 3 prints one line per mismatch, `exclusions <value>`: each is a mismatch of this read "
      "under the check name `exclusions`, and the unit is read again as step 2 counts its reads."),
-    (_XE_RUNNER, "`field updates`, `headings`, `rows ordered`, `exclusions`), or the"),
+    (_XE_RUNNER, "`field updates`, `headings`, `rows ordered`, `exclusions`);"),
 )
 _XE_EXCLUSION = "scopeItem:P1-1-1 | Heat trace power - by Plumbing | 26 00 00"
 _XE_CARRIER = "scopeItem:P1-1-2 | Heat trace power | 22 00 00"
@@ -33706,7 +33743,7 @@ _NAMES_FIRST_PINS: tuple[tuple[str, str], ...] = (
     (_NAMES_FIRST_REVIEWER, "the package's rows read by their names, the standing category entry and its evidence as "
      "above for each row whose category it writes"),
     (_NAMES_FIRST_REVIEWER, "harvested: rows <n> of <matched>, definition codes <read> of <on the kinds>, spec "
-     "sections <n>, aliases <n>, notes items <n>"),
+     "sections <n>, aliases <n>, notes items <the number you passed the allowance script as --items>"),
     (_NAMES_FIRST_REVIEWER, "headings read with fields: <each heading you read with its fields, as <heading> | <the "
      "rows this read returned that no earlier read had> rows |"),
     (_NAMES_FIRST_RUNNER, "and one entry for each subject on the review's `created subjects:` line that an entry of "
@@ -33781,8 +33818,8 @@ def _names_first_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
         ("rows past the allowance", {
             "headings read with fields": "Invented board | 15 rows | none\nInvented frame | 10 rows | none"}, 20,
          "fields 25 rows read with their fields, past an allowance of 20"),
-        ("a heading too large for what was left, a stop with none used", {
-            "headings read with fields": "heading Invented board | 25 rows | not read, 24 rows with fields left"}, 24, ""),
+        ("a heading too large for what was left, a stop with none used, without the word heading", {
+            "headings read with fields": "Invented board | 25 rows | not read, 24 rows with fields left"}, 24, ""),
         ("a heading not read that fits in what was left", {
             "headings read with fields": "heading Invented board | 20 rows | not read, 24 rows with fields left"}, 24,
          "fields heading Invented board of 20 rows not read with 24 rows with fields left"),
@@ -33862,13 +33899,14 @@ def check_review_names_first(plugin_path: Path, marketplace_root: Path) -> Resul
 # whether a review's write for an item is the right one is the next run's reading.
 _NOTES_ITEMS_REVIEWER = "agents/scope-reviewer.md"
 _NOTES_ITEMS_PINS: tuple[tuple[str, str], ...] = (
-    (_NOTES_ITEMS_REVIEWER, "Take the items one section line at a time: run the same command with `--items <the "
-     "numbers that line gives>`, which prints each item as `item <k>: <its shape> | <the part> | <the span> | <the "
-     "item>`"),
+    (_NOTES_ITEMS_REVIEWER, "Fetch the items one section line at a time, and take them in the order below: run the "
+     "same command with `--items <the numbers that line gives>`, which prints each item as `item <k>: <its shape> | "
+     "<the part> | <the span> | <the item>`"),
     (_NOTES_ITEMS_REVIEWER, "Name every item by its number."),
     (_NOTES_ITEMS_REVIEWER, "Take items in this order, up to your allowance of items, counting each item you read or "
-     "write for: retires and splits, by the bullet below; items in none of the five shapes; silence items, by mandate "
-     "9; items for no row where the page, read under the manual part's mandate 12, puts a row in scope"),
+     "write for: retires and splits, by the bullet below; items in none of the five shapes; items for no row where the "
+     "page, read under the manual part's mandate 12, puts a row in scope"),
+    (_NOTES_ITEMS_REVIEWER, "A silence item is outside this order: How you review step 6 takes it."),
     (_NOTES_ITEMS_REVIEWER, "never for its kind alone, and never past that mandate's guards on a requirement above a "
      "size, count or rating and on testing the owner pays for;"),
     (_NOTES_ITEMS_REVIEWER, "is a manual part's word on a row it may not take off the list or split. Take these first, "
@@ -33893,6 +33931,7 @@ _NOTES_ITEMS_PINS: tuple[tuple[str, str], ...] = (
 )
 _NOTES_ITEMS_RETIRED: tuple[tuple[str, str], ...] = (
     (_NOTES_ITEMS_REVIEWER, "left by the parts: <each `left` item the notes script printed"),
+    (_NOTES_ITEMS_REVIEWER, "silence items, by mandate 9"),
     (_NOTES_ITEMS_REVIEWER, "the items left and the silence items handed on"),
 )
 _NI_SPAN = "092116 p11-p14 of file-m1"
@@ -34042,6 +34081,8 @@ def _notes_items_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
          "item 6 written scopeItem:x-9, on none of"),
         ("a silence item on a line that does not name its section", {**honest, 5: "on sections not checked"}, None,
          "item 5 on sections not checked, and that line does not name section 092116"),
+        ("a silence item named with another section", {**honest, 5: "on silent sections 099999"}, None,
+         "item 5 on silent sections 099999, which is not the item's own section 092116"),
         ("an outcome outside the list", {**honest, 4: "looked at it"}, None, "item 4: looked at it is no outcome"),
         ("a no row item charged while a retire is handed",
          {**honest, 3: "handed to the second review, the allowance was reached",
@@ -34077,6 +34118,9 @@ def _notes_items_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
          {"anomalies": "A-1 p2 same work: invented frame and invented board, invented code, combined, run only"}),
         ("not written after looking", {**honest, 4: "not written after looking, the owner pays"},
          {"not written": "092116 p13 | invented test | no row | the owner pays"}),
+        # Items joined by `; `, several with one outcome, a remark after an outcome, a silence item's own section.
+        ("in the other wordings the check reads", honest, {"left by the parts": f"item 1: gone; items 2, 4: as the part "
+         f"left it (no room, no row)\nitem 3: kept, invented board\nitem 5: on silent sections 092116\nitem 6: written {subject}"}),
     ):
         cases += 1
         if owed(outcomes, **values):
@@ -34419,7 +34463,8 @@ _HEADING_ROWS_PINS: tuple[tuple[str, str], ...] = (
     (_HEADING_ROWS_REVIEWER, "10. **Settle the exclusions, then the headings and the rows' order**: each exclusion "
      "row's ending, mandate 5, and its one search for exclusion rows on other packages that name this package, "
      "creating the row that carries each one's work where none does; then mandate 15, off a fresh read of the "
-     "package's rows."),
+     "package's rows, except on a first review that names a drawing searches, drawing pages or rows with fields "
+     "limit, which writes `headings written: none` and `rows ordered: none`."),
     (_HEADING_ROWS_REVIEWER, "11. **Record and verify**, mandate 8, then write your report."),
     (_HEADING_ROWS_REVIEWER, "before you write any heading under mandate 15, as step 9 of How you review orders it, "
      "a pair under two headings among them,"),
@@ -34524,8 +34569,19 @@ def _heading_rows_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
     if code != 0 or out.splitlines() != want_second or not (folder / "reports" / f"{second}-heading-rows.txt").is_file():
         errors.append(f"a second review's scan prints {code} {out!r}, expected its first review's package's rows "
                       f"{want_second} saved under its own id")
+    # Another unit's line out of shape stops that unit alone: its rows are no candidates, the line is
+    # named, and the scan goes on.
     cases += 1
-    (folder / "names" / "i1-A2.txt").write_text("i1-A2\tnone\n", encoding="utf-8")
+    (folder / "names" / "i1-A9.txt").write_text("i1-A9\tscopeItem:i1-A1-1-9\tBalconies\ni1-A9\tscopeItem:i1-A9-1\t"
+                                                "Floor tile\n", encoding="utf-8")
+    code, out, err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", _HR_REVIEW],
+                                "heading: Floor Tiles\nheading: Balconies\n")
+    (folder / "names" / "i1-A9.txt").unlink()
+    if code != 0 or out.splitlines() != want or "i1-A9.txt line 1" not in err or "unit i1-A9" not in err:
+        errors.append(f"a line out of shape did not stop its own unit alone: {code} {out!r} {err!r}")
+    # A `none` line with a tab and a space after it, as a runner once wrote one by hand, reads as `none`.
+    cases += 1
+    (folder / "names" / "i1-A2.txt").write_text("i1-A2\tnone\t \n", encoding="utf-8")
     code, out, _err = _codes_run(scripts / "names_scan.py", ["headings", "--run", str(folder), "--review", second],
                                  "heading: Wall Coverings\n")
     if code != 0 or out.splitlines() != ["headings given: 1", "none"]:
@@ -34546,6 +34602,11 @@ def _heading_rows_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]:
               "grain questions": "Invented tile work: the field tile and the base tile; no row for the base tile"}
     for label, values, ran, want_out in (
         ("every candidate answered, `kept, a kind` among them", honest, True, ""),
+        ("two candidates answered as a range, and a remark after an outcome", {**honest, "rows named for their heading":
+         answers.replace("candidate 2: not named so now\ncandidate 3: kept, the one row of a one-product package",
+                         "candidates 2-3: not named so now (renamed since)")}, True, ""),
+        ("a read that left step 9 and answers none, an earlier read's list on file", {
+            **honest, "rows named for their heading": "none"}, False, ""),
         ("a candidate not answered", {**honest, "rows named for their heading": answers.rsplit("\n", 1)[0]}, True,
          "rows named for their heading candidate 5 not answered"),
         ("a candidate answered twice", {**honest, "rows named for their heading": answers + "\ncandidate 5: not named so now"},
@@ -34665,8 +34726,8 @@ def check_heading_candidates(plugin_path: Path, marketplace_root: Path) -> Resul
         f"({len(_HEADING_ROWS_PINS)} phrases, each taken out refused, {len(_HEADING_ROWS_RETIRED)} old ones put back "
         f"refused); {cases} cases: `names_scan.py headings` listing a row named for its heading, one with a place "
         f"after it, a package-name row and a section-title row, and not a row holding a heading's words in another "
-        f"order or only ending with a heading, its list saved, a second review's own list, a heading line in no shape "
-        f"refused; the report check refusing an unanswered candidate, one answered twice or past the list, an outcome "
+        f"order or only ending with a heading, its list saved, a second review's own list, another unit's line out of "
+        f"shape stopping that unit alone, a `none` line with a tab after it, a heading line in no shape refused; the report check refusing an unanswered candidate, one answered twice or past the list, an outcome "
         f"outside the list, `on grain questions` with that line none, `retired` with no same work anomaly, `not "
         f"judged` with no allowance limit, `headings given: 0` with rows harvested and no list on a read that ran "
         f"step 9, and passing `kept, a kind` and a first review that left step 9; bound: invented run folders, and "
@@ -34744,8 +34805,8 @@ def _exclusion_line_arms(plugin_path: Path, root: Path) -> tuple[list[str], int]
             "exclusions naming this package": "stopped, record searches 15: the third page of the search",
             "bounds reached": "record searches 1: the search for exclusion rows naming this package"}, False,
          "exclusions naming this package stopped, and `bounds reached:` does not name the record searches bound"),
-        ("a create the allowance stopped, counted on not written", {
-            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying rows created, 0 left on "
+        ("a create the allowance stopped, counted on not written, one carrying row in the singular", {
+            "exclusions naming this package": "searched, 3 found: 1 carried already, 1 carrying row created, 0 left on "
                                               "door-owned suggestions, 1 on not written", "created subjects": created,
             "bounds reached": "rows with fields 20: the heading the carrying row goes under",
             "not written": "A-3 p4 | invented grout | no row | the allowance was reached"}, True, ""),

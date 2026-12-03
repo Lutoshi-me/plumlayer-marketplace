@@ -12,7 +12,7 @@ the owed file, the restored report, the trades file and its `.written` file, and
 
 Eight modes:
 
-    sh run.sh unit_report.py check --kind <sheet|vocabulary|review|manual|standard> --report <path or -> [--owed <path or none>] [--spans '<Reads: line>'] [--run-folder '<run folder>' --unit <unit id>]
+    sh run.sh unit_report.py check --kind <sheet|vocabulary|review|manual|standard> --report <path or -> [--owed <path or none>] [--spans '<Reads: line>'] [--run-folder '<run folder>' --unit <unit id> [--read <k>]]
 
         Holds one report to its kind's shape: a file, or with `-` the reader's returned message on
         stdin through a quoted heredoc. The kinds are the five readers of windows 1, 2 and 3: a
@@ -176,6 +176,18 @@ Eight modes:
         `unit_report: <why>` on stderr and exits 1. With `--report -` the call's arguments are
         checked first, and a call with nothing on stdin is refused, waiting at most `_stdin.py`'s
         WAIT_SECONDS on an open pipe with nothing in it.
+
+        With `--read <k>` beside `--run-folder` and `--unit`, every line it prints on exit 0 and 3
+        but `report whole` is the ledger line the runner appends, built here, so the runner copies
+        the check's words and adds none of its own: each mismatch as `note <window> <pass> <unit>
+        deviation <sheet> <check> <value>, read <k>`, each wording finding as `note <window>
+        <pass> <unit> deviation <sheet> wording <check>: <value>`, and each anomaly as `note
+        <window> <pass> <unit> anomaly <line>`. The window comes off the kind, the pass off the
+        unit's latest `dispatch` line, and `<sheet>` is what the closing report reads after the
+        unit (`close_report.note_sheet`): on a window 3 unit its package's name off the read plan,
+        and otherwise the first sheet of that `dispatch` line, or `repeated lines` where it names
+        none. A `<k>` other than the count of the unit's `dispatch` lines in the window is refused
+        as a mistake in the call, before anything is read on stdin.
 
     sh run.sh unit_report.py owed '<run folder>' <window> <unit id> --read <k>
 
@@ -1815,10 +1827,12 @@ def _findings(text: str, kind: str, owed: dict | None, owed_given: bool, spans: 
         if sheet_type is None or sheet_type[1] != REPEATED_NOT_HELD:
             out["anomalies"].extend(picture_anomalies(found, sheet))
 
+    owed_notes: list[tuple[str, str]] = []
     if owed is not None or owed_given:
         owed_strict, owed_wording, not_written = _owed_findings(found, kind, owed, created_subjects)
         strict.extend(owed_strict)
-        wording.extend(owed_wording)
+        # A package review's `_owed_findings` wording is only its notes, which stay notes below.
+        (owed_notes if kind == "review" else wording).extend(owed_wording)
         out["not_written"] = not_written
     if spans is not None and kind == "manual":
         span_strict, span_wording = span_findings(found, spans)
@@ -1833,9 +1847,10 @@ def _findings(text: str, kind: str, owed: dict | None, owed_given: bool, spans: 
     out["anomalies"].extend(not_reached)
 
     if kind == "review":
-        # A package review keeps every check it had: what is wording on another kind fails its read.
+        # A package review keeps every check it had: what is wording on another kind fails its read,
+        # an `owed:` answer that matches no entry aside.
         strict[:0] = [f"{check} {value}" for check, value in wording]
-        wording.clear()
+        wording[:] = owed_notes
     return out
 
 
@@ -2083,7 +2098,8 @@ def _owed_findings(found: dict[str, list[str]], kind: str, owed: dict | None,
     was handed no owed file, and the same answer given twice. The third list: each entry this read
     answered `not written, <why>` that a window 3 report's own `not written:` line does not carry,
     copied whole, which the runner notes as this read's own `not written:` entry. On a package
-    review every one of these fails its read, as before.
+    review every one of these fails its read but a line that answers nothing on the file, which
+    stays a note.
     """
     strict: list[str] = []
     wording: list[tuple[str, str]] = []
@@ -2119,7 +2135,9 @@ def _owed_findings(found: dict[str, list[str]], kind: str, owed: dict | None,
         if at is None:
             if any(line == other or line.startswith(f"{other} |") for other in owed.get("others", [])):
                 continue
-            finding(f"{line[:120]}, which answers no entry of the Owed file")
+            # A note on every unit kind, a package review's among them: each entry the file requires
+            # is still held below, so an answer that matches none leaves nothing owed unanswered.
+            wording.append(("owed", f"{line[:120]}, which answers no entry of the Owed file"))
             continue
         if not owed["entries"][at]["required"]:
             # A failed check that held no claimed write: put right in this read, and the runner's
@@ -2266,6 +2284,57 @@ def unit_history(ledger: Path, window: str, unit: str) -> dict:
         else:
             read["notes"].append({"pass": parts[2], "kind": parts[4] if len(parts) > 4 else "", "clause": " ".join(parts[5:]), "text": raw.strip()})
     return {"dispatches": dispatches, "reads": reads, "latest": latest}
+
+
+def check_note_place(run_folder: Path, kind: str, unit: str, read: int) -> tuple[str, str, int]:
+    """
+    Where `check --read` puts its lines on the ledger: `note <window> <pass> <unit>`, the sheet the
+    closing report reads after the unit, and the read. Checked off the ledger and the read plan
+    alone, before the report is read.
+    """
+    import close_report
+    import ledger as ledger_script
+
+    window = SHEET_KIND_WINDOWS.get(kind, "3")
+    ledger = run_folder / "ledger.md"
+    dispatches, pass_id, sheet = 0, None, None
+    try:
+        data = ledger.read_bytes()
+    except OSError as e:
+        raise ReportError(f"cannot read the ledger at {ledger}: {e}") from e
+    for raw in ledger_script.lines_of(data[: data.rfind(b"\n") + 1].decode("utf-8", "replace")):
+        parts = raw.strip().split()
+        if len(parts) >= 4 and parts[:2] == ["dispatch", window] and parts[3] == unit:
+            dispatches += 1
+            pass_id = parts[2]
+            rest = parts[5:] if len(parts) > 4 and parts[4] == "sheets" else []
+            listed = [s.strip() for s in " ".join(rest[: rest.index("purpose")] if "purpose" in rest else rest).split(",")]
+            sheet = next((s for s in listed if s and s != "none"), None)
+    if read < 1 or read != dispatches:
+        raise ReportError(
+            f"unit {unit} carries {dispatches} dispatch lines in window {window}, so read {read} is not "
+            f"the read to check; give --read the count of its dispatch lines"
+        )
+    if window == "3":
+        planned = close_report.read_plan_3(run_folder)["units"].get(unit)
+        sheet = planned["package"] if planned else None
+        if sheet is None:
+            raise ReportError(f"the read plan at {run_folder / 'read-plan.md'} carries no unit {unit}")
+    return f"note {window} {pass_id} {unit}", sheet or "repeated lines", read
+
+
+def check_lines(found: dict, place: tuple[str, str, int] | None) -> list[str]:
+    """
+    What `check` prints on exit 0 and 3: its mismatches or `report whole`, then its wording and
+    anomaly lines, each as the ledger line the runner appends where `--read` gave `place`.
+    """
+    head, sheet, read = place if place else ("", "", 0)
+    out = [f"{head} deviation {sheet} {line}, read {read}" if place else line for line in found["strict"]]
+    out = out or ["report whole"]
+    out += [f"{head} deviation {sheet} {wording_line(c, v)}" if place else wording_line(c, v) for c, v in found["wording"]]
+    anomalies = [f"not written: {entry}" for entry in found["not_written"]] + list(found["anomalies"])
+    out += [f"{head} anomaly {line}" if place else f"anomaly {line}" for line in anomalies]
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -2907,8 +2976,20 @@ _HARVESTED_COUNT_RE = {
 _ALLOWANCE_LINE_RE = re.compile(
     r"^drawing searches ([0-9]+), drawing pages ([0-9]+), rows with fields ([0-9]+), items ([0-9]+)$"
 )
-# A `left by the parts:` entry: `item <k>: <outcome>`.
-_ITEM_OUTCOME_RE = re.compile(r"^item ([1-9][0-9]*): (.+)$")
+# A `left by the parts:` entry: `item <k>: <outcome>`, or several items with one outcome, `items
+# <ranges>: <outcome>`, read as one entry for each item. Entries joined on one line by `; ` are split
+# where the next opens that way.
+_RANGES = r"[1-9][0-9]*(?:-[1-9][0-9]*)?(?:, [1-9][0-9]*(?:-[1-9][0-9]*)?)*"
+_ITEM_OUTCOME_RE = re.compile(rf"^items? ({_RANGES}): (.+)$")
+_JOINED_ITEM_RE = re.compile(rf"; (?=items? {_RANGES}(?: and {_RANGES})*: )")
+# Item entries joined by ` | ` in place of `; `, and ` and ` between two of an entry's ranges.
+_PIPE_JOINED_ITEM_RE = re.compile(rf" \| (?=items? {_RANGES}(?: and {_RANGES})*: )")
+_AND_IN_ITEMS_RE = re.compile(r"^(items? [0-9][0-9, -]*?) and (?=[0-9])")
+# Bound entries joined on one line by `; `, each after the first opening `<the read> <its limit>:`.
+_JOINED_BOUND_RE = re.compile(r"; (?=[A-Za-z][A-Za-z -]* [0-9]+: )")
+# A remark in brackets at the end of an outcome, of the `terms:` ranges or of the `left:` steps,
+# which the check reads past: what it holds is never counted.
+_TRAILING_ASIDE_RE = re.compile(r"\s*\((?:[^()]|\([^()]*\))*\)\s*\.?$")
 # The outcomes that charge no item against the allowance: the review read and wrote nothing for it.
 UNCHARGED_OUTCOMES = ("as the part left it", "handed to the second review, the allowance was reached", "gone")
 _SEARCHES_LINE_RE = re.compile(r"^([0-9]+) run, ([0-9]+) returned nothing$")
@@ -2920,8 +3001,11 @@ _RANGE_RE = re.compile(r"^([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
 _REFUSED_SEARCH_RE = re.compile(r"^unsearched (.+), refused by the rate limit five times, run only$")
 _REPAIR_CHECK_RE = re.compile(r"\b(?:headings|rows ordered)\b")
 # A review's own checks of step 9 and step 10, whose failure a retry answers by reviewing its
-# package, though its words may hold "headings": never a repair of the headings alone.
-_NOT_REPAIR_CHECKS = ("rows named for their heading", "exclusions naming this package")
+# package, though its words may hold "headings": never a repair of the headings alone. A first
+# review that wrote headings after a limit stopped it is answered the same way: a repair of the
+# headings alone would write them again.
+_NOT_REPAIR_CHECKS = ("rows named for their heading", "exclusions naming this package",
+                      "headings written on a first review", "headings written by a first review")
 
 
 _EPSILON = 1e-9
@@ -3078,13 +3162,76 @@ def harvested_counts(found: dict[str, list[str]]) -> dict[str, int] | None:
     return counts
 
 
+def without_aside(text: str) -> str:
+    return _TRAILING_ASIDE_RE.sub("", text.strip())
+
+
+def left_steps(found: dict[str, list[str]]) -> list[int] | None:
+    """The steps `left:` names as `steps <n>, <n>`, a remark in brackets after them read past, or None."""
+    match = _LEFT_LINE_RE.match(without_aside(_one(found, "left")))
+    return [int(n) for n in match.group(1).split(", ")] if match else None
+
+
+def terms_line(found: dict[str, list[str]]) -> tuple[int, set[int] | None, set[int] | None] | None:
+    """
+    `terms:` as its count listed, the lines searched before and the lines searched; None where the
+    line is in no such shape, and a set None where its ranges are not line numbers. A remark after
+    the ranges is not read past: it can say a term in them was not searched through.
+    """
+    match = _TERMS_LINE_RE.match(_one(found, "terms"))
+    if match is None:
+        return None
+    before = parse_ranges(match.group(2)) if match.group(2) else set()
+    return int(match.group(1)), before, parse_ranges(match.group(3))
+
+
+def split_outside_brackets(text: str, pattern: re.Pattern) -> list[str]:
+    """`text` split at each match of `pattern` that sits outside every bracket."""
+    parts, start, depth, at = [], 0, 0, 0
+    breaks = {m.start(): m.end() for m in pattern.finditer(text)}
+    while at < len(text):
+        if depth == 0 and breaks.get(at, at) > at:
+            parts.append(text[start:at])
+            start = at = breaks[at]
+            continue
+        depth += {"(": 1, ")": -1}.get(text[at], 0)
+        depth = max(depth, 0)
+        at += 1
+    parts.append(text[start:])
+    return parts
+
+
+def _ranges_within(text: str) -> bool:
+    """Whether each range of `text` spans at most MAX_RANGE numbers, read before any is expanded."""
+    return all(int(b) - int(a) < MAX_RANGE for a, b in re.findall(r"([0-9]+)-([0-9]+)", text))
+
+
+def bound_entries(found: dict[str, list[str]]) -> list[str]:
+    """The `bounds reached:` entries, those joined on one line by `; ` outside a bracket split."""
+    return [part.strip() for entry in _entries(found, "bounds reached")
+            for part in split_outside_brackets(entry, _JOINED_BOUND_RE) if part.strip()]
+
+
 def item_outcomes(found: dict[str, list[str]]) -> list[tuple[int, str]]:
-    """The `left by the parts:` entries in the shape `item <k>: <outcome>`, in order."""
+    """
+    The `left by the parts:` entries as `(k, outcome)`, in order: `item <k>: <outcome>`, and
+    `items <ranges>: <outcome>` once for each item its ranges name, at most MAX_RANGE of them.
+    Entries are split only outside a bracket, so a remark never answers an item.
+    """
     out = []
-    for entry in _entries(found, "left by the parts"):
-        match = _ITEM_OUTCOME_RE.match(entry.strip("`"))
-        if match:
-            out.append((int(match.group(1)), match.group(2).strip()))
+    for line in _entries(found, "left by the parts"):
+        line = "".join(f"; {part}" if n else part
+                       for n, part in enumerate(split_outside_brackets(line.strip("`"), _PIPE_JOINED_ITEM_RE)))
+        for entry in split_outside_brackets(line, _JOINED_ITEM_RE):
+            entry = entry.strip()
+            while (joined := _AND_IN_ITEMS_RE.sub(r"\1, ", entry, count=1)) != entry:
+                entry = joined
+            match = _ITEM_OUTCOME_RE.match(entry)
+            if match is None or not _ranges_within(match.group(1)):
+                continue
+            numbers = parse_ranges(match.group(1))
+            if numbers and len(numbers) <= MAX_RANGE:
+                out.extend((number, match.group(2).strip()) for number in sorted(numbers))
     return out
 
 
@@ -3100,7 +3247,7 @@ def charged_items(found: dict[str, list[str]]) -> int:
 def allowance_bounds(found: dict[str, list[str]]) -> dict[str, int]:
     """Each allowance limit the review names on `bounds reached:`, with the number it names."""
     out: dict[str, int] = {}
-    for entry in _entries(found, "bounds reached"):
+    for entry in bound_entries(found):
         match = _BOUND_ENTRY_RE.match(entry)
         if match and match.group(1).strip().lower() in ALLOWANCE_BOUNDS:
             out[match.group(1).strip().lower()] = int(match.group(2))
@@ -3176,17 +3323,15 @@ def handoff(run_folder: Path, unit: str) -> dict:
     if _is_none(found.get("left", [])):
         out["mode"] = "none left"
         return out
-    match = _LEFT_LINE_RE.match(_one(found, "left"))
-    terms = _TERMS_LINE_RE.match(_one(found, "terms"))
-    searched = parse_ranges(terms.group(3)) if terms else None
-    before = (parse_ranges(terms.group(2)) if terms.group(2) else set()) if terms else None
-    if match is None or terms is None or searched is None or before is None:
+    steps = left_steps(found)
+    terms = terms_line(found)
+    if steps is None or terms is None or terms[1] is None or terms[2] is None:
         out["why"] = "the first review's `left:` or `terms:` line is in no shape this script reads"
         return out
     out["mode"] = "continue"
-    out["left"] = [int(n) for n in match.group(1).split(", ")]
-    out["terms"] = int(terms.group(1))
-    out["searched"] = searched | before
+    out["left"] = steps
+    out["terms"] = terms[0]
+    out["searched"] = terms[2] | terms[1]
     # A first review written with the saved list hands its items by number; one written before it
     # hands its `left by the parts:` entries as their text.
     saved = load_items(items_path(run_folder, first))
@@ -3262,9 +3407,9 @@ def handoff_lines(state: dict) -> list[str]:
 ITEMS_SUFFIX = "-items.txt"
 ITEM_SILENCE = "silence"
 # The order a review takes items in, the charged set held to it: retires and splits, items outside
-# the five shapes, silence items, items for no row, items on an open Question. An item for a row
-# because no room is never taken.
-ITEM_ORDER = {"retire for": 1, "split into": 1, LEFT_OUTSIDE: 2, ITEM_SILENCE: 3, "no row": 4, "open Question": 5}
+# the five shapes, items for no row, items on an open Question. An item for a row because no room is
+# never taken, and a silence item is outside the order: How you review step 6 takes it.
+ITEM_ORDER = {"retire for": 1, "split into": 1, LEFT_OUTSIDE: 2, "no row": 3, "open Question": 4}
 ITEM_AS_LEFT_SHAPES = ("no room", "no row", "open Question")
 _ITEM_SUBJECT = r"scopeItem:[^\s,;()]+"
 # Each outcome a review names an item with, and whether it charges the item.
@@ -3277,8 +3422,9 @@ ITEM_OUTCOMES: tuple[tuple[str, re.Pattern, bool], ...] = (
     ("combined", re.compile(r"^combined, on anomalies$"), True),
     ("on grain questions", re.compile(r"^on grain questions$"), True),
     ("on door-owned suggestions", re.compile(r"^on door-owned suggestions$"), True),
-    ("on silent sections", re.compile(r"^on silent sections$"), True),
-    ("on sections not checked", re.compile(r"^on sections not checked$"), True),
+    # A silence item's outcome may name its own section after it, which `left_items_findings` holds.
+    ("on silent sections", re.compile(r"^on silent sections(?: (\S+))?$"), True),
+    ("on sections not checked", re.compile(r"^on sections not checked(?: (\S+))?$"), True),
     ("not written after looking", re.compile(r"^not written after looking, .+$"), True),
     ("as the part left it", re.compile(r"^as the part left it$"), False),
     ("handed", re.compile(rf"^handed to the second review, {re.escape(ALLOWANCE_LEFT)}$"), False),
@@ -3324,7 +3470,7 @@ def load_items(path: Path) -> tuple[dict[str, dict], list[dict]] | None:
 def item_outcome(outcome: str) -> tuple[str, re.Match, bool] | None:
     """The outcome's name, its match and whether it charges the item, or None for one outside the list."""
     for name, pattern, charged in ITEM_OUTCOMES:
-        match = pattern.match(outcome.strip().rstrip(";"))
+        match = pattern.match(without_aside(outcome.strip().rstrip(";")))
         if match:
             return name, match, charged
     return None
@@ -3442,6 +3588,9 @@ def left_items_findings(found: dict[str, list[str]], run_folder: Path, unit: str
             where = on_line[name][0]
             out.append(f"{label} item {number} named {name}, and `{where}:` holds "
                        + ("no `same work` entry" if where == "anomalies" else "no entry"))
+        if name in ("on silent sections", "on sections not checked") and match.group(1) not in (None, item_section(item)):
+            out.append(f"{label} item {number} {name} {match.group(1)}, which is not the item's own section "
+                       f"{item_section(item)}")
         if item.get("kind") == ITEM_SILENCE and name in ("on silent sections", "on sections not checked"):
             line = silent if name == "on silent sections" else unchecked
             if item_section(item) not in line:
@@ -3468,7 +3617,7 @@ _ROWS_MATCHED_RE = re.compile(r"\brows ([0-9]+) of ([0-9]+)\b")
 # rows with fields left`.
 _FIELDS_READ_RE = re.compile(r"^(?P<heading>.+?) \| (?P<rows>[0-9]+) rows? \| (?P<named>.+)$")
 _FIELDS_NOT_READ_RE = re.compile(
-    r"^heading (?P<heading>.+?) \| (?P<rows>[0-9]+) rows? \| not read, (?P<left>[0-9]+) rows with fields left$"
+    r"^(?:heading )?(?P<heading>.+?) \| (?P<rows>[0-9]+) rows? \| not read, (?P<left>[0-9]+) rows with fields left$"
 )
 # The fields whose write rests on the row's heading read with its fields.
 FIELDS_HELD_PREDICATES = ("name", "description", "notesInternal")
@@ -3571,7 +3720,8 @@ HEADING_ROWS_SUFFIX = "-heading-rows.txt"
 HEADING_ROWS_STEP = 9
 _HEADINGS_GIVEN_RE = re.compile(r"^headings given: ([0-9]+)$")
 _HEADING_CANDIDATE_RE = re.compile(r"^candidate ([1-9][0-9]*): (\S+) \| (.+) \| (.+)$")
-_CANDIDATE_OUTCOME_RE = re.compile(r"^candidate ([1-9][0-9]*): (.+)$")
+# `candidate <k>: <outcome>`, or `candidates <a>-<b>: <outcome>`, one answer for each candidate in it.
+_CANDIDATE_OUTCOME_RE = re.compile(r"^candidates? ([1-9][0-9]*)(?:-([1-9][0-9]*))?: (.+)$")
 HEADING_ROW_OUTCOMES: tuple[tuple[str, re.Pattern], ...] = (
     ("not on this package", re.compile(r"^not on this package$")),
     ("not named so now", re.compile(r"^not named so now$")),
@@ -3625,8 +3775,9 @@ def heading_rows_findings(found: dict[str, list[str]], run_folder: Path, unit: s
     saved = load_heading_rows(path)
     entries = _entries(found, label)
     out: list[str] = []
-    if saved is None:
-        if ran or entries:
+    # A read that left step 9 and answers no candidate is not held to a list an earlier read saved.
+    if saved is None or (not ran and not entries):
+        if saved is None and (ran or entries):
             out.append(f"{label} no list from the heading scan at {REPORTS_FOLDER}/{path.name}")
         return out
     given, candidates = saved
@@ -3637,24 +3788,26 @@ def heading_rows_findings(found: dict[str, list[str]], run_folder: Path, unit: s
     anomalies = " ".join(_entries(found, "anomalies"))
     for entry in entries:
         match = _CANDIDATE_OUTCOME_RE.match(entry.strip("`"))
-        if match is None:
+        last = int(match.group(2) or match.group(1)) if match else 0
+        if match is None or last < int(match.group(1)) or last - int(match.group(1)) >= MAX_RANGE:
             out.append(f"{label} entry {entry[:120]!r} is not `candidate <k>: <outcome>`")
             continue
-        number, outcome = int(match.group(1)), match.group(2).strip().rstrip(";").strip()
-        seen[number] = seen.get(number, 0) + 1
-        if number not in candidates:
-            out.append(f"{label} candidate {number} past the list of {len(candidates)}")
-            continue
-        name = next((n for n, pattern in HEADING_ROW_OUTCOMES if pattern.match(outcome)), None)
-        if name is None:
-            out.append(f"{label} candidate {number}: {outcome[:80]} is no outcome the reviewer's definition lists")
-        elif name == "on grain questions" and _is_none(found.get("grain questions", [])):
-            out.append(f"{label} candidate {number} on grain questions, and that line reads none")
-        elif name in ("retired", "combined") and "same work" not in anomalies:
-            out.append(f"{label} candidate {number} {name}, and no `same work` entry is on anomalies")
-        elif name == "not judged" and not [limit for limit in limits if limit != "items"]:
-            # The items limit stops step 5 alone, never a candidate's judgment.
-            out.append(f"{label} candidate {number} not judged with no allowance limit named")
+        outcome = without_aside(match.group(3).strip().rstrip(";").strip())
+        for number in range(int(match.group(1)), last + 1):
+            seen[number] = seen.get(number, 0) + 1
+            if number not in candidates:
+                out.append(f"{label} candidate {number} past the list of {len(candidates)}")
+                continue
+            name = next((n for n, pattern in HEADING_ROW_OUTCOMES if pattern.match(outcome)), None)
+            if name is None:
+                out.append(f"{label} candidate {number}: {outcome[:80]} is no outcome the reviewer's definition lists")
+            elif name == "on grain questions" and _is_none(found.get("grain questions", [])):
+                out.append(f"{label} candidate {number} on grain questions, and that line reads none")
+            elif name in ("retired", "combined") and "same work" not in anomalies:
+                out.append(f"{label} candidate {number} {name}, and no `same work` entry is on anomalies")
+            elif name == "not judged" and not [limit for limit in limits if limit != "items"]:
+                # The items limit stops step 5 alone, never a candidate's judgment.
+                out.append(f"{label} candidate {number} not judged with no allowance limit named")
     for number in sorted(candidates):
         if number not in seen:
             out.append(f"{label} candidate {number} not answered")
@@ -3669,7 +3822,7 @@ def heading_rows_findings(found: dict[str, list[str]], run_folder: Path, unit: s
 # nothing.
 EXCLUSION_LINE_LABEL = "exclusions naming this package"
 _EXCLUSION_SEARCHED_RE = re.compile(
-    r"^searched, ([0-9]+) found: ([0-9]+) carried already, ([0-9]+) carrying rows created, ([0-9]+) left on "
+    r"^searched, ([0-9]+) found: ([0-9]+) carried already, ([0-9]+) carrying rows? created, ([0-9]+) left on "
     r"door-owned suggestions(?:, ([0-9]+) on not written)?\.?$")
 # The bound on record `search` calls, which `stopped` names and `bounds reached:` names with it.
 RECORD_SEARCHES_BOUND = 15
@@ -3682,7 +3835,7 @@ EXCLUSION_LINE_SHAPE = ("`searched, <n> found: <c> carried already, <k> carrying
 
 def record_searches_reached(found: dict[str, list[str]]) -> bool:
     """Whether `bounds reached:` names the bound on record `search` calls, at its own number."""
-    for entry in _entries(found, "bounds reached"):
+    for entry in bound_entries(found):
         match = _BOUND_ENTRY_RE.match(entry)
         if match and match.group(1).strip().lower().startswith("record search") and (
                 int(match.group(2)) == RECORD_SEARCHES_BOUND):
@@ -3765,7 +3918,9 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
       with fields:`; and none goes past the allowance, named or not.
     - `left`: `left:` reads none where no allowance limit is named and `steps <n>, <n>` where one
       is, each step one the allowance can leave, step 5 among them after the items limit; a first
-      review stopped by its searches, pages or rows with fields settled no heading.
+      review stopped by its searches, pages or rows with fields settled no heading. A limit named
+      and not used up at the number it names stops nothing: the terms and the search for exclusion
+      rows are held as though it were not named.
     - `allowance`: `allowance:` is what `allowance` gives for the `harvested:` counts, the rows
       on the package, the codes on its kinds and the items handed, and no more codes were read than
       it gives.
@@ -3805,8 +3960,7 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
         out.append(f"searches line {_one(found, 'searches')!r} is not `<n> run, <n> returned nothing`")
     searches_run = int(searches_line.group(1)) if searches_line else 0
 
-    bound_entries = _entries(found, "bounds reached")
-    for entry in bound_entries:
+    for entry in bound_entries(found):
         if not _BOUND_ENTRY_RE.match(entry):
             out.append(f"bounds entry {entry!r} is not `<the read> <its limit>: <what it left>`")
     limits = allowance_bounds(found)
@@ -3862,10 +4016,15 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
         out.append(f"allowance {counts['codes']} definition codes read, past the {codes_allowed} the allowance gives")
     used = {"drawing searches": searches_run + refused_searches(found), "drawing pages": drawing_pages_opened(found),
             "rows with fields": fields_used, "items": charged_items(found)}
+    # The limits named that the review used up at the number it names: one named and not used up
+    # stops no search the review owed below.
+    reached: dict[str, int] = {}
     for name, number in limits.items():
         # A heading too large for the rows with fields left stops the review with them unspent.
-        reached = used[name] >= allowed[name] or (name == "rows with fields" and fields_stopped)
-        if number != allowed[name] or not reached:
+        stopped = name == "rows with fields" and fields_stopped
+        if used[name] >= number or stopped:
+            reached[name] = number
+        if number != allowed[name] or not (used[name] >= allowed[name] or stopped):
             out.append(f"bounds {name} {number} named, with {used[name]} used of an allowance of {allowed[name]}")
     if fields_stopped and "rows with fields" not in limits:
         out.append("bounds a heading not read for the rows with fields left, and `rows with fields` not named")
@@ -3880,10 +4039,9 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
     # The searches, the pages and the rows with fields stop the review; the items stop step 5 alone.
     stopping = [name for name in limits if name != "items"]
     left = _one(found, "left")
+    steps = left_steps(found)
     if limits:
-        match = _LEFT_LINE_RE.match(left)
-        steps = [int(n) for n in match.group(1).split(", ")] if match else []
-        if match is None or any(n not in LEFT_STEPS for n in steps):
+        if steps is None or any(n not in LEFT_STEPS for n in steps):
             out.append(f"left {left or 'blank'} is not `steps <n>, <n>` of steps 3 to 10 after an allowance limit")
         elif "items" in limits and 5 not in steps:
             out.append(f"left {left} leaves out step 5 after the items limit")
@@ -3891,21 +4049,21 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
             out.append(f"left {left} names more than step 5 after the items limit alone, which stops no other step")
         if stopping and not second and not (
                 _is_none(found.get("headings written", [])) and _is_none(found.get("rows ordered", []))):
-            out.append("headings written by a first review that stopped at its allowance; its second review settles them")
+            out.append("headings written by a first review that names a drawing searches, drawing pages or rows with "
+                       "fields limit, which writes `headings written: none` and `rows ordered: none`: the package's "
+                       "second review, the unit whose id ends r-1, settles them")
     elif not _is_none(found.get("left", [])):
         out.append(f"left {left} with no allowance limit named on bounds reached")
     out += left_items_findings(found, run_folder, unit, state, limits)
     # A first review stopped at its allowance leaves step 9 to its second review, which runs it
     # whatever its own allowance says.
-    left_match = _LEFT_LINE_RE.match(left)
-    left_steps = [int(n) for n in left_match.group(1).split(", ")] if left_match else []
-    out += heading_rows_findings(found, run_folder, unit, second or HEADING_ROWS_STEP not in left_steps, limits)
-    out += exclusion_line_findings(found, second, limits)
-    terms = _TERMS_LINE_RE.match(_one(found, "terms"))
+    out += heading_rows_findings(found, run_folder, unit, second or HEADING_ROWS_STEP not in (steps or []), limits)
+    out += exclusion_line_findings(found, second, reached)
+    terms = terms_line(found)
     if terms is None:
         out.append(f"terms line {_one(found, 'terms')!r} is not `<n> listed, searched <ranges>`")
         return out
-    listed = int(terms.group(1))
+    listed, before, searched = terms
     path = terms_path(run_folder, unit)
     on_file = term_count(path)
     if on_file is None:
@@ -3916,8 +4074,6 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
     continuing = state is not None and state["mode"] == "continue"
     if not continuing and listed < min(TERMS_FLOOR, harvested):
         out.append(f"terms {listed} listed, under the floor of {min(TERMS_FLOOR, harvested)} for {harvested} words harvested")
-    searched = parse_ranges(terms.group(3))
-    before = parse_ranges(terms.group(2)) if terms.group(2) else set()
     if searched is None or before is None:
         out.append(f"terms ranges {_one(found, 'terms')!r} are not line numbers")
         return out
@@ -3931,7 +4087,7 @@ def review_mismatches(found: dict[str, list[str]], run_folder: Path, unit: str, 
     if not continuing and before:
         out.append("terms searched before named on a review that continues no first review")
     unsearched = set(range(1, listed + 1)) - searched - (before if continuing else set())
-    if unsearched and not stopping:
+    if unsearched and not [name for name in reached if name != "items"]:
         out.append(f"terms {len(unsearched)} of {listed} not searched, no allowance limit reached")
     return out
 
@@ -4093,6 +4249,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--spans", help="a manual part's `Reads:` line as its dispatch named it")
     one.add_argument("--run-folder", type=Path, help="the run folder, whose plan and inventory give a sheet reader's sheet type")
     one.add_argument("--unit", help="the unit id, with --run-folder")
+    one.add_argument("--read", type=int, help="the read checked, with --run-folder and --unit: print each line as its ledger line")
     owe = modes.add_parser("owed", help="write the owed file for a unit's next read")
     owe.add_argument("run_folder", type=Path)
     owe.add_argument("window")
@@ -4149,6 +4306,9 @@ def main(argv: list[str] | None = None) -> int:
             spans = dispatched_spans(args.spans) if args.spans is not None else None
             if (args.run_folder is None) != (args.unit is None):
                 raise ReportError("--run-folder and --unit go together")
+            if args.read is not None and args.run_folder is None:
+                raise ReportError("--read goes with --run-folder and --unit")
+            place = check_note_place(args.run_folder, args.kind, args.unit, args.read) if args.read is not None else None
             if args.report == "-":
                 data = _stdin_bytes("the reader's returned message")
             else:
@@ -4177,14 +4337,8 @@ def main(argv: list[str] | None = None) -> int:
             if found["broken"]:
                 print(found["broken"][0])
                 return 2
-            for line in found["strict"] or ["report whole"]:
+            for line in check_lines(found, place):
                 print(line)
-            for check, value in found["wording"]:
-                print(wording_line(check, value))
-            for entry in found["not_written"]:
-                print(f"anomaly not written: {entry}")
-            for line in found["anomalies"]:
-                print(f"anomaly {line}")
             return 3 if found["strict"] else 0
         if args.mode == "owed":
             if owed_read_is_first(args.run_folder, args.window, args.unit, args.read):

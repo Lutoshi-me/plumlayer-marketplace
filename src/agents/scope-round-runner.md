@@ -260,7 +260,7 @@ messages carry no stamp.
    reader's file first:
 
    ```bash
-   sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report '<run folder>/reports/<unit id>.md' --owed '<the Owed path of the dispatch, or none>' --run-folder '<run folder>' --unit <unit id>
+   sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report '<run folder>/reports/<unit id>.md' --owed '<the Owed path of the dispatch, or none>' --run-folder '<run folder>' --unit <unit id> --read <k>
    ```
 
    `<kind>` is `vocabulary` in window 1, `sheet` in window 2, and in window 3 `review`, `manual`
@@ -271,7 +271,7 @@ messages carry no stamp.
    message, in a quoted heredoc so nothing in it is read by the shell, and verify off that:
 
    ```bash
-   sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report - --owed '<the Owed path, or none>' --run-folder '<run folder>' --unit <unit id> <<'EOF'
+   sh '<scripts path>/run.sh' unit_report.py check --kind <kind> --report - --owed '<the Owed path, or none>' --run-folder '<run folder>' --unit <unit id> --read <k> <<'EOF'
    <the reader's returned message, whole>
    EOF
    ```
@@ -282,9 +282,12 @@ messages carry no stamp.
    Where a check prints a usage line or a line starting `unit_report:` instead, your call was
    wrong (an argument missing or out of its shape, or nothing in the heredoc): it says nothing of
    the report, so put the call right and run it again, and never count it as no report. Exit 0 or
-   3 means the report can be read: make the record calls below off it either way. Each line exit
-   3 prints first, `<check> <value>`, is a mismatch of this read. Each `wording` line and each
-   `anomaly` line, on either exit, goes in the closing append as it says and fails nothing. You
+   3 means the report can be read: make the record calls below off it either way. `<k>` is the
+   read's `Read:` number, and every line the check then prints but `report whole` is a ledger
+   line it built: copy each one into the closing append exactly as printed, and write no note of
+   your own for any line of it. Exit 3 is a mismatch of this read, whatever its lines say: the
+   read's `verified` line reads `result mismatch`, and the lines ending `, read <k>` go after it.
+   The `wording` and `anomaly` lines, on either exit, fail nothing. You
    never write, complete, copy into or rename over a reader's report file, and no part of a
    returned message goes in any file but the ledger notes this step copies and the lists the
    `confirmed` command below keeps.
@@ -446,14 +449,13 @@ messages carry no stamp.
    entry>` and `... anomaly bound reached: <the entry>`. Each entry of a window 3 unit's
    `not written:` line goes on as `note <window> <pass> <unit> anomaly not written: <the entry>`,
    copied whole, whether the report came from its file or its returned message: the owed command
-   hands these to the unit's next read, and the closing report names them. Each `anomaly <line>`
-   line the report check printed goes on as `note <window> <pass> <unit> anomaly <line>`, copied
-   whole: an owed entry this read did not write, a page the report says was not read from its
-   picture, and a general note the read did not reach, each of which the closing report names to
-   the estimator. Each answer
+   hands these to the unit's next read, and the closing report names them. Each `note` line the
+   report check printed goes on as printed: its anomalies (an owed entry this read did not write,
+   a page the report says was not read from its picture, a general note the read did not reach),
+   its wording notes, and after the `verified` line its mismatches. Each answer
    on the report's `owed:` line that ends `not needed, <why>` goes on as
    `note <window> <pass> <unit> anomaly not needed: <that owed line, copied whole>`, so the
-   closing report names it. Each `wording <check>: <value>` line a check printed goes on as
+   closing report names it. Each `wording <check>: <value>` line the codes or exclusions check printed goes on as
    `note <window> <pass> <unit> deviation <sheet> wording <check>: <value>`: it ends with no read
    number, so no later step counts it as a failed check. Where step 3
    verified off the returned message, its `report file ..., checked off the returned report` note
@@ -481,16 +483,17 @@ messages carry no stamp.
 
    A mismatch ends its read, and the unit is read again as step 2 counts its reads, in one settle
    path. Where a check finds a mismatch, the closing append's `verified` line reads
-   `result mismatch`, and after it, in that same append, goes one
-   `note <window> <pass> <unit> deviation <sheet> <check> <value>, read <k>` per thing the
-   check could not find back: `<sheet>` the unit's sheet, or its package's name on a review;
+   `result mismatch`, and after it, in that same append, go the report check's mismatch lines as
+   it printed them, then one
+   `note <window> <pass> <unit> deviation <sheet> <check> <value>, read <k>` per thing a check of
+   yours could not find back: `<sheet>` the unit's sheet, or its package's name on a review;
    `<check>` the check's name as the bullets above give it (`created`, `created subjects`,
    `updated`, `questions raised`, `questions replied`, `questions linked`, `trades`,
-   `page citations`, `codes`, `manual updates`, `field updates`, `headings`, `rows ordered`, `exclusions`), or the
-   check the report check printed; and `<value>` the subject or id it named, for
+   `page citations`, `codes`, `manual updates`, `field updates`, `headings`, `rows ordered`, `exclusions`);
+   and `<value>` the subject or id it named, for
    `field updates` the subject and the predicate, for `questions linked` the subject and the
    Question's id, for `created` the subject count and the
-   reader's figure, and for `report` or `owed` the rest of the line the report check printed. A `verified`
+   reader's figure, and for `codes` or `exclusions` the rest of the line that check printed. A `verified`
    line reading mismatch takes no kinds or names lines. Its trades lines it takes all the same:
    wherever you made the `verify_unit` call for the read's prefix, write the unit's trades from
    that answer as below, whether the read then passes or fails, since its rows stand on the
@@ -593,13 +596,19 @@ messages carry no stamp.
    the restore, which step 5's summary asks for by name. A kinds or names line written twice
    counts once, and the trades command run twice with one set changes nothing.
 4. **Write the unit's names off the record, then match them by script.** Right after a unit's
-   `verified` line reading `result ok`, append one line per subject in that unit's `verify_unit`
-   answer, every page of it, to `<run folder>/names/<pass-id>.txt` in one
-   `sh '<scripts path>/run.sh' files.py append '<that file>'`, the lines in a quoted heredoc (`<<'EOF'`), which makes the folder the
-   first time it is needed:
-   `<unit id>` a tab `<subject>` a tab `<name>`, the name exactly as the answer gives it (a null
-   name written as an empty field). Where the answer lists no subject, append one line
-   `<unit id>` a tab `none`. These names are the record's, never a reader's report's, and the
+   `verified` line reading `result ok`, write its names with `names_scan.py write`, which builds each
+   line of `<run folder>/names/<pass-id>.txt` and makes the folder the first time it is needed:
+   on stdin one `<subject> | <name>` per subject in that unit's `verify_unit` answer, every page
+   of it, the name exactly as the answer gives it (nothing after `|` for a null name), or `none`
+   alone where the answer lists no subject:
+
+   ```bash
+   sh '<scripts path>/run.sh' names_scan.py write '<run folder>/names/<pass-id>.txt' <unit id> <<'EOF'
+   <subject> | <name>
+   EOF
+   ```
+
+   Never write a names line any other way, with `printf`, `echo` or `files.py append`. These names are the record's, never a reader's report's, and the
    line count is checked against the `items` on the `verified` line, so a unit you skip here
    holds up the whole window. Then run
    `sh '<scripts path>/run.sh' names_scan.py pass '<run folder>/ledger.md' <window> <pass id> --plan '<read plan>' --names-dir '<run folder>/names'`
@@ -733,9 +742,9 @@ Where a call of yours is blocked, as pass mode's step 2 says, your final message
    match its `items`, and a unit dispatched whose latest read did not verify ok, whose rows stay
    on the record all the same. Where it refuses, it names up to twenty such units with their
    passes. For each, make one `verify_unit(projectId, subjectPrefix: "scopeItem:<unit id>-",
-   sheets: [])` call, paged with `subjectsOffset` while `subjectsTruncated` reads true, append its
-   lines to `<run folder>/names/boundary-<window>.txt` as pass mode's step 4 writes them, its
-   `none` line where the answer lists no subject, and one
+   sheets: [])` call, paged with `subjectsOffset` while `subjectsTruncated` reads true, write its
+   lines to `<run folder>/names/boundary-<window>.txt` with `names_scan.py write` as pass mode's step 4 runs it, `none`
+   where the answer lists no subject, and append one
    `note <window> boundary - deviation names of <unit id> written from the record at the boundary`
    to the ledger; then run the scan again. Stop after sixty units written this way: where it
    still refuses, append one `note <window> boundary - deviation overlap scan not run, names missing for <n> units`,
@@ -797,7 +806,13 @@ over up to eight reviews, or one trade's reviews where that trade has more, with
   `<scripts path>/../agents/scope-reader.md` written out in full with the scripts path off your
   dispatch, since each of them works under the reader's mandates. Paste nothing from those files
   into it, and never the package's `codes` or `manualSections`, which each reads off the record,
-  so the sections it checks have one source. A manual part's dispatch also
+  so the sections it checks have one source. A read after a unit's first goes out in the same
+  shape, its `Read:` and `Owed:` lines changed and nothing added: no allowance figures, no word to
+  continue, search the remaining terms, settle the headings or finish the steps a read left, and
+  nothing on how to answer the owed lines, which the Owed file and the unit's definition give. A
+  review's later read reviews the whole package again as a first read does, and never continues
+  the read before it.
+  A manual part's dispatch also
   carries `After:` with the unit id after `manual part after` on its line, `Reads:` with the spans
   after `reads` copied as written, and the reviewer definition path,
   `<scripts path>/../agents/scope-reviewer.md` in full; its `dispatch` line's `purpose` reads

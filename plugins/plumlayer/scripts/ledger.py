@@ -479,6 +479,64 @@ def check_batch(ledger_text: str, lines: list[str]) -> None:
         raise LedgerError("no line to append; give the lines on stdin, one per line")
     for number, line in enumerate(lines, 1):
         check_line(line, state, f"batch line {number} ({_shown(line)})")
+    check_passed_with_mismatch(ledger_text, lines)
+
+
+_READ_TAIL_RE = re.compile(r", read ([1-9][0-9]*)$")
+# A package review's unit, a first review or a second one. Its check holds every finding a
+# mismatch; other units pass with deviations of the runner's own noted.
+_REVIEW_UNIT_RE = re.compile(r"(?:^|-)rev-[0-9.]+-[0-9]+(?:r-[0-9]+)?$")
+# A wording note, `... wording <check>: <value>`, or a runner's own `wording` remark on a review. No
+# trade's package name holds the word.
+_WORDING_RE = re.compile(r" wording ")
+# The one deviation a runner notes for a read it still passes: the report checked off the
+# returned message because its file could not be read.
+_PASSING_DEVIATION = "checked off the returned report"
+
+
+def check_passed_with_mismatch(ledger_text: str, lines: list[str]) -> None:
+    """
+    Refuse a batch that verifies a package review's read `result ok` beside a deviation note of
+    that same unit and read, `..., read <k>`: the report check prints each mismatch as that note,
+    so a read it refused is never written as passed.
+    """
+    dispatches: dict[tuple[str, str], int] = {}
+    for raw in lines_of(ledger_text):
+        parts = raw.strip().split()
+        if len(parts) >= 4 and parts[0] == "dispatch":
+            dispatches[(parts[1], parts[3])] = dispatches.get((parts[1], parts[3]), 0) + 1
+    # Each batch line's read: the unit's dispatch count where the line stands.
+    read_at: list[int] = []
+    passed = set()
+    for line in lines:
+        parts = line.split()
+        key = (parts[1], parts[3]) if len(parts) >= 4 else ("", "")
+        if parts and parts[0] == "dispatch":
+            dispatches[key] = dispatches.get(key, 0) + 1
+        read_at.append(dispatches.get(key, 0))
+        if parts and parts[0] == "verified" and parts[-1] == "ok" and parts[-2] == "result":
+            passed.add((key, dispatches.get(key, 0)))
+    for number, line in enumerate(lines, 1):
+        parts = line.split()
+        if (len(parts) < 6 or parts[0] != "note" or parts[4] != "deviation" or _PASSING_DEVIATION in line
+                or not _REVIEW_UNIT_RE.search(parts[3])):
+            continue
+        match = _READ_TAIL_RE.search(line)
+        key = (parts[1], parts[3])
+        if (key, read_at[number - 1]) in passed and _WORDING_RE.search(line):
+            # A review's check makes every wording finding a mismatch, so a passed review never
+            # carries a wording note.
+            raise LedgerError(
+                f"batch line {number} ({_shown(line)}): package review {parts[3]} is verified "
+                f"`result ok` beside a wording note; its check makes each one a mismatch, so a read "
+                f"its check refused is verified `result mismatch`"
+            )
+        if match and (key, int(match.group(1))) in passed:
+            raise LedgerError(
+                f"batch line {number} ({_shown(line)}): unit {parts[3]} is verified `result ok` in "
+                f"this batch beside a mismatch of its read {match.group(1)}; a read its check "
+                f"refused is verified `result mismatch`"
+            )
 
 
 def append_lines(ledger: Path, lines: list[str]) -> list[str]:

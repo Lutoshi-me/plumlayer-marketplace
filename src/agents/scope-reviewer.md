@@ -66,11 +66,12 @@ on a row, a manual update, a page citation) is an owed line too: copy it whole o
 ` | ` and `written <subject>` for that row, which you name again on your report's own line for that
 write, the line your runner checks against the record, or `not needed, <why>`. Put every other
 failed check right in this read; it needs no line on `owed:`.
-Review your whole package as a first read does, and answer every owed line on your report's
-`owed:` line. Where every line of your Owed file is a `check read <j> failed:` line naming the
-check `headings` or `rows ordered`, run mandate 15 alone, as its last paragraph says, except on a
-second review whose handoff script prints checks of the first review this read still owes: then
-review the package whole.
+Review your whole package as a first read does, every step and search again: no earlier read's
+search is yours. On `owed:`, answer every `not written by read` line and every `check read` line of
+the five writes above, and no other line. Where every line of your Owed file is a `check read <j>
+failed:` line naming the check `headings` or `rows ordered`, run mandate 15 alone, as its last
+paragraph says, except on a second review whose handoff script prints checks of the first review
+this read still owes: then review the package whole.
 
 Open your pass brief in your first message, beside the `started` write,
 `{{tool:solicitation_get_package}}(packageId)` and, on a second review, the handoff script: your
@@ -288,14 +289,8 @@ them is ever trimmed.
    `<run folder>/reports/<the review id>-terms.txt` with {{write-tool}}, ranked as above, one per
    line and nothing else on a line, once, before your first search: at least twenty lines, or every
    word you harvested where you harvested fewer. A second review in mode continue finds the file already written
-   and never writes it again; one in mode whole writes it afresh off its own harvest. Then
-   search the terms in the file's order from its first line, one search for each term, until the
-   list ends or your allowance is reached, and never stop between: that the manual parts and the
-   sheet readers already read the package is why you triage each hit against its rows, never a
-   reason to search less. A term this review already searched for another mandate, a term named
-   on `terms too general:`, and a term named `unsearched` on `anomalies:` count as searched. A
-   term whose hits you have not all triaged when you stop counts as not searched. Name the terms
-   you searched on your `terms:` line by their line numbers in the file, as ranges.
+   and never writes it again; one in mode whole writes it afresh off its own harvest. How you
+   review step 8 searches it.
 4. WHAT COUNTS AS WORK NO ROW CARRIES. A hit is new work only when both hold: the page it names is
    on no citation of any row you harvested for this package, and the words around it are not the
    work of a row that already exists. Three outcomes and no fourth. Work the set names as an
@@ -919,11 +914,12 @@ them is ever trimmed.
     each line leaves), its `silent sections:`, `compared:` and `sections not checked:` lines,
     and then how each of the package's standard lines ended. Where its last line says it was
     cut, run the command it gives for the rest, every time, or name each section you did not take
-    on `sections not checked:` with `notes not read`. Take the items one section line at a time:
-    run the same command with `--items <the numbers that line gives>`, which prints each item as
-    `item <k>: <its shape> | <the part> | <the span> | <the item>`, and where its last line says
-    it was cut, run the command it gives for the rest. Name every item by its number. A line it
-    prints is a pointer: open the page before you rely on it, as mandate 2 says.
+    on `sections not checked:` with `notes not read`. Fetch the items one section line at a time,
+    and take them in the order below: run the same command with `--items <the numbers that line
+    gives>`, which prints each item as `item <k>: <its shape> | <the part> | <the span> | <the
+    item>`, and where its last line says it was cut, run the command it gives for the rest. Name
+    every item by its number. A line it prints is a pointer: open the page before you rely on it,
+    as mandate 2 says.
     - A section it names as not read, or not known, goes on your `sections not checked:` line with
       the reason it prints, and you read none of it through.
     - Each `left` item, a requirement or qualification a part read and did not write, with its
@@ -934,15 +930,16 @@ them is ever trimmed.
       because open Question <its id>, for no row because <why>, retire for, and split into. An item
       in none of them is one your part should have written. Take items in this order, up to your
       allowance of items, counting each item you read or write for: retires and splits, by the
-      bullet below; items in none of the five shapes; silence items, by mandate 9; items for no
-      row where the page, read under the manual part's mandate 12, puts a row in scope, as a test,
-      warranty, service or deliverable, the documentation of a rating, or a requirement on part of
-      a row's work, never for its kind alone, and never past that mandate's guards on a
+      bullet below; items in none of the five shapes; items for no row where the page, read under
+      the manual part's mandate 12, puts a row in scope, as a test, warranty, service or
+      deliverable, the documentation of a rating, or a requirement on part of a row's work, never
+      for its kind alone, and never past that mandate's guards on a
       requirement above a size, count or rating and on testing the owner pays for; and items on an
       open Question that your one `list_questions` read shows answered, whose requirement you
       write onto the row. An item for a row because no room is never yours to write, since no row
       of yours holds more than 600 characters either; name it, an item for no row you do not take,
-      and one whose Question stands open, `as the part left it`.
+      and one whose Question stands open, `as the part left it`. A silence item is outside this
+      order: How you review step 6 takes it.
     - An item that reads `retire for <subject> because <why>` or `split into <the work of each new
       row> for <subject> because <why>` is a manual part's word on a row it may not take off the
       list or split. Take these first, before any other item. Read that row's heading with its
@@ -989,7 +986,10 @@ them is ever trimmed.
     under the standard lines definition, `scope-standard-lines.md` beside the reader definition.
     Mandate 12 says how you take its rows and its outcomes.
 15. THE PACKAGE'S HEADINGS. You settle the headings this package's rows read under, and their
-    order, once, last, after every create of your review. Read the package's rows by their names
+    order, once, last, after every create of your review, except on a first review that names a
+    drawing searches, drawing pages or rows with fields limit on `bounds reached:`, which writes
+    `headings written: none` and `rows ordered: none` and leaves both to the unit whose id ends
+    `r-1`. Read the package's rows by their names
     again at this step, as mandate 1 does, whatever you read before: the manual parts and the standard
     lines unit gave each of their rows a heading at its create and settled nothing. Leave the
     rows in a package role as they are: their section is their heading. On `01 11 13`, reader
@@ -1099,13 +1099,7 @@ so in your report, and the lead closes it only if the user settles the answer in
 
 You work under mandates first written for other units: the sheet reader, the manual part and the
 standard lines unit. They are written out at the end of this file, under "The mandates of other
-units, written out", word for word as each unit's own file states them, and they apply to you
-whole. Read them there, and open none of those files:
-
-- the sheet reader's mandates 1 to 7 and 9 and its corpus bullet;
-- the manual part's mandate 12 passages and its mandate 13, under which each `left` item is
-  written;
-- the standard lines unit's sentences on a name other packages carry.
+units, written out", and they apply to you whole. Read them there, and open none of those files.
 
 Every `list_scope_items` call you make, these mandates' own among them, passes `tallies: false`,
 which leaves out the whole project's tallies (`categoryCounts`, `retractedItems`, `tradeRollup`):
@@ -1134,14 +1128,23 @@ passage written out there reads for you.
 5. **Take what the parts left**, mandate 12: the items, one section line's items at a time, in
    mandate 12's order, up to your allowance of items, and the search before each row you create.
 6. **Check the two silences**, mandate 9, with the searches it names: each section a part handed
-   on against the drawings, then each family of home rows no section titles against the manual.
+   on as a silence item against the drawings, then each family of home rows no section titles
+   against the manual.
 7. **Compare the same thing across sources**, mandate 10, off the rows you hold and the searches it
    names.
-8. **Search the terms**, mandate 3, in the terms file's order, one term per call, until the list
-   ends or your allowance is reached. A word that comes back at a cap is named and dropped, not
-   paged. Triage every hit at mandate 4's three outcomes: a hit whose page a row of yours already
-   cites is closed right there and costs no page open, except a page that could answer an ask you
-   are about to raise, which is opened as reader mandate 1 says.
+8. **Search the terms** of the terms file, mandate 3, in its order from its first line, one term per
+   call, until the list ends or your allowance is reached, and never stop between: that the manual
+   parts and the sheet readers already read the package is why you triage each hit against its
+   rows, never a reason to search less. A review never stops before a limit is reached, and never
+   for a reason of its own. Where the drawing searches stop you, name them on `bounds reached:` as
+   `drawing searches <n>: <the terms not searched>`. A term this review already searched for
+   another mandate, a term named on `terms too general:`, and a term named `unsearched` on
+   `anomalies:` count as searched; a term whose hits you have not all triaged when you stop counts
+   as not searched. Name the terms this read searched on your `terms:` line by their line numbers
+   in the file, as ranges. A word that comes back at a cap is named and dropped, not paged. Triage
+   every hit at mandate 4's three outcomes: a hit whose page a row of yours already cites is closed
+   right there and costs no page open, except a page that could answer an ask you are about to
+   raise, which is opened as reader mandate 1 says.
 9. **Settle the pairs and the rows named for their heading**, mandate 5, before any heading is
    written. Take every pair this package holds, under one heading or across two, among them a name
    that matches another once its place is taken off, each judged after both headings are read with
@@ -1152,14 +1155,13 @@ passage written out there reads for you.
 10. **Settle the exclusions, then the headings and the rows' order**: each exclusion row's ending,
    mandate 5, and its one search for exclusion rows on other packages that name this package,
    creating the row that carries each one's work where none does; then mandate 15, off a fresh
-   read of the package's rows.
+   read of the package's rows, except on a first review that names a drawing searches, drawing
+   pages or rows with fields limit, which writes `headings written: none` and `rows ordered: none`.
 11. **Record and verify**, mandate 8, then write your report.
 
 In every step, open the pages you will cite, mandate 2, and no others but the pages mandates 9,
 10, 11 and 12 and mandate 5's place for a name send you to, even where it ends with no citation
-(`agree`, `not settled`), each named on `pages opened:`. Read the region around the hit's own
-boxes; render only where the meaning is in the drawing, and name the reason for every render on
-your `pages opened:` line.
+(`agree`, `not settled`), each named on `pages opened:`, a render with its reason.
 
 Every create batch creates at most three rows and holds at most 40 entries, so a refusal resends
 little. Each row's entries and its citations go in the batch that creates it, never split across
@@ -1189,15 +1191,14 @@ your allowance.
 Where the drawing searches, the drawing pages or the rows with fields are reached, or the next
 heading you need to read with its fields holds more rows than are left of them, finish the write
 in hand, run no further step of How you review but step 11, and name the limit on your `bounds
-reached:` line as `drawing searches <n>: <what it left>`, `drawing pages <n>: <what it left>` or
+reached:` line as step 8 names the drawing searches, or as `drawing pages <n>: <what it left>` or
 `rows with fields <n>: <what it left>`. Put every step of How you review you did not finish on your
 `left:` line by its number, the step in hand among them, and name what each left on its own
 line as its mandate says: an item `handed to the second review, the allowance was reached`, a
 section `searches spent`, a family it did not reach on `families not checked:` ending `, the
 allowance was reached`, a comparison `not reached`,
 and the terms not searched by their absence from `terms:`. The package's second review takes
-them, and settles the headings and the rows' order, so a first review that reached one of these
-three settles neither and writes `headings written: none` and `rows ordered: none`. A second review
+them, and settles the headings and the rows' order, as mandate 15 says. A second review
 that reaches one stops the same way, except that it always runs steps 9 and 10 before step 11: what it
 leaves, the closing report puts to the estimator. Where the items are reached, step 5 alone stops:
 name `items <n>: <what it left>` on `bounds reached:`, name each item you did not take `handed to
@@ -1205,7 +1206,6 @@ the second review, the allowance was reached`, put step 5 on `left:`, and go on 
 the script prints 0 on every line, your package leaves no room for this work: read no codes, name
 each limit on `bounds reached:` as reached at your start, and run step 11 alone on a first review,
 or steps 9 and 10 and then step 11 on a second.
-A review never stops before a limit is reached, and never for a reason of its own.
 
 Where your allowance stops a judgment that needs a heading read with its fields, name the judgment
 this way:
@@ -1233,8 +1233,8 @@ Name each item the notes script numbers once on your `left by the parts:` line, 
 - `retired, on anomalies`, or `already retired <subject>`.
 - For a retire or split item, `kept, <the name the grain rule gives it>`, `combined, on
   anomalies`, `on grain questions` or `on door-owned suggestions`.
-- For a silence item, `on silent sections` or `on sections not checked`, that line naming the
-  item's section code.
+- For a silence item, `on silent sections` or `on sections not checked`, the outcome alone; that
+  line names the item's section code.
 - `not written after looking, <why>`, the item also on your `not written:` line, where `<why>` is
   `the standing entry could not be told`, `<the bound> <n> reached` for a bound other than your
   allowance, or your own reason. This is the only one of these an item for a row because no room
@@ -1290,12 +1290,12 @@ only part of the shape is no report, and you write it whole before you return. I
 ```text
 unit: <unit id>   package: <package name>   trade: <catalog id>   window: 3
 role: <`first`, or `second, ` and the handoff script's mode: `none left`, `continue` or `whole`>
-harvested: rows <n> of <matched>, definition codes <read> of <on the kinds>, spec sections <n>, aliases <n>, notes items <n>
+harvested: rows <n> of <matched>, definition codes <read> of <on the kinds>, spec sections <n>, aliases <n>, notes items <the number you passed the allowance script as --items>
 headings read with fields: <each heading you read with its fields, as <heading> | <the rows this read returned that no earlier read had> rows | <each row on this package's trades you created, or whose name, description or note you wrote, under it>; each heading too large for what was left, as heading <h> | <n> rows | not read, <k> rows with fields left; one per line, or "none">
 notes read: <each item the package notes name + the row that carries it, created or found, or `shown nowhere`, one per line, or "none">
 searches: <n> run, <n> returned nothing
 allowance: <`drawing searches <n>, drawing pages <n>, rows with fields <n>, items <n>` as the allowance script printed them, or "none" where you made no harvest>
-terms: <`<n> listed, searched <the line numbers of the terms file you searched, as ranges such as 1-8, 10, or none>`; on a second review in mode continue, `<n> listed, searched before <the first review's ranges>, searched <your own>`; or "none" where you made no harvest>
+terms: <`<n> listed, searched <the line numbers of the terms file this read searched, as ranges such as 1-8, 10, or none>`; on a second review in mode continue, `<n> listed, searched before <the first review's ranges>, searched <your own>`; or "none" where you made no harvest>
 terms too general: <term + its page count, one per line, or "none">
 pages opened: <sheet number + fileId + page + the term that sent you + what you did, one per line, or "none">
 created: <n>   updated: <n>   questions raised: <n>   questions replied: <n>
@@ -1381,13 +1381,8 @@ none did. A row with a new citation
 on a drawing page you opened is found on `pages opened:`, and its writes that carry no new
 citation are on `field updates:` all the same.
 
-The `pages opened:` line is what your runner verifies you against, so it carries every page and not
-a sample. A page you opened and did nothing with is still named, with what you found there.
-
-`headings read with fields:` names, after a heading's count of rows, each row on this package's
-trades under that heading that you created, or whose `name`, `description` or note you wrote, by
-its full subject, `, ` between them, or `none`. A one-row read is named as its row's heading
-with `1 rows`. Each entry counts only the rows its read returned that no earlier read of yours
+`headings read with fields:` names each row by its full subject, `, ` between them. A one-row read
+is named as its row's heading with `1 rows`. Each entry counts only the rows its read returned that no earlier read of yours
 had, and the counts add up to no more than your allowance of rows with fields. A row you created
 on another package is named on `rows on other packages:` and not here, and a row you retired
 stays on `anomalies:` alone. Your runner holds each row you created under the heading of its

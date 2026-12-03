@@ -7,20 +7,40 @@ answer lists under the unit's prefix, into the pass's names file, `<run folder>/
 
     <unit id>\t<subject>\t<name>
 
-and, for a unit whose prefix holds no subject on the record, one line `<unit id>\tnone`. The
-names come from the record's answer, never from a reader's report. A line may be written twice; a
-subject counts once, its last line's name standing.
+and, for a unit whose prefix holds no subject on the record, one line `<unit id>\tnone`, spaces
+or tabs after `none` read the same. The runner writes them through `write` below, which builds
+each line, so no line is typed by hand. The names come from the record's answer, never from a
+reader's report. A line may be written twice; a subject counts once, its last line's name
+standing.
+
+A line no shape above reads stops only the unit it names: the scan sets it aside and names its
+file, its line and its unit on stderr. `headings` compares no row of that unit. `pass` and
+`boundary` hold the unit to its other lines, and their refusal for a unit whose names are not
+whole names each line set aside for it: writing its lines again through `write` makes them whole,
+and a refusal nothing could clear would hold the window. A line that names no unit (its first
+field empty or holding a space) counts for none, as a line with no tab does, and is named on
+stderr: it can be held against no one unit, and leaving it out can only leave a unit short, which
+the scans refuse.
 
 The scan reads the names off every file in the names folder, whichever pass wrote them, since a
 replan can move a unit to another pass after it was verified.
 
 Usage:
 
+    sh run.sh names_scan.py write '<names file>' <unit id> <<'EOF'
+    <subject> | <name>      one line per subject of the answer, or `none` alone
+    EOF
     sh run.sh names_scan.py pass <ledger> <window> <pass id> --plan <read-plan> --names-dir <dir>
     sh run.sh names_scan.py boundary <ledger> <window> --names-dir <dir>
     sh run.sh names_scan.py headings --run '<run folder>' --review '<unit id>' <<'EOF'
     heading: <each heading of the rows the review harvested>
     EOF
+
+write: appends the unit's lines to the names file, making it and its folder, and prints
+`names <n> lines of <unit id> to <file>` (`1 line` for one). It builds each line itself: a name's tabs and line
+breaks become spaces, an empty name stays empty, and `none` becomes `<unit id>\tnone`. It refuses,
+writing nothing, a file outside a `names` folder, a subject outside `scopeItem:<unit id>-`, a line
+with no `|`, `none` beside a subject, and no line at all.
 
 pass: every unit of the pass's plan block whose latest `verified` line in the window reads
 `result ok` must have at least as many distinct subjects on the names files as that line's
@@ -88,11 +108,12 @@ or `none` after the first line where no row is a candidate. A match makes a cand
 never evidence that the row is too wide. Names are the names rows were created with: a row
 renamed since, or one not on the names files, is no candidate.
 
-Exit codes: 0 the check passed and the lines are printed; 1 a named failure (a file missing or a
-line in no shape); 2 the names are not whole, the refusal on stderr naming the units.
+Exit codes: 0 the check passed and the lines are printed, any line set aside named on stderr; 1 a
+named failure (a file missing, or a line given on stdin in no shape); 2 the names are not whole,
+the refusal on stderr naming the units.
 
-Grounding role: reads files and compares strings, and `headings` writes its list in the run
-folder. It reads no record; the counts it holds the names to are the ones the runner verified
+Grounding role: reads files and compares strings, `headings` writes its list in the run folder and
+`write` appends the lines the runner hands it. It reads no record; the counts it holds the names to are the ones the runner verified
 against the record.
 """
 
@@ -336,6 +357,8 @@ def read_names(folder: Path) -> dict[str, dict]:
     Every unit's subjects and names off every names file, and the units with a `none` line. A line
     with no tab is a name alone, the shape an earlier plugin wrote, which names no unit and so
     counts for none: the scan then refuses and the runner writes the unit's lines off the record.
+    A line in no shape goes on its unit's `unread`, and a line naming no unit on the `""` entry's,
+    each as `<file> line <n>: <why>`, so one bad line stops only its own unit.
     """
     if not folder.is_dir():
         return {}
@@ -346,20 +369,78 @@ def read_names(folder: Path) -> dict[str, dict]:
                 continue
             fields = raw.split("\t")
             unit = fields[0].strip()
-            entry = found.setdefault(unit, {"subjects": {}, "none": False, "files": set()})
+            if len(unit.split()) != 1:
+                unit = ""
+            entry = found.setdefault(unit, {"subjects": {}, "none": False, "files": set(), "unread": []})
             entry["files"].add(path.name)
-            if len(fields) == 2 and fields[1].strip() == "none":
+            where = f"{path} line {number}"
+            if not unit:
+                entry["unread"].append(f"{where}: names no unit")
+                continue
+            if fields[1].strip() == "none" and not "".join(fields[2:]).strip():
                 entry["none"] = True
                 continue
             if len(fields) != 3:
-                raise ScanError(
-                    f"{path} line {number}: not `<unit id>\\t<subject>\\t<name>` or `<unit id>\\tnone`"
-                )
+                entry["unread"].append(f"{where}: not `<unit id>\\t<subject>\\t<name>` or `<unit id>\\tnone`")
+                entry.setdefault("aside", []).append((str(path), fields[1].strip(), entry["unread"][-1]))
+                continue
             subject = fields[1].strip()
             if not subject.startswith(f"scopeItem:{unit}-"):
-                raise ScanError(f"{path} line {number}: {subject} is not under unit {unit}'s prefix scopeItem:{unit}-")
+                entry["unread"].append(f"{where}: {subject} is not under unit {unit}'s prefix scopeItem:{unit}-")
+                continue
             entry["subjects"][subject] = fields[2].strip()
+            _written_again(entry, path, subject)
     return found
+
+
+def _written_again(entry: dict, path: Path, subject: str) -> None:
+    """
+    A good line of a subject, later in a file than a line of the same subject set aside for its
+    number of fields, writes that line again there, so the unit is no longer held to it.
+    """
+    again = [line for at, held, line in entry.get("aside", []) if at == str(path) and held == subject]
+    if again:
+        entry["unread"] = [line for line in entry["unread"] if line not in again]
+        entry["aside"] = [held for held in entry["aside"] if held[2] not in again]
+
+
+def set_aside(names: dict[str, dict], units: list[str] | None = None) -> list[str]:
+    """
+    One stderr line per names line the scan set aside: those of each of `units`, or of every unit
+    where None, then each line that names no unit.
+    """
+    out: list[str] = []
+    for unit in sorted(names) if units is None else units:
+        if unit:
+            out += [f"names_scan: set aside, unit {unit}: {line}" for line in names.get(unit, {}).get("unread", [])]
+    out += [f"names_scan: set aside, no unit: {line}" for line in names.get("", {}).get("unread", [])]
+    return out
+
+
+def write_names(target: Path, unit: str, text: str) -> int:
+    """`write`: the unit's lines built off `<subject> | <name>` lines or `none`, appended in one write."""
+    if len(unit.split()) != 1 or unit != unit.strip():
+        raise ScanError(f"{unit!r} is not a unit id")
+    given = [raw.strip() for raw in text.splitlines() if raw.strip()]
+    if not given:
+        raise ScanError(f"no line on stdin; give `<subject> | <name>` for each subject of {unit}'s answer, or none")
+    if given == ["none"]:
+        lines = [f"{unit}\tnone"]
+    else:
+        lines = []
+        for line in given:
+            if line == "none":
+                raise ScanError("`none` goes alone, for an answer that lists no subject")
+            if "|" not in line:
+                raise ScanError(f"the line {line!r} is not `<subject> | <name>`")
+            subject, name = (part.strip() for part in line.split("|", 1))
+            if len(subject.split()) != 1 or not subject.startswith(f"scopeItem:{unit}-"):
+                raise ScanError(f"{subject!r} is not under unit {unit}'s prefix scopeItem:{unit}-")
+            lines.append(f"{unit}\t{subject}\t{' '.join(name.split())}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("".join(f"{line}\n" for line in lines))
+    return len(lines)
 
 
 def plan_units(plan: Path, window: str, pass_id: str) -> list[str]:
@@ -400,11 +481,17 @@ def short_units(
             if count > verified["items"] or unit_id in fetched:
                 uncounted.append((unit_id, count, verified["items"]))
             else:
-                short.append(f"{unit_id} (pass {unit['pass']}): {count} names of {verified['items']} items")
+                short.append(f"{unit_id} (pass {unit['pass']}): {count} names of {verified['items']} items" + _unread(held))
         elif not whole_only and count == 0 and not held["none"]:
             why = "its latest check read mismatch" if verified is not None else "it has no verified line"
-            short.append(f"{unit_id} (pass {unit['pass']}): no names, {why}")
+            short.append(f"{unit_id} (pass {unit['pass']}): no names, {why}" + _unread(held))
     return short, uncounted
+
+
+def _unread(held: dict) -> str:
+    """The lines set aside for a unit, as the end of its clause in a refusal."""
+    unread = held.get("unread") or []
+    return f", lines set aside: {', '.join(unread)}" if unread else ""
 
 
 def uncounted_notes(uncounted: list[tuple[str, int, int]], units: dict[str, dict], named: set[str], window: str) -> list[str]:
@@ -493,10 +580,15 @@ def main(argv: list[str] | None = None) -> int:
     rows = sub.add_parser("headings")
     rows.add_argument("--run", type=Path, required=True)
     rows.add_argument("--review", required=True)
+    add = sub.add_parser("write")
+    add.add_argument("names_file", type=Path)
+    add.add_argument("unit")
     args = parser.parse_args(argv)
 
     if args.mode == "headings":
         return _headings(args.run, args.review)
+    if args.mode == "write":
+        return _write(args.names_file, args.unit)
     try:
         if args.window not in ("1", "2", "3"):
             raise ScanError(f"window {args.window!r}: the names scan runs in windows 1, 2 and 3")
@@ -505,6 +597,8 @@ def main(argv: list[str] | None = None) -> int:
         units = ledger["units"]
         if args.mode == "pass":
             wanted = plan_units(args.plan, args.window, args.pass_id)
+            for line in set_aside(names, wanted):
+                print(line, file=sys.stderr)
             # A pass writes nothing from the record on its own, so only names that outnumber the
             # `items` pass here; fewer are written again off the record first.
             short, uncounted = short_units(units, names, wanted, whole_only=True, fetched=set())
@@ -520,6 +614,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         wanted = sorted(units)
+        for line in set_aside(names, wanted):
+            print(line, file=sys.stderr)
         short, uncounted = short_units(units, names, wanted, whole_only=False, fetched=ledger["fetched"])
         if short:
             by_pass: dict[str, list[str]] = {}
@@ -551,10 +647,34 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
+def _write(target: Path, unit: str) -> int:
+    """`write`: append the unit's names lines, built here off the lines on stdin."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from _stdin import NothingPiped, piped  # noqa: E402
+
+    try:
+        if target.suffix != ".txt" or target.parent.name != "names":
+            raise ScanError(f"{target} is not a names file, `<run folder>/names/<name>.txt`")
+        try:
+            data = piped().decode("utf-8")
+        except NothingPiped:
+            raise ScanError(f"nothing came on stdin; give `<subject> | <name>` for each subject of {unit}'s "
+                            f"answer, or none, in a quoted heredoc") from None
+        except UnicodeDecodeError:
+            raise ScanError("the lines on stdin are not UTF-8 text") from None
+        count = write_names(target, unit, data)
+    except (ScanError, OSError) as e:
+        print(f"names_scan: {e}", file=sys.stderr)
+        return 1
+    print(f"names {count} {'line' if count == 1 else 'lines'} of {unit} to {target}")
+    return 0
+
+
 def _headings(run: Path, review: str) -> int:
     """`headings`: print the rows named for a heading, the package or a section, and save the list."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from _stdin import NothingPiped, piped  # noqa: E402
+    import ledger as ledger_script  # noqa: E402
 
     try:
         if not run.is_dir():
@@ -569,19 +689,24 @@ def _headings(run: Path, review: str) -> int:
             headings = headings_given(data.decode("utf-8"))
         except UnicodeDecodeError:
             raise ScanError("the lines on stdin are not UTF-8 text") from None
-        found = heading_candidates(read_names(run / "names"), headings, package, sections)
+        names = read_names(run / "names")
+        aside = set_aside(names)
+        # A unit with a line set aside is stopped: none of its rows is compared.
+        found = heading_candidates({unit: entry for unit, entry in names.items() if not entry["unread"]},
+                                   headings, package, sections)
         lines = [f"headings given: {len(headings)}"]
         lines += [f"candidate {k}: {subject} | {name} | {why}" for k, (subject, name, why) in enumerate(found, 1)]
         if not found:
             lines.append("none")
         path = heading_rows_path(run, review)
         path.parent.mkdir(parents=True, exist_ok=True)
-        temp = path.with_name(path.name + ".tmp")
-        temp.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        temp.replace(path)
-    except (ScanError, OSError) as e:
+        # The ledger's own replace, which tries again while another process holds the list open.
+        ledger_script.publish(path, "".join(f"{line}\n" for line in lines).encode("utf-8"))
+    except (ScanError, OSError, ledger_script.LedgerError) as e:
         print(f"names_scan: {e}", file=sys.stderr)
         return 1
+    for line in aside:
+        print(f"{line}; no row of that unit was compared", file=sys.stderr)
     for line in lines:
         print(line)
     return 0
